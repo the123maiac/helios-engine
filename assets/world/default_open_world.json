@@ -1,0 +1,430 @@
+{
+    "atlas": {
+        "columns": 16,
+        "rows": 16
+    },
+    "biomes": [
+        {
+            "displayName": "Plains",
+            "elevation": [
+                0.0,
+                0.72
+            ],
+            "foliageDensity": 0.25,
+            "heightOffset": 0.0,
+            "heightScale": 1.0,
+            "id": "plains",
+            "moisture": [
+                0.25,
+                0.65
+            ],
+            "subsurfaceBlock": "dirt",
+            "surfaceBlock": "grass",
+            "temperature": [
+                0.3,
+                0.8
+            ],
+            "treeDensity": 0.004,
+            "underwaterBlock": "sand"
+        },
+        {
+            "displayName": "Forest",
+            "elevation": [
+                0.0,
+                0.72
+            ],
+            "foliageDensity": 0.4,
+            "heightOffset": 1.0,
+            "heightScale": 1.1,
+            "id": "forest",
+            "moisture": [
+                0.55,
+                1.0
+            ],
+            "subsurfaceBlock": "dirt",
+            "surfaceBlock": "grass",
+            "temperature": [
+                0.35,
+                0.75
+            ],
+            "treeDensity": 0.035,
+            "underwaterBlock": "sand"
+        },
+        {
+            "displayName": "Desert",
+            "elevation": [
+                0.0,
+                0.75
+            ],
+            "foliageDensity": 0.02,
+            "heightOffset": 0.0,
+            "heightScale": 0.7,
+            "id": "desert",
+            "moisture": [
+                0.0,
+                0.35
+            ],
+            "subsurfaceBlock": "sand",
+            "surfaceBlock": "sand",
+            "temperature": [
+                0.65,
+                1.0
+            ],
+            "treeDensity": 0.0,
+            "underwaterBlock": "sand"
+        },
+        {
+            "displayName": "Snowy Tundra",
+            "elevation": [
+                0.0,
+                0.78
+            ],
+            "foliageDensity": 0.1,
+            "heightOffset": 0.0,
+            "heightScale": 0.9,
+            "id": "snowy",
+            "moisture": [
+                0.25,
+                1.0
+            ],
+            "subsurfaceBlock": "dirt",
+            "surfaceBlock": "snow",
+            "temperature": [
+                0.0,
+                0.32
+            ],
+            "treeDensity": 0.008,
+            "underwaterBlock": "sand"
+        },
+        {
+            "displayName": "Swamp",
+            "elevation": [
+                0.0,
+                0.45
+            ],
+            "foliageDensity": 0.5,
+            "heightOffset": -3.0,
+            "heightScale": 0.35,
+            "id": "swamp",
+            "moisture": [
+                0.75,
+                1.0
+            ],
+            "subsurfaceBlock": "dirt",
+            "surfaceBlock": "grass",
+            "temperature": [
+                0.55,
+                0.9
+            ],
+            "treeDensity": 0.02,
+            "underwaterBlock": "sand"
+        },
+        {
+            "displayName": "Mountains",
+            "elevation": [
+                0.68,
+                1.0
+            ],
+            "foliageDensity": 0.08,
+            "heightOffset": 8.0,
+            "heightScale": 1.8,
+            "id": "mountains",
+            "moisture": [
+                0.25,
+                0.85
+            ],
+            "subsurfaceBlock": "stone",
+            "surfaceBlock": "stone",
+            "temperature": [
+                0.2,
+                0.75
+            ],
+            "treeDensity": 0.006,
+            "underwaterBlock": "sand"
+        }
+    ],
+    "blocks": [
+        {
+            "collidable": false,
+            "displayName": "Air",
+            "hardness": 0.0,
+            "id": 0,
+            "materialName": "",
+            "name": "air",
+            "opaque": false,
+            "solid": false
+        },
+        {
+            "displayName": "Grass Block",
+            "hardness": 0.6,
+            "id": 1,
+            "materialName": "VoxelGrass",
+            "name": "grass",
+            "tiles": {
+                "bottom": 2,
+                "side": 1,
+                "top": 0
+            }
+        },
+        {
+            "displayName": "Dirt",
+            "hardness": 0.5,
+            "id": 2,
+            "materialName": "VoxelDirt",
+            "name": "dirt",
+            "tiles": {
+                "bottom": 2,
+                "side": 2,
+                "top": 2
+            }
+        },
+        {
+            "displayName": "Stone",
+            "hardness": 1.5,
+            "id": 3,
+            "materialName": "VoxelStone",
+            "name": "stone",
+            "tiles": {
+                "bottom": 3,
+                "side": 3,
+                "top": 3
+            }
+        },
+        {
+            "displayName": "Sand",
+            "hardness": 0.5,
+            "id": 4,
+            "materialName": "VoxelSand",
+            "name": "sand",
+            "tiles": {
+                "bottom": 4,
+                "side": 4,
+                "top": 4
+            }
+        },
+        {
+            "displayName": "Wood Log",
+            "hardness": 2.0,
+            "id": 5,
+            "materialName": "VoxelWood",
+            "name": "wood",
+            "tiles": {
+                "bottom": 5,
+                "side": 6,
+                "top": 5
+            }
+        },
+        {
+            "displayName": "Wood Planks",
+            "hardness": 2.0,
+            "id": 6,
+            "materialName": "VoxelPlanks",
+            "name": "planks",
+            "tiles": {
+                "bottom": 7,
+                "side": 7,
+                "top": 7
+            }
+        },
+        {
+            "displayName": "Leaves",
+            "hardness": 0.2,
+            "id": 7,
+            "materialName": "VoxelLeaves",
+            "name": "leaves",
+            "opaque": false,
+            "tiles": {
+                "bottom": 8,
+                "side": 8,
+                "top": 8
+            }
+        },
+        {
+            "displayName": "Glass",
+            "hardness": 0.3,
+            "id": 8,
+            "materialName": "VoxelGlass",
+            "name": "glass",
+            "opaque": false,
+            "tiles": {
+                "bottom": 9,
+                "side": 9,
+                "top": 9
+            }
+        },
+        {
+            "displayName": "Bedrock",
+            "hardness": -1.0,
+            "id": 9,
+            "materialName": "VoxelBedrock",
+            "name": "bedrock",
+            "tiles": {
+                "bottom": 10,
+                "side": 10,
+                "top": 10
+            }
+        },
+        {
+            "displayName": "Snow",
+            "hardness": 0.4,
+            "id": 10,
+            "materialName": "VoxelSnow",
+            "name": "snow",
+            "tiles": {
+                "bottom": 2,
+                "side": 11,
+                "top": 11
+            }
+        },
+        {
+            "displayName": "Coal Ore",
+            "hardness": 3.0,
+            "id": 11,
+            "materialName": "VoxelCoalOre",
+            "name": "coal_ore",
+            "tiles": {
+                "bottom": 12,
+                "side": 12,
+                "top": 12
+            }
+        },
+        {
+            "displayName": "Gravel",
+            "hardness": 0.6,
+            "id": 12,
+            "materialName": "VoxelGravel",
+            "name": "gravel",
+            "tiles": {
+                "bottom": 13,
+                "side": 13,
+                "top": 13
+            }
+        },
+        {
+            "collidable": false,
+            "displayName": "Water",
+            "hardness": 0.0,
+            "id": 13,
+            "liquid": true,
+            "materialName": "VoxelWater",
+            "name": "water",
+            "opaque": false,
+            "solid": false,
+            "tiles": {
+                "bottom": 14,
+                "side": 14,
+                "top": 14
+            }
+        },
+        {
+            "displayName": "Glowstone",
+            "hardness": 0.4,
+            "id": 14,
+            "lightEmission": 15,
+            "materialName": "VoxelGlowstone",
+            "name": "glowstone",
+            "tiles": {
+                "bottom": 15,
+                "side": 15,
+                "top": 15
+            }
+        }
+    ],
+    "chunk": {
+        "blockSizeMeters": 1.0,
+        "depth": 16,
+        "height": 64,
+        "width": 16
+    },
+    "climate": {
+        "biomeFrequency": 0.0025,
+        "moistureFrequency": 0.0022,
+        "temperatureFrequency": 0.0018
+    },
+    "generation": {
+        "baseHeight": 28.0,
+        "beachHeightAboveSea": 1,
+        "bedrockDepth": 1,
+        "blocks": {
+            "bedrock": "bedrock",
+            "leaves": "leaves",
+            "ore": "coal_ore",
+            "sand": "sand",
+            "snow": "snow",
+            "stone": "stone",
+            "trunk": "wood",
+            "water": "water"
+        },
+        "caveFrequency": 0.045,
+        "caveMinDepthBelowSurface": 4,
+        "caveThreshold": 0.72,
+        "heightAmplitude": 10.0,
+        "mountainAmplitude": 14.0,
+        "mountainFrequency": 0.004,
+        "oreDensity": 0.012,
+        "seaLevel": 22,
+        "snowHeightAboveSea": 26,
+        "subsurfaceDepth": 3,
+        "terrainFrequency": 0.012,
+        "terrainLacunarity": 2.0,
+        "terrainOctaves": 4,
+        "terrainPersistence": 0.5,
+        "treeDensityMultiplier": 1.0
+    },
+    "name": "Default Open World",
+    "rendering": {
+        "ambientOcclusion": true,
+        "aoStrength": 0.65,
+        "bottomShade": 0.55,
+        "cullBottomFaces": true,
+        "faceShading": true,
+        "frustumCulling": true,
+        "maxCachedChunkMeshes": 512,
+        "meshing": "greedy",
+        "separateTransparentPass": true,
+        "topShade": 1.0,
+        "treatUnloadedAsAir": true,
+        "uvPadding": 0.02,
+        "xShade": 0.8,
+        "zShade": 0.68
+    },
+    "seed": 1337,
+    "streaming": {
+        "lodHysteresisChunks": 0.5,
+        "lodRings": [
+            {
+                "generateFeatures": true,
+                "lod": 0,
+                "maxDistanceChunks": 2,
+                "meshStride": 1,
+                "simulate": true
+            },
+            {
+                "generateFeatures": true,
+                "lod": 1,
+                "maxDistanceChunks": 4,
+                "meshStride": 1,
+                "simulate": false
+            },
+            {
+                "generateFeatures": false,
+                "lod": 2,
+                "maxDistanceChunks": 6,
+                "meshStride": 2,
+                "simulate": false
+            },
+            {
+                "generateFeatures": false,
+                "lod": 3,
+                "maxDistanceChunks": 8,
+                "meshStride": 4,
+                "simulate": false
+            }
+        ],
+        "maxChunksLoadedPerFrame": 4,
+        "maxChunksMeshedPerFrame": 2,
+        "renderDistanceChunks": 8,
+        "simulationDistanceChunks": 4,
+        "unloadHysteresisChunks": 2
+    }
+}

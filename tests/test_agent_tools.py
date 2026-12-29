@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -322,6 +323,69 @@ def test_docs_and_configs() -> None:
         record(f"doc updated {rel}", not missing, f"missing={missing}" if missing else "ok")
 
 
+def test_open_world(tmp: Path) -> None:
+    p, d = run_cli("world", "voxel")
+    streaming = (d or {}).get("streaming", {}) if isinstance(d, dict) else {}
+    ok = (
+        p.returncode == 0 and isinstance(d, dict) and d.get("ok") is True
+        and d.get("blockCount", 0) >= 15 and d.get("biomeCount", 0) >= 6
+        and streaming.get("desiredChunkCount") == 197  # circular r=8
+        and streaming.get("simulatedChunkCount") == 13
+        and (d.get("rendering") or {}).get("meshing") == "greedy"
+        and (d.get("rendering") or {}).get("ambientOcclusion") is True
+    )
+    record("cli world voxel default config + streaming preview", ok,
+           f"rc={p.returncode}, desired={streaming.get('desiredChunkCount')}")
+
+    custom = json.loads((ENGINE_DIR / "assets" / "world" / "default_open_world.json").read_text(encoding="utf-8"))
+    custom["streaming"]["renderDistanceChunks"] = 4
+    custom["streaming"]["simulationDistanceChunks"] = 2
+    custom["blocks"].append({"id": 100, "name": "ruby_block", "displayName": "Ruby Block",
+                              "materialName": "VoxelRuby", "hardness": 5.0, "lightEmission": 4})
+    custom["biomes"][0]["surfaceBlock"] = "ruby_block"
+    custom["rendering"] = {"meshing": "naive", "aoStrength": 0.4, "maxCachedChunkMeshes": 64}
+    custom_path = tmp / "custom_world.json"
+    custom_path.write_text(json.dumps(custom), encoding="utf-8")
+    p, d = run_cli("world", "voxel", "--world-config", str(custom_path), "--center-chunk", "12,-4")
+    streaming = (d or {}).get("streaming", {}) if isinstance(d, dict) else {}
+    ok = (
+        p.returncode == 0 and isinstance(d, dict) and d.get("ok") is True
+        and streaming.get("desiredChunkCount") == 49  # circular r=4
+        and streaming.get("nearestChunks", [{}])[0].get("coord") == [12, -4]
+        and "ruby_block" in (d or {}).get("blocks", [])
+        and (d.get("rendering") or {}).get("meshing") == "naive"
+        and (d.get("rendering") or {}).get("maxCachedChunkMeshes") == 64
+    )
+    record("cli world voxel custom config (render distance, block, biome)", ok, f"rc={p.returncode}")
+
+    custom["biomes"][0]["surfaceBlock"] = "does_not_exist"
+    custom_path.write_text(json.dumps(custom), encoding="utf-8")
+    p, d = run_cli("world", "voxel", "--world-config", str(custom_path))
+    ok = p.returncode != 0 and isinstance(d, dict) and d.get("ok") is False and bool(d.get("errors"))
+    record("cli world voxel rejects unknown biome block", ok, f"rc={p.returncode}")
+
+    custom["biomes"][0]["surfaceBlock"] = "grass"
+    custom["rendering"] = {"meshing": "ultra", "aoStrength": 2.0}
+    custom_path.write_text(json.dumps(custom), encoding="utf-8")
+    p, d = run_cli("world", "voxel", "--world-config", str(custom_path))
+    ok = p.returncode != 0 and isinstance(d, dict) and d.get("ok") is False and len(d.get("errors", [])) >= 2
+    record("cli world voxel rejects invalid rendering config", ok, f"rc={p.returncode}")
+
+    compiler = next((shutil.which(c) for c in ("g++", "clang++", "c++") if shutil.which(c)), None)
+    if compiler is None:
+        record("open_world C++ core tests", True, "skipped: no C++ compiler on PATH")
+        return
+    exe = tmp / "test_open_world.exe"
+    build = run_cmd([compiler, "-std=c++20", "-I", str(ENGINE_DIR / "src"),
+                     str(ENGINE_DIR / "tests" / "test_open_world.cpp"),
+                     str(ENGINE_DIR / "src" / "systems" / "open_world.cpp"),
+                     "-o", str(exe)], timeout=180)
+    run = run_cmd([str(exe)]) if build.returncode == 0 else build
+    record("open_world C++ core tests",
+           build.returncode == 0 and run.returncode == 0 and "all passed" in run.stdout,
+           (run.stdout or run.stderr).strip()[:200])
+
+
 def test_offline_scene_validation(tmp: Path) -> None:
     # Shipped scenes validate with no compiled binary (structural mode).
     for rel in ("assets/scenes/blank_starter.json", "assets/scenes/valley_demo.json"):
@@ -369,6 +433,7 @@ def main() -> int:
         test_cli_scene_workflow(tmp / "scene")
         test_cli_script_content_and_attach(tmp / "scripts")
         test_mcp_offline(tmp / "mcp")
+        test_open_world(tmp)
         test_offline_scene_validation(tmp / "scene")
     test_docs_and_configs()
 

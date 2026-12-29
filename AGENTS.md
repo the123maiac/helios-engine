@@ -16,7 +16,7 @@
 | `src/main.cpp` / `src/runtime_main.cpp` | Editor binary (`helios_engine.exe`) and standalone player binary (`helios_runtime.exe`, `HELIOS_RUNTIME_ONLY`) |
 | `src/renderer/` | Vulkan 1.3 context, hardware RT (`ray_tracing.*`), VMA, render graph, `gpu_abi.hpp`, bindless `MeshManager` + glTF, `IblBaker`, clustered/meshlet/skinning/foliage/TSR deferred PBR `Renderer` |
 | `src/shaders/` | 34 GLSL 460 compute/vert/frag shaders (`common/`, `ibl/`, `cull/`, `shadow/`, `gbuffer/`, `lighting/`, `post/`) |
-| `src/systems/` | Jolt physics (`physics.*`), terrain/foliage (`terrain_foliage.*`), skeletal animation (`animation.*`), miniaudio reverb/occlusion (`audio.*`), Luau VM (`scripting.*`), procedural PBR assets & scenes (`procedural_assets.*`) |
+| `src/systems/` | Jolt physics (`physics.*`), terrain/foliage (`terrain_foliage.*`), open-world voxel core (`open_world.*`: blocks/biomes/chunk streaming/LOD/greedy meshing+AO/mesh cache/frustum culling, see `docs/OPEN_WORLD.md`), skeletal animation (`animation.*`), miniaudio reverb/occlusion (`audio.*`), Luau VM (`scripting.*`), procedural PBR assets & scenes (`procedural_assets.*`) |
 | `src/editor/` | Pure ImGui docking + ImGuizmo UI (`editor.hpp/.cpp`) incl. Material Editor & Sequencer — no Vulkan headers |
 | `assets/scenes/` | Scene JSON files (`blank_starter.json`, `temple_courtyard.json`, etc.) |
 | `assets/prefabs/` | Reusable `.prefab.json` hierarchies (`brazier`, `lantern_post`, `crate_stack`, `sentinel_npc`) |
@@ -35,6 +35,7 @@ python tools/helios_cli.py status --pretty
 python tools/helios_cli.py build --config Release
 python tools/helios_cli.py validate --valley
 python tools/helios_cli.py assets
+python tools/helios_cli.py world voxel --pretty   # validate/preview customizable open-world config (assets/world/default_open_world.json)
 python tools/helios_cli.py world terrain --scene assets/scenes/my.json --style valley --size 120 --max-height 14 --seed 42
 python tools/helios_cli.py world foliage --scene assets/scenes/my.json --mesh GrassTuft --material FoliageGrass --density 1.0 --radius 45
 python tools/helios_cli.py world architecture --scene assets/scenes/my.json --style lantern_alley --count 6

@@ -1617,6 +1617,241 @@ TERRAIN_PRESETS: dict[str, dict[str, Any]] = {
 }
 
 
+DEFAULT_OPEN_WORLD_CONFIG = ASSETS_DIR / "world" / "default_open_world.json"
+
+
+def validate_open_world_config(doc: Any) -> list[str]:
+    """Mirror of helios::openworld::validateWorldConfig for JSON configs."""
+    errors: list[str] = []
+    if not isinstance(doc, dict):
+        return ["open-world config must be a JSON object"]
+
+    def section(name: str) -> dict[str, Any]:
+        value = doc.get(name, {})
+        if not isinstance(value, dict):
+            errors.append(f"'{name}' must be an object")
+            return {}
+        return value
+
+    def num(sec: dict[str, Any], key: str, default: float) -> float:
+        value = sec.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            errors.append(f"'{key}' must be a finite number")
+            return float(default)
+        return float(value)
+
+    chunk = section("chunk")
+    streaming = section("streaming")
+    generation = section("generation")
+    rendering = section("rendering")
+    width, depth, height = num(chunk, "width", 16), num(chunk, "depth", 16), num(chunk, "height", 64)
+    if not 4 <= width <= 64:
+        errors.append("chunk.width must be 4..64")
+    if not 4 <= depth <= 64:
+        errors.append("chunk.depth must be 4..64")
+    if not 16 <= height <= 512:
+        errors.append("chunk.height must be 16..512")
+    if num(chunk, "blockSizeMeters", 1.0) <= 0:
+        errors.append("chunk.blockSizeMeters must be > 0")
+
+    render = num(streaming, "renderDistanceChunks", 8)
+    simulate = num(streaming, "simulationDistanceChunks", 4)
+    if not 1 <= render <= 64:
+        errors.append("streaming.renderDistanceChunks must be 1..64")
+    if not 0 <= simulate <= render:
+        errors.append("streaming.simulationDistanceChunks must be 0..renderDistanceChunks")
+    rings = streaming.get("lodRings", [])
+    if not isinstance(rings, list) or not rings:
+        errors.append("streaming.lodRings must be a non-empty list")
+        rings = []
+    prev_dist, prev_lod = -1.0, -1.0
+    for i, ring in enumerate(rings):
+        if not isinstance(ring, dict):
+            errors.append(f"streaming.lodRings[{i}] must be an object")
+            continue
+        dist = num(ring, "maxDistanceChunks", 0)
+        lod = num(ring, "lod", 0)
+        stride = num(ring, "meshStride", 1)
+        if dist <= prev_dist:
+            errors.append("streaming.lodRings must increase in maxDistanceChunks")
+        if lod <= prev_lod:
+            errors.append("streaming.lodRings lod values must increase")
+        if stride < 1 or int(stride) & (int(stride) - 1):
+            errors.append(f"streaming.lodRings[{i}].meshStride must be a power of two")
+        prev_dist, prev_lod = dist, lod
+
+    if num(streaming, "lodHysteresisChunks", 0.5) < 0:
+        errors.append("streaming.lodHysteresisChunks must be >= 0")
+    if rendering.get("meshing", "greedy") not in ("greedy", "naive"):
+        errors.append("rendering.meshing must be 'greedy' or 'naive'")
+    for key in ("ambientOcclusion", "faceShading", "separateTransparentPass",
+                "cullBottomFaces", "treatUnloadedAsAir", "frustumCulling"):
+        if key in rendering and not isinstance(rendering[key], bool):
+            errors.append(f"rendering.{key} must be a boolean")
+    if not 0 <= num(rendering, "aoStrength", 0.65) <= 1:
+        errors.append("rendering.aoStrength must be 0..1")
+    for key, default in (("topShade", 1.0), ("bottomShade", 0.55),
+                         ("xShade", 0.8), ("zShade", 0.68)):
+        if not 0 <= num(rendering, key, default) <= 2:
+            errors.append(f"rendering.{key} must be 0..2")
+    if not 0 <= num(rendering, "uvPadding", 0.02) <= 0.25:
+        errors.append("rendering.uvPadding must be 0..0.25")
+    if num(rendering, "maxCachedChunkMeshes", 512) < 0:
+        errors.append("rendering.maxCachedChunkMeshes must be >= 0")
+
+    sea = num(generation, "seaLevel", 22)
+    if not 0 <= sea < height:
+        errors.append("generation.seaLevel outside chunk height")
+    if not 0 <= num(generation, "baseHeight", 28) <= height:
+        errors.append("generation.baseHeight outside chunk height")
+    if num(generation, "terrainFrequency", 0.012) <= 0:
+        errors.append("generation.terrainFrequency must be > 0")
+    if not 1 <= num(generation, "terrainOctaves", 4) <= 8:
+        errors.append("generation.terrainOctaves must be 1..8")
+    if not 0 <= num(generation, "oreDensity", 0.012) <= 1:
+        errors.append("generation.oreDensity must be 0..1")
+
+    blocks = doc.get("blocks", [])
+    block_names: set[str] = set()
+    block_ids: set[int] = set()
+    if not isinstance(blocks, list) or not blocks:
+        errors.append("'blocks' must be a non-empty list")
+        blocks = []
+    for block in blocks:
+        if not isinstance(block, dict) or not block.get("name"):
+            errors.append("every block needs a name")
+            continue
+        if block["name"] in block_names:
+            errors.append(f"duplicate block name '{block['name']}'")
+        block_names.add(str(block["name"]))
+        bid = block.get("id")
+        if isinstance(bid, bool) or not isinstance(bid, int) or not 0 <= bid <= 65535:
+            errors.append(f"block '{block['name']}' id must be an integer 0..65535")
+        elif bid in block_ids:
+            errors.append(f"duplicate block id {bid}")
+        else:
+            block_ids.add(bid)
+        if block.get("renderPass", "auto") not in ("auto", "opaque", "transparent", "liquid"):
+            errors.append(f"block '{block['name']}' renderPass must be auto/opaque/transparent/liquid")
+        if not 0 <= num(block, "lightEmission", 0) <= 15:
+            errors.append(f"block '{block['name']}' lightEmission must be 0..15")
+    if 0 not in block_ids:
+        errors.append("blocks must include air (id 0)")
+
+    gen_blocks = generation.get("blocks", {})
+    if isinstance(gen_blocks, dict):
+        for role, name in gen_blocks.items():
+            if name not in block_names:
+                errors.append(f"generation.blocks.{role} references unknown block '{name}'")
+
+    biomes = doc.get("biomes", [])
+    if not isinstance(biomes, list) or not biomes:
+        errors.append("'biomes' must be a non-empty list")
+        biomes = []
+    for biome in biomes:
+        if not isinstance(biome, dict) or not biome.get("id"):
+            errors.append("every biome needs an id")
+            continue
+        for axis in ("temperature", "moisture", "elevation"):
+            rng = biome.get(axis, [0, 1])
+            if (not isinstance(rng, list) or len(rng) != 2
+                    or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in rng)
+                    or rng[0] > rng[1]):
+                errors.append(f"biome '{biome['id']}' {axis} must be [min, max] with min <= max")
+        for key in ("surfaceBlock", "subsurfaceBlock", "underwaterBlock"):
+            if biome.get(key) not in block_names:
+                errors.append(f"biome '{biome['id']}' {key} references unknown block '{biome.get(key)}'")
+        if not 0 <= num(biome, "treeDensity", 0) <= 1:
+            errors.append(f"biome '{biome['id']}' treeDensity must be 0..1")
+    return errors
+
+
+def op_world_voxel(config_path: str | None = None, center_chunk: list[float] | None = None) -> dict[str, Any]:
+    """Validate a customizable open-world config and preview its streaming plan."""
+    path = resolve_engine_path(config_path) if config_path else DEFAULT_OPEN_WORLD_CONFIG
+    if not path.exists():
+        return {"ok": False, "error": f"Open-world config not found: {path}"}
+    doc = read_json_file(path)
+    errors = validate_open_world_config(doc)
+    if errors:
+        return {"ok": False, "path": str(path), "errors": errors}
+
+    chunk, streaming = doc.get("chunk", {}), doc.get("streaming", {})
+    rendering_doc = doc.get("rendering", {})
+    width = int(chunk.get("width", 16))
+    depth = int(chunk.get("depth", 16))
+    height = int(chunk.get("height", 64))
+    render = int(streaming.get("renderDistanceChunks", 8))
+    simulate = int(streaming.get("simulationDistanceChunks", 4))
+    rings = streaming.get("lodRings", [])
+    center = center_chunk or [0, 0]
+
+    desired = simulated = 0
+    lod_counts: dict[str, int] = {}
+    nearest: list[dict[str, Any]] = []
+    for dz in range(-render, render + 1):
+        for dx in range(-render, render + 1):
+            dist = math.hypot(dx, dz)
+            if dist > render:
+                continue
+            desired += 1
+            ring = next((r for r in rings if dist <= r.get("maxDistanceChunks", 0)), rings[-1])
+            lod_counts[str(ring.get("lod", 0))] = lod_counts.get(str(ring.get("lod", 0)), 0) + 1
+            if ring.get("simulate", False) and dist <= simulate:
+                simulated += 1
+            nearest.append({
+                "coord": [int(center[0]) + dx, int(center[1]) + dz],
+                "distanceChunks": round(dist, 3),
+                "lod": ring.get("lod", 0),
+                "meshStride": ring.get("meshStride", 1),
+                "generateFeatures": bool(ring.get("generateFeatures", False)),
+                "simulate": bool(ring.get("simulate", False)) and dist <= simulate,
+            })
+    nearest.sort(key=lambda r: (r["distanceChunks"], r["coord"]))
+    voxels_per_chunk = width * depth * height
+    return {
+        "ok": True,
+        "path": str(path),
+        "name": doc.get("name", "Open World"),
+        "seed": doc.get("seed", 1337),
+        "chunk": {"width": width, "depth": depth, "height": height,
+                  "blockSizeMeters": chunk.get("blockSizeMeters", 1.0),
+                  "voxelsPerChunk": voxels_per_chunk,
+                  "blockBytesPerChunk": voxels_per_chunk * 2},
+        "streaming": {
+            "renderDistanceChunks": render,
+            "simulationDistanceChunks": simulate,
+            "desiredChunkCount": desired,
+            "simulatedChunkCount": simulated,
+            "lodChunkCounts": lod_counts,
+            "estimatedBlockMemoryMB": round(desired * voxels_per_chunk * 2 / (1024 * 1024), 2),
+            "maxChunksLoadedPerFrame": streaming.get("maxChunksLoadedPerFrame", 4),
+            "framesToFillRenderDistance": (
+                math.ceil(desired / streaming["maxChunksLoadedPerFrame"])
+                if streaming.get("maxChunksLoadedPerFrame") else 1
+            ),
+            "nearestChunks": nearest[:8],
+        },
+        "rendering": {
+            "meshing": rendering_doc.get("meshing", "greedy"),
+            "ambientOcclusion": rendering_doc.get("ambientOcclusion", True),
+            "aoStrength": rendering_doc.get("aoStrength", 0.65),
+            "faceShading": rendering_doc.get("faceShading", True),
+            "separateTransparentPass": rendering_doc.get("separateTransparentPass", True),
+            "cullBottomFaces": rendering_doc.get("cullBottomFaces", True),
+            "treatUnloadedAsAir": rendering_doc.get("treatUnloadedAsAir", True),
+            "uvPadding": rendering_doc.get("uvPadding", 0.02),
+            "maxCachedChunkMeshes": rendering_doc.get("maxCachedChunkMeshes", 512),
+            "frustumCulling": rendering_doc.get("frustumCulling", True),
+            "lodHysteresisChunks": streaming.get("lodHysteresisChunks", 0.5),
+        },
+        "blockCount": len(doc.get("blocks", [])),
+        "blocks": [b.get("name") for b in doc.get("blocks", [])],
+        "biomeCount": len(doc.get("biomes", [])),
+        "biomes": [b.get("id") for b in doc.get("biomes", [])],
+    }
+
+
 def op_world_terrain(
     scene_path: str | None = None,
     name: str = "Terrain",
@@ -2672,8 +2907,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_lsh.add_argument("--radius", type=float, default=0.35)
 
     # world builder (v3.0)
-    pw = sub.add_parser("world", help="AI world-building generators (terrain, foliage, architecture)")
+    pw = sub.add_parser("world", help="AI world-building generators (terrain, foliage, architecture, voxel open world)")
     w_sub = pw.add_subparsers(dest="world_cmd", required=True)
+
+    pwv = w_sub.add_parser("voxel", help="Validate/preview a customizable open-world voxel config")
+    pwv.add_argument("--world-config", default=None, help="World config JSON (default assets/world/default_open_world.json)")
+    pwv.add_argument("--center-chunk", default=None, help="Center chunk as x,z for the streaming preview")
 
     pwt = w_sub.add_parser("terrain")
     pwt.add_argument("--scene", default=None)
@@ -2917,6 +3156,11 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
 
     if cmd == "world":
         wc = args.world_cmd
+        if wc == "voxel":
+            return op_world_voxel(
+                config_path=args.world_config,
+                center_chunk=parse_vec(args.center_chunk, 2) if args.center_chunk else None,
+            )
         if wc == "terrain":
             return op_world_terrain(
                 scene_path=args.scene,
