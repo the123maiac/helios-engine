@@ -373,10 +373,16 @@ bool Application::init(const LaunchOptions& options) {
 }
 
 void Application::loadDefaultOrRequestedScene() {
+    if (renderer_) {
+        renderer_->waitIdle();
+    }
     if (voxelWorld_ && voxelWorld_->isActive()) {
         voxelWorld_->shutdown(registry_, physics_.get());
     }
     editor_.voxelWorldActive = false;
+    activePlayer_ = kInvalidEntity;
+    cameraShake_ = CameraShakeState{};
+    frameHudItems_.clear();
     assets_.clear();
     registry_.clear();
 
@@ -571,8 +577,14 @@ void Application::exitPlayMode() {
 
 void Application::newEmptyScene() {
     if (editor_.isPlaying) exitPlayMode();
+    if (renderer_) renderer_->waitIdle();
     if (voxelWorld_ && voxelWorld_->isActive()) voxelWorld_->shutdown(registry_, physics_.get());
     editor_.voxelWorldActive = false;
+    activePlayer_ = kInvalidEntity;
+    cameraShake_ = CameraShakeState{};
+    frameHudItems_.clear();
+    undoStack_.clear();
+    syncUndoEditorState();
     options_.scenePath.clear();
     options_.startDemo = false;
     options_.startValley = false;
@@ -731,11 +743,18 @@ void Application::pushVoxelHud(const CameraState& cam) {
     const float y = editor_.runtimeMode ? 0.895f : 0.810f;
     const float h = 0.070f;
     auto friendlySlot = [](const std::string& raw) -> std::string {
+        const std::string low = toLower(raw);
+        if (low.find("grass") != std::string::npos) return "Grass";
+        if (low.find("dirt") != std::string::npos) return "Dirt";
+        if (low.find("cobble") != std::string::npos) return "Cobble";
+        if (low.find("stone") != std::string::npos && low.find("glow") == std::string::npos) return "Stone";
+        if (low.find("sand") != std::string::npos) return "Sand";
+        if (low.find("plank") != std::string::npos) return "Plank";
+        if (low.find("log") != std::string::npos || low.find("wood") != std::string::npos) return "Log";
+        if (low.find("leaf") != std::string::npos || low.find("leaves") != std::string::npos) return "Leaf";
+        if (low.find("glass") != std::string::npos) return "Glass";
+        if (low.find("glow") != std::string::npos || low.find("lantern") != std::string::npos) return "Glow";
         std::string s = raw;
-        if (s == "oak_log" || s == "wood" || s == "log") return "Log";
-        if (s == "planks" || s == "oak_planks" || s == "plank") return "Plank";
-        if (s == "leaves" || s == "oak_leaves" || s == "leaf") return "Leaf";
-        if (s == "glowstone" || s == "lantern") return "Glow";
         if (s.size() > 6) s = s.substr(0, 6);
         if (!s.empty()) s[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(s[0])));
         return s;
@@ -770,6 +789,10 @@ void Application::syncUndoEditorState() {
 }
 
 void Application::undo() {
+    if (voxelWorld_ && voxelWorld_->isActive()) {
+        editor_.statusMessage = "Undo/Redo is disabled during live voxel streaming";
+        return;
+    }
     if (editor_.isPlaying) exitPlayMode();
     if (undoStack_.undo(registry_, settings_)) {
         registry_.each<TerrainComponent>([this](EntityId id, TerrainComponent& ter) {
@@ -789,6 +812,10 @@ void Application::undo() {
 }
 
 void Application::redo() {
+    if (voxelWorld_ && voxelWorld_->isActive()) {
+        editor_.statusMessage = "Undo/Redo is disabled during live voxel streaming";
+        return;
+    }
     if (editor_.isPlaying) exitPlayMode();
     if (undoStack_.redo(registry_, settings_)) {
         registry_.each<TerrainComponent>([this](EntityId id, TerrainComponent& ter) {
@@ -983,17 +1010,34 @@ void Application::loadScene(const std::string& path) {
         return;
     }
     if (editor_.isPlaying) exitPlayMode();
+    if (renderer_) renderer_->waitIdle();
     if (voxelWorld_ && voxelWorld_->isActive()) voxelWorld_->shutdown(registry_, physics_.get());
     editor_.voxelWorldActive = false;
+    activePlayer_ = kInvalidEntity;
+    cameraShake_ = CameraShakeState{};
+    frameHudItems_.clear();
     const std::string resolved = resolveAssetPath(path);
     if (SceneSerializer::loadFromFile(resolved, registry_, settings_)) {
+        options_.startDemo = false;
+        options_.startValley = false;
+        options_.startVoxel = false;
+        options_.scenePath = resolved;
+        undoStack_.clear();
+        syncUndoEditorState();
         editor_.activeScenePath = resolved;
         editor_.selectedEntity = kInvalidEntity;
         editor_.statusMessage = "Loaded " + resolved;
+        registry_.each<TerrainComponent>([this](EntityId id, TerrainComponent& ter) {
+            if (ter.dirty || ter.heights.empty()) regenerateTerrainEntity(id);
+        });
+        scatterAllDirtyFoliage();
         if (renderer_) {
+            renderer_->uploadAssets(assets_);
+            uploadedAssetVersion_ = assets_.version;
             renderer_->rebuildIBL();
             renderer_->resetTemporalHistory();
         }
+        if (physics_) physics_->setWaterLevel(settings_.waterLevel);
         cameraTeleported_ = true;
     } else {
         editor_.statusMessage = "Failed to load " + resolved;
@@ -1048,12 +1092,15 @@ void Application::handleShortcuts() {
     }
     if (editor_.requestVoxelRegenerate && voxelWorld_ && voxelWorld_->isActive()) {
         editor_.requestVoxelRegenerate = false;
+        if (editor_.isPlaying) exitPlayMode();
+        if (renderer_) renderer_->waitIdle();
         voxelWorld_->regenerate(editor_.voxelSeed, editor_.voxelRenderDistance, editor_.voxelGreedyMeshing, editor_.voxelAoStrength, registry_, assets_, physics_.get());
         if (renderer_) {
             renderer_->uploadAssets(assets_);
             uploadedAssetVersion_ = assets_.version;
             renderer_->resetTemporalHistory();
         }
+        cameraTeleported_ = true;
         editor_.statusMessage = "Regenerated Voxel Open World";
     }
     if (editor_.requestUndo) { editor_.requestUndo = false; undo(); }
@@ -1591,7 +1638,9 @@ int Application::run() {
         }
         if (window_.wasResized()) {
             window_.clearResized();
-            renderer_->onResize(window_.width(), window_.height());
+            if (window_.width() > 0 && window_.height() > 0) {
+                renderer_->onResize(window_.width(), window_.height());
+            }
         }
 
         handleShortcuts();
@@ -1670,6 +1719,9 @@ int Application::run() {
             captureRequested_ = true;
         }
 
+        if (editor_.selectedEntity != kInvalidEntity && !registry_.isAlive(editor_.selectedEntity)) {
+            editor_.selectedEntity = kInvalidEntity;
+        }
         editor_.viewportTextureId = renderer_->getViewportTextureId();
 
         ImGuiDrawCallback drawUI = nullptr;

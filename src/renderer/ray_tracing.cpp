@@ -424,6 +424,7 @@ void RayTracingContext::buildTlas(
             VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR};
         dai.accelerationStructure = tlasEntry.handle;
         tlasEntry.deviceAddress = vkGetAccelerationStructureDeviceAddressKHR(ctx.device(), &dai);
+        ++tlasGen_[frameIdx];
         recreated = true;
     }
 

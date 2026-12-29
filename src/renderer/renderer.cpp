@@ -700,6 +700,7 @@ bool Renderer::createPersistentResources() {
             writeBuffer(dev, rtClusterSets_[i], 1, clusterIndicesBuf_[i].buffer, VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
             writeAccelStruct(dev, rtClusterSets_[i], 2, rt_.tlas(i));
             boundTlas_[i] = rt_.tlas(i);
+            boundTlasGen_[i] = rt_.tlasGeneration(i);
             writeBuffer(dev, rtClusterSets_[i], 3, meshMgr_.vertexBuffer(), VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
             writeBuffer(dev, rtClusterSets_[i], 4, meshMgr_.indexBuffer(), VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
         }
@@ -1299,22 +1300,24 @@ void Renderer::allocateAndUpdatePassDescriptors() {
 
 void Renderer::uploadAssets(const AssetLibrary& assets) {
     meshMgr_.syncAssetLibrary(ctx_, assets);
-    if (rt_.isSupported()) {
+    {
         const bool allDirty = meshMgr_.takeAllBlasDirty();
         auto dirtyMeshes = meshMgr_.takeDirtyBlasMeshes();
         if (allDirty || !dirtyMeshes.empty()) {
-            ctx_.waitIdle();
-            if (allDirty) {
-                rt_.invalidateAllStaticBlas(ctx_);
-            } else {
-                for (uint32_t mIdx : dirtyMeshes) {
-                    rt_.invalidateStaticBlas(ctx_, mIdx);
+            // Invalidate foliage mesh-index cache whenever mega-buffer compacts or chunk meshes remesh
+            cachedFoliageValid_ = false;
+            if (allDirty) resetTemporal_ = true;
+            if (rt_.isSupported()) {
+                ctx_.waitIdle();
+                if (allDirty) {
+                    rt_.invalidateAllStaticBlas(ctx_);
+                } else {
+                    for (uint32_t mIdx : dirtyMeshes) {
+                        rt_.invalidateStaticBlas(ctx_, mIdx);
+                    }
                 }
             }
         }
-    } else {
-        (void)meshMgr_.takeAllBlasDirty();
-        (void)meshMgr_.takeDirtyBlasMeshes();
     }
 }
 
@@ -1459,7 +1462,12 @@ void Renderer::renderFrame(
     float dt,
     float totalTime,
     const ImGuiDrawCallback& imguiDrawFn) {
-    if (!initialized_) return;
+    if (!initialized_ || !window_) return;
+
+    // Skip rendering completely while window is minimized (0x0 framebuffer)
+    if (window_->isMinimized() || window_->width() == 0 || window_->height() == 0) {
+        return;
+    }
 
     if (pendingResize_ || window_->wasResized()) {
         const uint32_t w = pendingResize_ ? pendingResizeW_ : window_->width();
@@ -1512,22 +1520,39 @@ void Renderer::renderFrame(
     editor.viewportTextureId = getViewportTextureId();
 
     meshMgr_.syncAssetLibrary(ctx_, assets);
-    if (rt_.isSupported()) {
+    {
         const bool allDirty = meshMgr_.takeAllBlasDirty();
         auto dirtyMeshes = meshMgr_.takeDirtyBlasMeshes();
         if (allDirty || !dirtyMeshes.empty()) {
-            ctx_.waitIdle();
-            if (allDirty) {
-                rt_.invalidateAllStaticBlas(ctx_);
-            } else {
-                for (uint32_t mIdx : dirtyMeshes) {
-                    rt_.invalidateStaticBlas(ctx_, mIdx);
+            // Invalidate foliage mesh-index cache whenever mega-buffer compacts or chunk meshes remesh
+            cachedFoliageValid_ = false;
+            if (allDirty) resetTemporal_ = true;
+            if (rt_.isSupported()) {
+                ctx_.waitIdle();
+                if (allDirty) {
+                    rt_.invalidateAllStaticBlas(ctx_);
+                } else {
+                    for (uint32_t mIdx : dirtyMeshes) {
+                        rt_.invalidateStaticBlas(ctx_, mIdx);
+                    }
                 }
             }
         }
-    } else {
-        (void)meshMgr_.takeAllBlasDirty();
-        (void)meshMgr_.takeDirtyBlasMeshes();
+    }
+
+    const bool useRt = rt_.isSupported() && settings.rayTracingEnabled && deferredRtPipe_ && rtDenoisePipe_;
+    if (useRt != prevUseRt_ || settings.upscalerMode != prevUpscalerMode_) {
+        resetTemporal_ = true;
+        prevUseRt_ = useRt;
+        prevUpscalerMode_ = settings.upscalerMode;
+    }
+    // Adaptive shadow map sizing BEFORE acquire/resetFence so ctx_.waitIdle() / failure never deadlocks frame.inFlight
+    const uint32_t desiredShadowRes = (useRt && settings.rtShadows) ? 2048u : gpu::kShadowMapSize;
+    if (desiredShadowRes != shadowMapRes_) {
+        ctx_.waitIdle();
+        if (!createShadowMap(desiredShadowRes)) {
+            return;
+        }
     }
 
     const uint32_t fIdx = frameSlot_;
@@ -1542,25 +1567,35 @@ void Renderer::renderFrame(
             smoothedGpuMs_ = (smoothedGpuMs_ == 0.0f) ? gpuMs : (smoothedGpuMs_ * 0.9f + gpuMs * 0.1f);
         }
         uint32_t readCounts[gpu::kMaxDrawLists]{};
-        std::memcpy(readCounts, drawCountReadback_[fIdx].mapped, sizeof(readCounts));
+        if (drawCountReadback_[fIdx].mapped) {
+            std::memcpy(readCounts, drawCountReadback_[fIdx].mapped, sizeof(readCounts));
+        }
         lastVisibleDraws_ = readCounts[0];
     }
 
     uint32_t imageIndex = 0;
     VkResult acqRes = vkAcquireNextImageKHR(
         ctx_.device(), ctx_.swapchain(), UINT64_MAX, frame.imageAvailable, VK_NULL_HANDLE, &imageIndex);
-    if (acqRes == VK_ERROR_OUT_OF_DATE_KHR) {
+    if (acqRes == VK_ERROR_OUT_OF_DATE_KHR || acqRes == VK_ERROR_SURFACE_LOST_KHR) {
         ctx_.recreateSwapchain(ctx_.swapchainExtent().width, ctx_.swapchainExtent().height, settings.vsync);
+        return;
+    }
+    if (acqRes != VK_SUCCESS && acqRes != VK_SUBOPTIMAL_KHR) {
+        HELIOS_ERROR("Vulkan", "vkAcquireNextImageKHR failed ({})", static_cast<int>(acqRes));
         return;
     }
     vkResetFences(ctx_.device(), 1, &frame.inFlight);
 
     const float camJump = glm::length(camera.position - prevCamPos_);
-    if (camera.teleported || camJump > 6.0f || glm::dot(camera.forward, prevCamDir_) < 0.25f) {
+    const float fwdLen = glm::length(camera.forward);
+    const glm::vec3 safeFwd = (fwdLen > 1e-5f && std::isfinite(fwdLen))
+        ? (camera.forward / fwdLen)
+        : glm::vec3(0.0f, 0.0f, -1.0f);
+    if (camera.teleported || !std::isfinite(camJump) || camJump > 6.0f || glm::dot(safeFwd, prevCamDir_) < 0.25f) {
         resetTemporal_ = true;
     }
     prevCamPos_ = camera.position;
-    prevCamDir_ = glm::normalize(camera.forward);
+    prevCamDir_ = safeFwd;
 
     const float aspect = static_cast<float>(renderW_) / static_cast<float>(std::max(renderH_, 1u));
     const glm::mat4 view = glm::lookAtRH(camera.position, camera.position + camera.forward, camera.up);
@@ -1599,13 +1634,6 @@ void Renderer::renderFrame(
     const glm::vec3 sunColor = glm::mix(noonColor, sunsetColor, warmFactor * warmFactor);
     const float dayVisibility = glm::smoothstep(-0.08f, 0.14f, sunElev);
 
-    const bool useRt = rt_.isSupported() && settings.rayTracingEnabled && deferredRtPipe_ && rtDenoisePipe_;
-    // Adaptive shadow map sizing: 2048^2 in RT-shadow mode (foliage silhouettes only, saves 192 MB) vs 4096^2 raster
-    const uint32_t desiredShadowRes = (useRt && settings.rtShadows) ? 2048u : gpu::kShadowMapSize;
-    if (desiredShadowRes != shadowMapRes_) {
-        ctx_.waitIdle();
-        createShadowMap(desiredShadowRes);
-    }
     const bool useClustered = (clusterCullPipe_ != VK_NULL_HANDLE) && settings.clusteredLighting;
     const bool useMeshlets = (meshletCullPipe_ != VK_NULL_HANDLE) && settings.meshletCulling && !settings.wireframe;
     const bool useTsr = (tsrPipe_ != VK_NULL_HANDLE) && (settings.upscalerMode == 1 || settings.upscalerMode == 2) && !settings.wireframe;
@@ -1994,9 +2022,10 @@ void Renderer::renderFrame(
                 }
             }
             rt_.buildTlas(cmd, ctx_, fIdx, rtInstances);
-            if (rt_.tlas(fIdx) != boundTlas_[fIdx]) {
+            if (rt_.tlas(fIdx) != boundTlas_[fIdx] || rt_.tlasGeneration(fIdx) != boundTlasGen_[fIdx]) {
                 writeAccelStruct(ctx_.device(), rtClusterSets_[fIdx], 2, rt_.tlas(fIdx));
                 boundTlas_[fIdx] = rt_.tlas(fIdx);
+                boundTlasGen_[fIdx] = rt_.tlasGeneration(fIdx);
             }
         }
     }
@@ -2095,6 +2124,11 @@ void Renderer::renderFrame(
 
             VkBufferCopy cntCopy{0, 0, sizeof(uint32_t) * gpu::kMaxDrawLists};
             vkCmdCopyBuffer(cmd, drawCountBuf_.buffer, drawCountReadback_[fIdx].buffer, 1, &cntCopy);
+        } else if (ubo.instanceCount == 0) {
+            if (drawCountReadback_[fIdx].mapped) {
+                std::memset(drawCountReadback_[fIdx].mapped, 0, sizeof(uint32_t) * gpu::kMaxDrawLists);
+            }
+            lastVisibleDraws_ = 0;
         }
     }
 

@@ -67,7 +67,8 @@ vec3 pbrEvaluateDirect(
 
     float r = clamp(roughness, 0.045, 1.0);
     float NdotV = max(dot(N, V), 1e-4);
-    vec3 H = normalize(V + L + vec3(0.0, 1e-7, 0.0));
+    vec3 sumHV = V + L;
+    vec3 H = (dot(sumHV, sumHV) > 1e-10) ? normalize(sumHV) : N;
     float NdotH = max(dot(N, H), 0.0);
     float VdotH = max(dot(V, H), 0.0);
 
@@ -194,7 +195,12 @@ float lightDistanceAttenuation(float dist, float range) {
 
 // Smooth angular cone attenuation for spot lights (inner/outer cosines).
 float spotConeAttenuation(vec3 lightToFrag, vec3 spotDir, float cosInner, float cosOuter) {
-    float cd = dot(normalize(lightToFrag), normalize(spotDir));
+    float lfLen = length(lightToFrag);
+    float sdLen = length(spotDir);
+    if (lfLen < 1e-5 || sdLen < 1e-5) {
+        return 0.0;
+    }
+    float cd = dot(lightToFrag / lfLen, spotDir / sdLen);
     return clamp((cd - cosOuter) / max(cosInner - cosOuter, 1e-4), 0.0, 1.0);
 }
 

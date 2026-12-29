@@ -143,7 +143,7 @@ void main() {
         refrUv = screenUv;
         refrDepthRaw = sceneDepthRaw;
     }
-    vec3 floorColor = max(textureLod(uSceneColor, refrUv, 0.0).rgb, vec3(0.0));
+    vec3 floorColor = sanitizeColor(textureLod(uSceneColor, refrUv, 0.0).rgb, 48.0);
 
     // Subtle chromatic underwater Voronoi caustics projected onto sunlit pool floor
     vec3 sunL = safeNormalize(uFrame.sunDir.xyz, vec3(0.4, 0.6, 0.6));
@@ -190,7 +190,7 @@ void main() {
 
     // Crisp sparkling GGX solar glints dancing across ripples
     if (dot(N, sunL) > 0.0 && sunVis > 0.01) {
-        vec3 H = normalize(V + sunL);
+        vec3 H = safeNormalize(V + sunL, N);
         float NdotH = max(dot(N, H), 0.0);
         float D = pbrDistributionGGX(NdotH, 0.038);
         float Vis = pbrVisibilitySmithGGX(NdotV, max(dot(N, sunL), 0.0), 0.038);

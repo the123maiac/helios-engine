@@ -249,9 +249,17 @@ def atomic_write_json(path: Path, data: Any) -> None:
     atomic_write_text(path, json.dumps(data, indent=2) + "\n")
 
 
+def _reject_json_constant(token: str) -> Any:
+    raise ValueError(f"Non-standard JSON constant '{token}' is not allowed")
+
+
+def _strict_json_loads(text: str) -> Any:
+    return json.loads(text, parse_constant=_reject_json_constant)
+
+
 def read_json_file(path: Path) -> Any:
     with path.open("r", encoding="utf-8-sig") as f:
-        return json.load(f)
+        return json.load(f, parse_constant=_reject_json_constant)
 
 
 def resolve_engine_path(raw: str | Path, default_dir: Path | None = None) -> Path:
@@ -333,7 +341,7 @@ def parse_typed_value(raw: str, key: str | None = None) -> Any:
         if typ is list:
             stripped = raw.strip()
             if stripped.startswith("["):
-                return [_finite_float(v, key) for v in json.loads(stripped)]
+                return [_finite_float(v, key) for v in _strict_json_loads(stripped)]
             return parse_vec(stripped, 3)
     low = raw.strip().lower()
     if low == "true":
@@ -343,10 +351,12 @@ def parse_typed_value(raw: str, key: str | None = None) -> Any:
     if low == "null":
         return None
     if raw.strip().startswith(("[", "{")):
-        return json.loads(raw)
+        return _strict_json_loads(raw)
     try:
-        return int(raw) if "." not in raw and "e" not in low else float(raw)
-    except ValueError:
+        return int(raw) if "." not in raw and "e" not in low else _finite_float(raw, key or "value")
+    except ValueError as exc:
+        if low in ("nan", "+nan", "-nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"):
+            raise ValueError(f"{key or 'value'} must be a finite number, got '{raw}'") from exc
         return raw
 
 
@@ -553,8 +563,11 @@ def read_live_state(ipc_dir: Path | None = None, stale_sec: float = 5.0) -> dict
         state = read_json_file(state_file)
     except Exception as exc:
         return {"running": False, "ipcDir": str(d), "reason": f"Failed reading state.json: {exc}"}
+    if not isinstance(state, dict):
+        return {"running": False, "ipcDir": str(d), "reason": "state.json root must be a JSON object"}
     age = time.time() - state_file.stat().st_mtime
-    pid = int(state.get("pid", 0) or 0)
+    raw_pid = state.get("pid", 0)
+    pid = int(raw_pid) if isinstance(raw_pid, int) and not isinstance(raw_pid, bool) else 0
     explicit_running = state.get("running")
     if explicit_running is False:
         return {
@@ -670,7 +683,7 @@ def send_live_command(
                             resp["screenshotExists"] = shot.exists() and shot.stat().st_size > 0
                             resp["screenshotBytes"] = shot.stat().st_size if shot.exists() else 0
                         return resp
-            except (json.JSONDecodeError, OSError):
+            except (json.JSONDecodeError, OSError, UnicodeDecodeError, ValueError):
                 pass
         time.sleep(0.05)
 
@@ -2503,6 +2516,8 @@ def op_export_game(
     height: int = 900,
     fullscreen: bool = False,
     vsync: bool = False,
+    voxel: bool = False,
+    world_config: str | None = None,
     skip_build: bool = False,
 ) -> dict[str, Any]:
     ps1 = SCRIPTS_PS_DIR / "export_game.ps1"
@@ -2523,6 +2538,10 @@ def op_export_game(
         cmd.append("-Fullscreen")
     if vsync:
         cmd.append("-Vsync")
+    if voxel:
+        cmd.append("-Voxel")
+    if world_config:
+        cmd.extend(["-WorldConfig", world_config])
     if skip_build:
         cmd.append("-SkipBuild")
 
@@ -2703,7 +2722,7 @@ def op_launch_editor(
                     st = read_json_file(state_file)
                     if isinstance(st, dict) and st.get("running", True) is not False:
                         return {"ok": True, "pid": proc.pid, "ipcDir": str(ipc_path), "state": st}
-            except (json.JSONDecodeError, OSError):
+            except (json.JSONDecodeError, OSError, UnicodeDecodeError, ValueError):
                 pass
         time.sleep(0.1)
 
@@ -3052,13 +3071,15 @@ def build_parser() -> argparse.ArgumentParser:
     pex.add_argument("--height", type=int, default=900)
     pex.add_argument("--fullscreen", action="store_true")
     pex.add_argument("--vsync", action="store_true")
+    pex.add_argument("--voxel", action="store_true")
+    pex.add_argument("--world-config", default=None)
     pex.add_argument("--skip-build", action="store_true")
 
     return p
 
 
 def _json_opt(raw: str | None) -> Any:
-    return json.loads(raw) if raw is not None else None
+    return _strict_json_loads(raw) if raw is not None else None
 
 
 def dispatch(args: argparse.Namespace) -> dict[str, Any]:
@@ -3150,7 +3171,7 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         if sc == "set-settings":
             updates: dict[str, Any] = {}
             if args.settings_json:
-                updates.update(json.loads(args.settings_json))
+                updates.update(_strict_json_loads(args.settings_json))
             if args.key is not None:
                 if args.value is None:
                     raise ValueError("--value is required when using --key")
@@ -3307,6 +3328,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             height=args.height,
             fullscreen=args.fullscreen,
             vsync=args.vsync,
+            voxel=args.voxel,
+            world_config=args.world_config,
             skip_build=args.skip_build,
         )
 
@@ -3326,7 +3349,9 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             if raw.startswith("@"):
                 payload = read_json_file(Path(raw[1:]))
             else:
-                payload = json.loads(raw)
+                payload = _strict_json_loads(raw)
+            if not isinstance(payload, dict):
+                raise ValueError("live exec payload must be a JSON object")
             return send_live_command(ipc_path, payload, timeout=t)
         if lc == "spawn":
             payload: dict[str, Any] = {
@@ -3344,13 +3369,13 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             if args.parent is not None:
                 payload["parent"] = int(args.parent) if args.parent.isdigit() else args.parent
             if args.light_json:
-                payload["light"] = json.loads(args.light_json)
+                payload["light"] = _strict_json_loads(args.light_json)
             if args.rb_json:
-                payload["rigidBody"] = json.loads(args.rb_json)
+                payload["rigidBody"] = _strict_json_loads(args.rb_json)
             if args.collider_json:
-                payload["collider"] = json.loads(args.collider_json)
+                payload["collider"] = _strict_json_loads(args.collider_json)
             if args.audio_json:
-                payload["audioSource"] = json.loads(args.audio_json)
+                payload["audioSource"] = _strict_json_loads(args.audio_json)
             if args.script:
                 payload["script"] = {"scriptPath": args.script, "enabled": True}
             return send_live_command(ipc_path, payload, timeout=t)
@@ -3373,7 +3398,7 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             if args.visible is not None:
                 payload["visible"] = parse_bool_str(args.visible)
             if args.patch_json:
-                payload.update(json.loads(args.patch_json))
+                payload.update(_strict_json_loads(args.patch_json))
             return send_live_command(ipc_path, payload, timeout=t)
         if lc == "delete":
             payload = {"cmd": "delete_entity"}
@@ -3394,7 +3419,7 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         if lc == "setting":
             payload = {"cmd": "set_setting"}
             if args.settings_json:
-                payload["settings"] = json.loads(args.settings_json)
+                payload["settings"] = _strict_json_loads(args.settings_json)
             if args.key is not None:
                 if args.value is None:
                     raise ValueError("--value required with --key")

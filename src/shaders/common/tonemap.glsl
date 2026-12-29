@@ -15,7 +15,7 @@ float heliosLuminance(vec3 linearRgb) {
 
 // Guarded pow for non-negative color channels (prevents NaN on negative/zero inputs).
 vec3 heliosSafePow3(vec3 x, float e) {
-    return pow(max(x, vec3(0.0)), vec3(e));
+    return pow(max(x, vec3(1e-7)), vec3(e));
 }
 
 // Exact IEC 61966-2-1 linear -> sRGB transfer.
@@ -56,9 +56,9 @@ vec3 agxLook(vec3 val, vec3 slope, vec3 power, vec3 satOffset, float sat) {
     float luma = dot(val, lw);
     vec3 c = max(val * slope + satOffset, vec3(0.0));
     c = vec3(
-        pow(max(c.r, 0.0), power.r),
-        pow(max(c.g, 0.0), power.g),
-        pow(max(c.b, 0.0), power.b)
+        pow(max(c.r, 1e-7), power.r),
+        pow(max(c.g, 1e-7), power.g),
+        pow(max(c.b, 1e-7), power.b)
     );
     return max(luma + sat * (c - luma), vec3(0.0));
 }

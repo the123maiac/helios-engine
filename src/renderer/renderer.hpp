@@ -193,6 +193,7 @@ private:
     VkDescriptorSet foliageSets_[gpu::kMaxFramesInFlight]{};
     VkDescriptorSet skinningSets_[gpu::kMaxFramesInFlight]{};
     VkAccelerationStructureKHR boundTlas_[gpu::kMaxFramesInFlight]{};
+    uint64_t boundTlasGen_[gpu::kMaxFramesInFlight]{};
 
     GpuBuffer frameUbo_[gpu::kMaxFramesInFlight]{};
     GpuBuffer instanceBuf_[gpu::kMaxFramesInFlight]{};
@@ -286,6 +287,8 @@ private:
     bool hasTsrHistory_ = false;
     bool hasPrevLit_ = false;
     bool hasHiZ_ = false;
+    bool prevUseRt_ = false;
+    int  prevUpscalerMode_ = -1;
     bool resetTemporal_ = true;
     bool resetAdaptation_ = true;
     glm::mat4 prevUnjitteredViewProj_{1.0f};

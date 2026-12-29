@@ -50,7 +50,7 @@ float sampleSunShadowFast(vec3 worldPos, float viewDepth) {
 
 void main() {
     ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dim = ivec2(round(1.0 / max(pc.invSize, vec2(1e-6))));
+    ivec2 dim = imageSize(uOutFog);
     if (gid.x >= dim.x || gid.y >= dim.y) {
         return;
     }

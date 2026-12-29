@@ -655,9 +655,13 @@ void PhysicsSystem::step(Registry& registry, float dt) {
         ++steps;
     }
 
-    // Sync dynamic bodies back to ECS
+    // Sync dynamic bodies back to ECS and reap orphaned bodies for entities destroyed mid-Play
+    std::vector<EntityId> deadEntities;
     for (const auto& [entity, raw] : entityToBodyRaw_) {
-        if (!registry.isAlive(entity)) continue;
+        if (!registry.isAlive(entity)) {
+            deadEntities.push_back(entity);
+            continue;
+        }
         auto* rb = registry.tryGet<RigidBodyComponent>(entity);
         auto* t = registry.tryGet<TransformComponent>(entity);
         if (!rb || !t || rb->type != RigidBodyType::Dynamic) continue;
@@ -672,6 +676,17 @@ void PhysicsSystem::step(Registry& registry, float dt) {
 
         rb->linearVelocity = fromJolt(bodyInterface.GetLinearVelocity(id));
         rb->angularVelocity = fromJolt(bodyInterface.GetAngularVelocity(id));
+    }
+    for (EntityId dead : deadEntities) {
+        auto it = entityToBodyRaw_.find(dead);
+        if (it == entityToBodyRaw_.end()) continue;
+        const JPH::BodyID id(it->second);
+        if (!id.IsInvalid()) {
+            bodyInterface.RemoveBody(id);
+            bodyInterface.DestroyBody(id);
+        }
+        bodyRawToEntity_.erase(it->second);
+        entityToBodyRaw_.erase(it);
     }
 
     // Dispatch top 8 loudest contact events outside physics lock

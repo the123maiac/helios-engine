@@ -130,6 +130,8 @@ private:
         Registry& registry,
         AssetLibrary& assets,
         IPhysicsSystem* physics);
+    std::string acquireMeshSlot(std::vector<std::string>& freePool, uint32_t& nextIdx, const char* prefix);
+    void recycleMeshSlot(std::string& slotName, std::vector<std::string>& freePool, AssetLibrary* assets);
     void remeshDirtyChunksAround(
         openworld::Vec3i worldBlock,
         Registry& registry,
@@ -170,6 +172,14 @@ private:
     size_t lastCachedMeshes_ = 0;
     std::string lastBiomeName_{"Plains"};
     std::vector<openworld::BlockId> hotbarIds_;
+
+    // Recycled AssetLibrary mesh slot pools so flying thousands of blocks never grows assets.meshes unboundedly
+    std::vector<std::string> freeOpaqueSlots_;
+    std::vector<std::string> freeCutoutSlots_;
+    std::vector<std::string> freeLiquidSlots_;
+    uint32_t nextOpaqueSlot_ = 0;
+    uint32_t nextCutoutSlot_ = 0;
+    uint32_t nextLiquidSlot_ = 0;
 };
 
 } // namespace helios

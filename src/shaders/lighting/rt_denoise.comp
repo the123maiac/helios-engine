@@ -91,7 +91,7 @@ void main() {
 
                 if (pc.rtGi != 0u) {
                     vec4 sg = texelFetch(uSrcGi, hp, 0);
-                    float wGi = ws * wd * pow(nd, 18.0);
+                    float wGi = ws * wd * pow(max(nd, 1e-6), 18.0);
                     if (sg.a > 0.001 && wGi > 1e-5) {
                         sumGi += sg.rgb * wGi;
                         wSumGi += wGi;
@@ -100,7 +100,7 @@ void main() {
 
                 if (!isFoliage && pc.rtReflections != 0u && roughness <= 0.72) {
                     vec4 sr = texelFetch(uSrcRefl, hp, 0);
-                    float wR = ws * wd * pow(nd, reflNExp);
+                    float wR = ws * wd * pow(max(nd, 1e-6), reflNExp);
                     if (sr.a > 0.001 && wR > 1e-5) {
                         sumRefl += sr.rgb * wR;
                         sumReflA += sr.a * wR;
@@ -116,20 +116,20 @@ void main() {
         vec3 add = vec3(0.0);
 
         if (pc.rtGi != 0u) {
-            vec3 giIrr = (wSumGi > 1e-4) ? (sumGi / wSumGi) : textureLod(uSrcGi, uv, 0.0).rgb;
+            vec3 giIrr = sanitizeColor((wSumGi > 1e-4) ? (sumGi / wSumGi) : textureLod(uSrcGi, uv, 0.0).rgb, 12.0);
             vec3 diffuseTint = max(rt0.rgb, vec3(0.0)) * (1.0 - clamp(rt0.a, 0.0, 1.0));
-            add += diffuseTint * min(giIrr, vec3(12.0)) * mix(0.45, 1.0, matAo);
+            add += diffuseTint * giIrr * mix(0.45, 1.0, matAo);
         }
 
         if (!isFoliage && pc.rtReflections != 0u && roughness <= 0.72 && wSumRefl > 1e-4) {
-            vec3 reflRad = sumRefl / wSumRefl;
+            vec3 reflRad = sanitizeColor(sumRefl / wSumRefl, 12.0);
             float reflA = clamp(sumReflA / wSumRefl, 0.0, 1.0);
             // Lagarde crevice specular occlusion keeps corners & flutes grounded
             vec3 wp = worldPosFromDepth(uv, centerDepth, uFrame.invViewProj);
             vec3 V = safeNormalize(uFrame.cameraPos.xyz - wp, vec3(0.0, 0.0, 1.0));
             float NdotV = max(dot(centerN, V), 1e-4);
             float specOcc = clamp(pow(max(NdotV + matAo, 1e-4), exp2(-16.0 * roughness - 1.0)) - 1.0 + matAo, 0.0, 1.0);
-            add += min(reflRad, vec3(12.0)) * reflA * mix(0.68, 1.0, specOcc);
+            add += reflRad * reflA * mix(0.68, 1.0, specOcc);
         }
 
         vec4 hdr = imageLoad(uHdrLit, gid);
@@ -192,7 +192,7 @@ void main() {
             float nd = max(dot(centerN, sN), 0.0);
 
             if (pc.rtGi != 0u) {
-                float wGi = kw * wd * pow(nd, 24.0);
+                float wGi = kw * wd * pow(max(nd, 1e-6), 24.0);
                 vec4 sg = texelFetch(uSrcGi, hp, 0);
                 if (sg.a > 0.001 && wGi > 1e-5) {
                     sumGi += sg.rgb * wGi;
@@ -202,7 +202,7 @@ void main() {
 
             if (pc.rtReflections != 0u && centerRefl.a > 0.001) {
                 float isCenter = (dx == 0 && dy == 0) ? 1.0 : reflFilterScale;
-                float wR = kw * wd * pow(nd, reflNormalExp) * isCenter;
+                float wR = kw * wd * pow(max(nd, 1e-6), reflNormalExp) * isCenter;
                 vec4 sr = texelFetch(uSrcRefl, hp, 0);
                 if (sr.a > 0.001 && wR > 1e-5) {
                     sumRefl += sr.rgb * wR;

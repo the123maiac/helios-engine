@@ -1127,6 +1127,7 @@ BatchCommandResult AgentBridge::executeJsonCommand(
     const std::string cmd = j["cmd"].get<std::string>();
     res.cmd = cmd;
 
+    try {
     if (cmd == "get_state") {
         res.ok = true;
         res.message = "ok";
@@ -1301,8 +1302,11 @@ BatchCommandResult AgentBridge::executeJsonCommand(
             res.message = "Entity not found";
             return res;
         }
+        if (ctx.cb.recordUndo) ctx.cb.recordUndo("Delete " + ctx.registry->getName(id));
         ctx.registry->destroyEntity(id);
-        if (ctx.editor->selectedEntity == id) ctx.editor->selectedEntity = kInvalidEntity;
+        if (ctx.editor->selectedEntity != kInvalidEntity && !ctx.registry->isAlive(ctx.editor->selectedEntity)) {
+            ctx.editor->selectedEntity = kInvalidEntity;
+        }
         res.ok = true;
         res.message = "Deleted entity " + std::to_string(id);
         return res;
@@ -1619,7 +1623,10 @@ BatchCommandResult AgentBridge::executeJsonCommand(
 
     if (cmd == "voxel_set_block") {
         if (!ctx.cb.voxelSetBlock) { res.message = "voxel_set_block unavailable"; return res; }
-        if (!j.contains("x") || !j.contains("y") || !j.contains("z") || !j.contains("block")) {
+        if (!j.contains("x") || !j["x"].is_number_integer() ||
+            !j.contains("y") || !j["y"].is_number_integer() ||
+            !j.contains("z") || !j["z"].is_number_integer() ||
+            !j.contains("block") || !j["block"].is_string()) {
             res.message = "Provide integer x, y, z and string block";
             return res;
         }
@@ -1627,16 +1634,22 @@ BatchCommandResult AgentBridge::executeJsonCommand(
         const int32_t y = j["y"].get<int32_t>();
         const int32_t z = j["z"].get<int32_t>();
         const std::string block = j["block"].get<std::string>();
+        if (block.empty()) {
+            res.message = "Field 'block' must be non-empty";
+            return res;
+        }
         res.ok = ctx.cb.voxelSetBlock(x, y, z, block);
         res.message = res.ok ? ("Set block (" + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + ") = " + block)
-                             : "voxel_set_block failed (voxel world inactive or unknown block)";
+                             : "voxel_set_block failed (voxel world inactive, out of bounds, unbreakable, or unknown block)";
         res.dataJson = json{{"x", x}, {"y", y}, {"z", z}, {"block", block}}.dump();
         return res;
     }
 
     if (cmd == "voxel_get_block") {
         if (!ctx.cb.voxelGetBlock) { res.message = "voxel_get_block unavailable"; return res; }
-        if (!j.contains("x") || !j.contains("y") || !j.contains("z")) {
+        if (!j.contains("x") || !j["x"].is_number_integer() ||
+            !j.contains("y") || !j["y"].is_number_integer() ||
+            !j.contains("z") || !j["z"].is_number_integer()) {
             res.message = "Provide integer x, y, z";
             return res;
         }
@@ -1667,6 +1680,11 @@ BatchCommandResult AgentBridge::executeJsonCommand(
 
     res.message = "Unknown command: " + cmd;
     return res;
+    } catch (const std::exception& ex) {
+        res.ok = false;
+        res.message = std::string("Invalid command arguments for '") + cmd + "': " + ex.what();
+        return res;
+    }
 }
 
 void AgentBridge::flushPendingIpc(AgentContext& ctx) {

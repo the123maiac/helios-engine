@@ -136,3 +136,26 @@ Tracks every real iterative polish round (metrics on **Intel(R) Arc(TM) B580 Gra
 - `out_r4_voxel_edit.png`: Live-built stone/planks/glass/`glowstone` arch glowing warmly at golden sunset (`17:51`) with radiant RT bounce light onto grassy terraces!
 - `out_r4_voxel_play.png`: Clean Play-mode HUD (`VOXEL WORLD | Plains` below `Player Camera`, `1..9` hotbar above `PLAYING VOXEL` pill). *(Minor non-blocking note: at narrow `584px` 720p Editor viewport, full config names `Wood Log` / `Wood Plank` / `Glowstone` slightly touch slot edges — fine at 1080p+, short alias map optional later.)*
 - `out_r4_valley.png`: Spotless, faster than Round 3 (`157.4 FPS` / `10.47 ms` P99).
+
+---
+
+## Deep Bug Hunt — Full-Engine Hardening & Torture Suite (2026-12-29 10:48 PST)
+**47 real bugs found & fixed across all 6 subsystems** (zero stubs, zero busywork):
+- **`@editor` (#143 — 9 fixes):** Dead/recycled entity cleanup (`prefabTarget_`, `seqEntity_`, `seqPlaying_`), mid-drag ImGuizmo undo bracket leak, stale Inspector text buffers after Undo/Redo/IPC, `safeNormalizeQuat()` NaN/zero safety, Sequencer `duration<=0`/NaN guards, fullscreen resize `>= 2px` guard, disabled Voxel regen controls in Play mode, strict Export/Prefab/Screenshot modal filename/path validation.
+- **`@core` (#144, #151 — 9 fixes):** `try/catch` + strict type checks in `agent_bridge.cpp` (`voxel_set_block`/`voxel_get_block`), blocked Undo/Redo corruption in live Voxel mode, full `waitIdle()` + stale state clearing (`options_`/`undoStack_`/`activePlayer_`/`cameraShake_`/`frameHudItems_`) on scene loads, clean Play-exit on `requestVoxelRegenerate`, parent-delete `selectedEntity` sanitization, `0×0` resize guard, and `friendlySlot()` matching `"plank"` before `"wood"` (**`5 Log | 6 Plank`**).
+- **`@renderer` (#148 — 8 fixes):** Monotonic `tlasGen_`/`boundTlasGen_` preventing recycled-handle TLAS UAF, 16-point `computeMeshSignature()` catching interior voxel edits, `0×0` minimize early-out, swapchain acquire/shadow-resize ordering fixing `inFlight` fence deadlock, foliage cache invalidation on compaction/remesh, temporal reset on RT/TSR/CAS toggles, NaN/zero camera-forward guard, and empty-scene draw-count readback zeroing.
+- **`@shaders` (#145 — 7 fixes):** IEEE-754 `NaN` motion bypass in `tsr.comp`/`taa.comp`, `isnan`/`isinf` zero-guards in `bloom_down`/`bloom_up`, `uIndices.length()`/`uVertices.length()` bounds guards in `deferred_light_rt.comp` `shadeRtHit()`, `pow()` floor guards in `rt_denoise.comp`/`pbr.glsl`/`tonemap.glsl`, `luminance.comp` `minL`/`maxL`/`NaN` guards, `safeNormalize` + `imageSize` exact bounds in `water.frag`/`volumetric_fog.comp`.
+- **`@systems` (#146 — 6 fixes):** Recycled `AssetLibrary::meshes` slot pools in `VoxelWorldRuntime` stopping unbounded growth during long flights, 9-chunk diagonal remesh for negative borders/corner AO + `rootEntity_` recreation + NaN ray guard, stopped per-frame compile spam on broken `.luau` scripts (mtime poll recovery), `after()` timer `lua_State*` UAF & NaN transform guards, orphan Jolt body cleanup on mid-Play `destroyEntity`, reverb node NaN/clamp & LPF delta gate.
+- **`@toolchain` (#147, #152 — 8 fixes):** Wired `--voxel`/`--world-config` into `export-game` / `helios_export_game`, strict JSON rejecting `NaN`/`Infinity`, non-dict/bool `pid` & UTF-8 retry guards, MCP `-32700/-32600/-32601/-32602` + `id:0` hardening, catastrophic `-OutDir` wipe guard & `$rxMatches` shadow fix in `export_game.ps1`, and dropped `Mandatory=$true` on `$Scene`/`$OutDir` fixing the 180s stdin hang on `-Voxel` exports!
+
+**Torture & Regression Suite (`tests/bughunt_torture.py` — `8 / 8 PASSED, 0 failed`):**
+- `vulkan_torture_switches` (Blank -> demo -> valley -> RT off/on -> TSR/Native/CAS -> renderScale `0.65 -> 1.0` -> voxel -> Play -> `launch_sphere` -> negative chunk borders `-17,-16,-1,0,15,16` -> bedrock break -> Stop -> Blank -> Undo/Redo -> malformed cmds): **`rc=0, valErr=0, warn=0, leak=False, VRAM=446.6 MB`**.
+- `voxel_fly_glowstone_cap` (40 glowstone blocks `> 32` cap, break all, 400+ block teleports across biomes, regen seed `4242`, Play HUD capture): **`rc=0, valErr=0, emissiveLights=[1, 32, 1, 0], loadedChunks=[35, 39, 39, 42], VRAM=435.1 MB`**.
+- `luau_error_isolation` (broken `onUpdate` raising error): **`rc=0, capturedErrors=4, survived=True`**.
+- `mcp_malformed_jsonrpc`: **`rc=0, responses=4, has_err_codes=True`**.
+- `cli_validate_malformed_json`: **`rc=1`** (clean error JSON).
+- `export_voxel_game` (`dist/VoxelGame/`): **`5.62 MB`, `39` files, `missing=[]`**.
+- `test_agent_tools.py`: **`54 / 54 PASSED`**.
+- `test_open_world.cpp` (MSVC C++20 `/O2`): **`all passed`**.
+- Storage (`check_disk.ps1`): **`7.16 GB / 50.00 GB` (`14.3%`, `42.84 GB` headroom, `210.21 GB` free on `C:`).**
+- Visual confirmation (`tests/out_bughunt_voxel_play.png`): Hotbar renders crisp **`1 Grass | 2 Dirt | 3 Stone | 4 Sand | 5 Log | 6 Plank | 7 Leaf | 8 Glass | 9 Glow`** with zero clipping or overlap!

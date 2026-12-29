@@ -164,11 +164,18 @@ vec3 shadeRtHit(
 
     vec3 bary = vec3(1.0 - bary2.x - bary2.y, bary2.x, bary2.y);
     uint idxBase = mesh.firstIndex + primId * 3u;
+    if (idxBase + 2u >= uint(uIndices.length())) {
+        return vec3(0.0);
+    }
     uint i0 = uIndices[idxBase + 0u];
     uint i1 = uIndices[idxBase + 1u];
     uint i2 = uIndices[idxBase + 2u];
 
     uint vBase = uint(max(mesh.vertexOffset, 0));
+    uint maxV = uint(uVertices.length());
+    if (vBase + i0 >= maxV || vBase + i1 >= maxV || vBase + i2 >= maxV) {
+        return vec3(0.0);
+    }
     GpuRestVertex v0 = uVertices[vBase + i0];
     GpuRestVertex v1 = uVertices[vBase + i1];
     GpuRestVertex v2 = uVertices[vBase + i2];

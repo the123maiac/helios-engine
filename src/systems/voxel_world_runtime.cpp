@@ -1435,14 +1435,50 @@ bool VoxelWorldRuntime::init(
     return true;
 }
 
-void VoxelWorldRuntime::destroyAllChunkEntities(Registry& registry, AssetLibrary* /*assets*/, IPhysicsSystem* physics) {
-    for (const auto& [coord, ce] : chunkEntities_) {
+std::string VoxelWorldRuntime::acquireMeshSlot(
+    std::vector<std::string>& freePool,
+    uint32_t& nextIdx,
+    const char* prefix) {
+    if (!freePool.empty()) {
+        std::string name = std::move(freePool.back());
+        freePool.pop_back();
+        return name;
+    }
+    return std::string(prefix) + std::to_string(nextIdx++);
+}
+
+void VoxelWorldRuntime::recycleMeshSlot(
+    std::string& slotName,
+    std::vector<std::string>& freePool,
+    AssetLibrary* assets) {
+    if (slotName.empty()) return;
+    if (assets) {
+        if (const int32_t idx = assets->findMeshIndex(slotName); idx >= 0) {
+            MeshData& existing = assets->meshes[static_cast<size_t>(idx)];
+            if (!existing.vertices.empty() || !existing.indices.empty()) {
+                existing.vertices.clear();
+                existing.indices.clear();
+                existing.bounds = AABB{};
+                existing.sphere = BoundingSphere{};
+                ++assets->version;
+            }
+        }
+    }
+    freePool.push_back(std::move(slotName));
+    slotName.clear();
+}
+
+void VoxelWorldRuntime::destroyAllChunkEntities(Registry& registry, AssetLibrary* assets, IPhysicsSystem* physics) {
+    for (auto& [coord, ce] : chunkEntities_) {
         if (physics && ce.hasCollider && ce.opaqueEntity != kInvalidEntity) {
             physics->removeChunkCollider(ce.opaqueEntity);
         }
         if (ce.opaqueEntity != kInvalidEntity && registry.isAlive(ce.opaqueEntity)) registry.destroyEntity(ce.opaqueEntity);
         if (ce.cutoutEntity != kInvalidEntity && registry.isAlive(ce.cutoutEntity)) registry.destroyEntity(ce.cutoutEntity);
         if (ce.liquidEntity != kInvalidEntity && registry.isAlive(ce.liquidEntity)) registry.destroyEntity(ce.liquidEntity);
+        recycleMeshSlot(ce.opaqueMeshName, freeOpaqueSlots_, assets);
+        recycleMeshSlot(ce.cutoutMeshName, freeCutoutSlots_, assets);
+        recycleMeshSlot(ce.liquidMeshName, freeLiquidSlots_, assets);
     }
     chunkEntities_.clear();
 
@@ -1461,6 +1497,12 @@ void VoxelWorldRuntime::shutdown(Registry& registry, IPhysicsSystem* physics) {
     sunEntity_ = kInvalidEntity;
     world_.reset();
     meshCache_.clear();
+    freeOpaqueSlots_.clear();
+    freeCutoutSlots_.clear();
+    freeLiquidSlots_.clear();
+    nextOpaqueSlot_ = 0;
+    nextCutoutSlot_ = 0;
+    nextLiquidSlot_ = 0;
     totalSourceFaces_ = 0;
     totalEmittedFaces_ = 0;
     greedyReductionPct_ = 0.0;
@@ -1490,10 +1532,10 @@ void VoxelWorldRuntime::buildAndUploadChunkEntities(
 
     const std::string tag = "VoxelChunk_" + std::to_string(coord.x) + "_" + std::to_string(coord.z);
 
-    MeshData opaqueMesh;    opaqueMesh.name = tag + "_Opaque";
-    MeshData cutoutMesh;    cutoutMesh.name = tag + "_Cutout";
-    MeshData liquidMesh;    liquidMesh.name = tag + "_Liquid";
-    MeshData colliderMesh;  colliderMesh.name = tag + "_Collider";
+    MeshData opaqueMesh;
+    MeshData cutoutMesh;
+    MeshData liquidMesh;
+    MeshData colliderMesh;
 
     for (const auto& grp : voxelMesh->groups) {
         if (grp.faceCount == 0 || grp.indexCount == 0) continue;
@@ -1514,11 +1556,11 @@ void VoxelWorldRuntime::buildAndUploadChunkEntities(
     ce.simulated = simulated;
     ce.sourceFaces = voxelMesh->sourceFaceCount;
     ce.emittedFaces = voxelMesh->faceCount();
-    ce.opaqueMeshName = opaqueMesh.name;
-    ce.cutoutMeshName = cutoutMesh.name;
-    ce.liquidMeshName = liquidMesh.name;
 
-    auto syncGroupEntity = [&](EntityId& slot, MeshData& md, const std::string& matName, const std::string& suffix, bool castShadows, bool isPrimaryColliderHost) {
+    auto syncGroupEntity = [&](EntityId& slot, std::string& meshSlotName,
+                               std::vector<std::string>& freePool, uint32_t& nextIdx, const char* poolPrefix,
+                               MeshData& md, const std::string& matName, const std::string& suffix,
+                               bool castShadows, bool isPrimaryColliderHost) {
         if (md.indices.empty()) {
             if (isPrimaryColliderHost && physics && ce.hasCollider && slot != kInvalidEntity) {
                 physics->removeChunkCollider(slot);
@@ -1528,8 +1570,13 @@ void VoxelWorldRuntime::buildAndUploadChunkEntities(
                 registry.destroyEntity(slot);
             }
             slot = kInvalidEntity;
+            recycleMeshSlot(meshSlotName, freePool, &assets);
             return;
         }
+        if (meshSlotName.empty()) {
+            meshSlotName = acquireMeshSlot(freePool, nextIdx, poolPrefix);
+        }
+        md.name = meshSlotName;
         md.materialName = matName;
         md.computeBounds();
         assets.addMesh(std::move(md));
@@ -1545,7 +1592,7 @@ void VoxelWorldRuntime::buildAndUploadChunkEntities(
         }
         auto* mr = registry.tryGet<MeshRendererComponent>(slot);
         if (!mr) mr = &registry.add<MeshRendererComponent>(slot);
-        assignMeshAndMaterial(*mr, assets, tag + suffix, matName, castShadows);
+        assignMeshAndMaterial(*mr, assets, meshSlotName, matName, castShadows);
 
         if (isPrimaryColliderHost) {
             if (simulated) {
@@ -1565,9 +1612,12 @@ void VoxelWorldRuntime::buildAndUploadChunkEntities(
         }
     };
 
-    syncGroupEntity(ce.opaqueEntity, opaqueMesh, "VoxelAtlasOpaque", "_Opaque", true, true);
-    syncGroupEntity(ce.cutoutEntity, cutoutMesh, "VoxelAtlasCutout", "_Cutout", true, false);
-    syncGroupEntity(ce.liquidEntity, liquidMesh, "TempleWater",      "_Liquid", false, false);
+    syncGroupEntity(ce.opaqueEntity, ce.opaqueMeshName, freeOpaqueSlots_, nextOpaqueSlot_, "VoxelPool_Opaque_",
+                    opaqueMesh, "VoxelAtlasOpaque", "_Opaque", true, true);
+    syncGroupEntity(ce.cutoutEntity, ce.cutoutMeshName, freeCutoutSlots_, nextCutoutSlot_, "VoxelPool_Cutout_",
+                    cutoutMesh, "VoxelAtlasCutout", "_Cutout", true, false);
+    syncGroupEntity(ce.liquidEntity, ce.liquidMeshName, freeLiquidSlots_, nextLiquidSlot_, "VoxelPool_Liquid_",
+                    liquidMesh, "TempleWater",      "_Liquid", false, false);
 
     if (physics && ce.opaqueEntity != kInvalidEntity) {
         if (simulated && !colliderMesh.indices.empty()) {
@@ -1583,18 +1633,21 @@ void VoxelWorldRuntime::buildAndUploadChunkEntities(
 void VoxelWorldRuntime::destroyChunkEntities(
     const openworld::ChunkCoord& coord,
     Registry& registry,
-    AssetLibrary& /*assets*/,
+    AssetLibrary& assets,
     IPhysicsSystem* physics) {
     removeEmissiveLightsInChunk(coord, registry);
     auto it = chunkEntities_.find(coord);
     if (it == chunkEntities_.end()) return;
-    const ChunkEntities& ce = it->second;
+    ChunkEntities& ce = it->second;
     if (physics && ce.hasCollider && ce.opaqueEntity != kInvalidEntity) {
         physics->removeChunkCollider(ce.opaqueEntity);
     }
     if (ce.opaqueEntity != kInvalidEntity && registry.isAlive(ce.opaqueEntity)) registry.destroyEntity(ce.opaqueEntity);
     if (ce.cutoutEntity != kInvalidEntity && registry.isAlive(ce.cutoutEntity)) registry.destroyEntity(ce.cutoutEntity);
     if (ce.liquidEntity != kInvalidEntity && registry.isAlive(ce.liquidEntity)) registry.destroyEntity(ce.liquidEntity);
+    recycleMeshSlot(ce.opaqueMeshName, freeOpaqueSlots_, &assets);
+    recycleMeshSlot(ce.cutoutMeshName, freeCutoutSlots_, &assets);
+    recycleMeshSlot(ce.liquidMeshName, freeLiquidSlots_, &assets);
     chunkEntities_.erase(it);
 }
 
@@ -1605,12 +1658,17 @@ void VoxelWorldRuntime::remeshDirtyChunksAround(
     IPhysicsSystem* physics) {
     if (!world_) return;
     const openworld::ChunkCoord center = openworld::chunkCoordForBlock(config_, worldBlock.x, worldBlock.z);
-    const openworld::ChunkCoord candidates[5] = {
+    // Check center + 4 cardinal + 4 diagonal neighbors (handles negative borders & corner AO cleanly)
+    const openworld::ChunkCoord candidates[9] = {
         center,
         {center.x - 1, center.z},
         {center.x + 1, center.z},
         {center.x, center.z - 1},
-        {center.x, center.z + 1}
+        {center.x, center.z + 1},
+        {center.x - 1, center.z - 1},
+        {center.x + 1, center.z - 1},
+        {center.x - 1, center.z + 1},
+        {center.x + 1, center.z + 1}
     };
     for (const auto& c : candidates) {
         const auto* ch = world_->chunk(c);
@@ -1774,7 +1832,8 @@ VoxelWorldRuntime::DdaHit VoxelWorldRuntime::raycastVoxel(const glm::vec3& origi
     DdaHit out;
     if (!world_) return out;
     const float len = glm::length(dir);
-    if (len < 1e-5f || maxDist <= 0.0f) return out;
+    if (!std::isfinite(len) || len < 1e-5f || !std::isfinite(maxDist) || maxDist <= 0.0f) return out;
+    if (!std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z)) return out;
     const glm::vec3 d = dir / len;
     const float bs = config_.blockSizeMeters;
     const glm::vec3 o = origin / bs;
@@ -1974,6 +2033,10 @@ bool VoxelWorldRuntime::regenerate(
     if (!active_) return false;
 
     destroyAllChunkEntities(registry, &assets, physics);
+    if (rootEntity_ == kInvalidEntity || !registry.isAlive(rootEntity_)) {
+        rootEntity_ = registry.createEntity("VoxelOpenWorld");
+        registry.add<TransformComponent>(rootEntity_);
+    }
 
     config_.seed = seed;
     config_.renderDistanceChunks = std::clamp(renderDist, 2, 10);

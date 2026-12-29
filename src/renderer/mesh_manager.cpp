@@ -573,11 +573,18 @@ static uint64_t computeMeshSignature(const MeshData& mesh) {
     }
     const size_t nv = mesh.vertices.size();
     if (nv > 0) {
-        const size_t samples[3] = {0, nv / 2, nv - 1};
-        for (size_t s : samples) {
+        // Sample 16 evenly spaced vertices (pos + uv + tangent) so interior chunk edits never collide
+        const size_t step = std::max<size_t>(1, nv / 16);
+        for (size_t s = 0; s < nv; s += step) {
             mixVec(mesh.vertices[s].pos);
             mixVec4(mesh.vertices[s].tangent);
+            uint32_t u0, v0;
+            std::memcpy(&u0, &mesh.vertices[s].uv.x, 4);
+            std::memcpy(&v0, &mesh.vertices[s].uv.y, 4);
+            mix(u0); mix(v0);
         }
+        mixVec(mesh.vertices[nv - 1].pos);
+        mixVec4(mesh.vertices[nv - 1].tangent);
     }
     const size_t ni = mesh.indices.size();
     if (ni > 0) {
