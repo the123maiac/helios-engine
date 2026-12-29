@@ -11,7 +11,7 @@ Read `AGENTS.md` for ownership/invariants and `docs/AGENT_GUIDE.md` for full ECS
 
 ## Interface Priority
 
-1. **MCP tools** (`29` `helios_*` tools from `tools/helios_mcp.py`) when connected.
+1. **MCP tools** (`30` `helios_*` tools from `tools/helios_mcp.py`, including `helios_script_create` and `helios_script_attach`) when connected.
 2. **CLI** (`python tools/helios_cli.py <cmd>`) — JSON output, zero pip deps.
 3. **Scripts / binaries** (`./scripts/build.ps1`, `./scripts/export_game.ps1`, `./scripts/check_disk.ps1`, `./build/Release/helios_engine.exe`, `./build/Release/helios_runtime.exe`).
 
@@ -32,6 +32,8 @@ python tools/helios_cli.py world terrain --scene assets/scenes/world.json --styl
 python tools/helios_cli.py world foliage --scene assets/scenes/world.json --mesh GrassTuft --material FoliageGrass --density 1.0 --radius 45
 python tools/helios_cli.py world architecture --scene assets/scenes/world.json --style lantern_alley --count 6
 python tools/helios_cli.py prefab spawn assets/prefabs/sentinel_npc.prefab.json --scene assets/scenes/world.json --pos 0,0,-6
+python tools/helios_cli.py script create assets/scripts/custom.luau --content "function onStart(e) end"
+python tools/helios_cli.py script attach assets/scenes/world.json --entity HeroRelic --script assets/scripts/custom.luau
 python tools/helios_cli.py scene validate assets/scenes/world.json
 ```
 

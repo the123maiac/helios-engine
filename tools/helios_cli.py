@@ -89,15 +89,15 @@ RENDER_SETTINGS_KEYS = {
 
 DEFAULT_BLANK_SETTINGS: dict[str, Any] = {
     "timeOfDay": 10.6,
-    "sunAzimuth": 225.0,
+    "sunAzimuth": 215.0,
     "sunIntensity": 9.5,
     "fogDensity": 0.0012,
-    "fogHeightFalloff": 0.14,
+    "fogHeightFalloff": 0.18,
     "volumetricIntensity": 0.08,
     "gtaoStrength": 0.90,
     "ssgiStrength": 0.42,
     "ssrStrength": 0.45,
-    "bloomIntensity": 0.16,
+    "bloomIntensity": 0.10,
     "exposureBias": 0.0,
     "autoExposure": True,
     "taaEnabled": True,
@@ -1098,12 +1098,31 @@ def op_scene_create(
             "entities": [
                 {
                     "id": 1,
-                    "name": "EditorGrid",
+                    "name": "SunLight",
                     "transform": {
-                        "position": [0.0, 0.0, 0.0],
+                        "position": [0.0, 20.0, 0.0],
+                        "rotationDeg": [116.51652526855469, -48.61797332763672, -180.0],
+                        "rotationQuat": [-0.35008496046066284, 0.21656927466392517, 0.7750281095504761, 0.4794473052024413],
+                        "scale": [1.0, 1.0, 1.0],
+                    },
+                    "light": {
+                        "type": 0,
+                        "color": [1.0, 0.96, 0.90],
+                        "intensity": 9.5,
+                        "range": 14.0,
+                        "innerConeDeg": 20.0,
+                        "outerConeDeg": 35.0,
+                        "castShadows": True,
+                    },
+                },
+                {
+                    "id": 2,
+                    "name": "Ground",
+                    "transform": {
+                        "position": [0.0, -0.1, 0.0],
                         "rotationDeg": [0.0, 0.0, 0.0],
                         "rotationQuat": [1.0, 0.0, 0.0, 0.0],
-                        "scale": [320.0, 1.0, 320.0],
+                        "scale": [120.0, 0.2, 120.0],
                     },
                     "meshRenderer": {
                         "meshName": "Cube",
@@ -1116,14 +1135,14 @@ def op_scene_create(
                         "emissiveMul": 1.0,
                     },
                     "rigidBody": {
-                        "type": 0, "mass": 1.0, "friction": 0.7, "restitution": 0.1,
+                        "type": 0, "mass": 1.0, "friction": 0.65, "restitution": 0.1,
                         "linearVelocity": [0.0, 0.0, 0.0], "angularVelocity": [0.0, 0.0, 0.0], "enabled": True,
                     },
                     "collider": {
-                        "type": 0, "halfExtents": [160.0, 0.5, 160.0], "radius": 0.5,
-                        "height": 1.0, "offset": [0.0, -0.5, 0.0],
+                        "type": 0, "halfExtents": [0.5, 0.5, 0.5], "radius": 0.5,
+                        "height": 1.8, "offset": [0.0, 0.0, 0.0],
                     },
-                }
+                },
             ],
         }
         atomic_write_json(out_path, doc)
@@ -2345,6 +2364,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sad.add_argument("--collider-json", default=None)
     p_sad.add_argument("--audio-json", default=None)
     p_sad.add_argument("--script", default=None)
+    p_sad.add_argument("--script-disabled", action="store_true", help="Attach --script in disabled state")
     p_sad.add_argument("--camera-json", default=None)
     p_sad.add_argument("--player-json", default=None)
 
@@ -2384,6 +2404,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_scc = scr_sub.add_parser("create")
     p_scc.add_argument("path")
     p_scc.add_argument("--template", choices=sorted(SCRIPT_TEMPLATES), default="blank")
+    src_group = p_scc.add_mutually_exclusive_group()
+    src_group.add_argument("--content", default=None, help="Custom Luau source (overrides --template)")
+    src_group.add_argument("--content-file", default=None, help="Read custom Luau source from a file")
     p_scc.add_argument("--overwrite", action="store_true")
 
     p_sca = scr_sub.add_parser("attach")
@@ -2659,6 +2682,7 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
                 collider=_json_opt(args.collider_json),
                 audio_source=_json_opt(args.audio_json),
                 script=args.script,
+                script_enabled=not args.script_disabled,
                 camera=_json_opt(args.camera_json),
                 player_controller=_json_opt(args.player_json),
             )
@@ -2696,7 +2720,10 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         if sc == "list":
             return op_script_list(args.dir)
         if sc == "create":
-            return op_script_create(args.path, template=args.template, overwrite=args.overwrite)
+            content = args.content
+            if args.content_file:
+                content = Path(args.content_file).read_text(encoding="utf-8")
+            return op_script_create(args.path, template=args.template, content=content, overwrite=args.overwrite)
         if sc == "attach":
             eid = int(args.entity) if args.entity.isdigit() else None
             ename = None if eid is not None else args.entity
@@ -2948,10 +2975,31 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
     raise ValueError(f"Unhandled command: {cmd}")
 
 
+def _hoist_global_flags(argv: list[str]) -> list[str]:
+    """Allow --pretty/--config before or after the subcommand."""
+    globals_: list[str] = []
+    rest: list[str] = []
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--pretty":
+            globals_.append(tok)
+        elif tok == "--config" and i + 1 < len(argv):
+            globals_.extend([tok, argv[i + 1]])
+            i += 1
+        elif tok.startswith("--config="):
+            globals_.append(tok)
+        else:
+            rest.append(tok)
+        i += 1
+    return globals_ + rest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     try:
-        args = parser.parse_args(argv)
+        raw_argv = list(sys.argv[1:] if argv is None else argv)
+        args = parser.parse_args(_hoist_global_flags(raw_argv))
         result = dispatch(args)
         ok = bool(result.get("ok", True))
         if args.command == "live" and args.live_cmd == "state" and not args.query:

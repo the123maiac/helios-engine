@@ -2,7 +2,7 @@
 
 Connect **Helios Engine** to any major AI coding agent using either the zero-dependency **MCP stdio server** (`tools/helios_mcp.py`, Python 3 stdlib only — no `pip install`) or the **JSON-first CLI** (`tools/helios_cli.py`).
 
-All project paths below are relative to `<path-to-helios-engine>`.
+All project paths below are relative to `<path-to-helios-engine>`. Templates in `tools_configs/` use `<path-to-helios-engine>` placeholders — replace them with the absolute path to your checkout before use, and run CLI commands from the repository root. Global flags such as `--pretty` and `--config <Release|Debug|RelWithDebInfo>` are accepted before or after the subcommand.
 
 > **Safety / Scope:** Keep all Helios files strictly inside `engine/`. All configs in this repository are self-contained inside `engine/`; copy templates from `tools_configs/` only if you want global user-level integration.
 
