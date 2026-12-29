@@ -77,6 +77,8 @@ Helios is designed to be driven by agents such as Antigravity, Claude Code, Code
 - Headless flags: `--list-assets`, `--validate-scene`, `--export-blank`, `--export-demo`, `--batch-commands`
 - Scene format: JSON with a schema in `docs/scene.schema.json`
 
+`scene validate` also works without a compiled binary: it structurally checks ids, parents, transforms, and render settings on any OS (asset names are only verified by the engine check).
+
 See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) and [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md). Ready-made configs are in `.mcp.json`, `opencode.json`, `CLAUDE.md` and `tools_configs/`.
 
 ```powershell

@@ -287,11 +287,19 @@ def folder_size_bytes(path: Path | None) -> int:
     return total
 
 
+def _finite_float(value: Any, label: str) -> float:
+    """float() that rejects NaN/Infinity (invalid JSON for the C++ loader)."""
+    out = float(value)
+    if not math.isfinite(out):
+        raise ValueError(f"{label} must be a finite number, got '{value}'")
+    return out
+
+
 def parse_vec(raw: str, expected_len: int) -> list[float]:
     parts = [s.strip() for s in raw.replace(";", ",").split(",") if s.strip() != ""]
     if len(parts) != expected_len:
         raise ValueError(f"Expected {expected_len} comma-separated numbers, got '{raw}'")
-    return [float(x) for x in parts]
+    return [_finite_float(x, "Vector component") for x in parts]
 
 
 def euler_deg_to_quat_wxyz(deg: list[float]) -> list[float]:
@@ -319,13 +327,13 @@ def parse_typed_value(raw: str, key: str | None = None) -> Any:
                 return False
             raise ValueError(f"Expected boolean for '{key}', got '{raw}'")
         if typ is int:
-            return int(float(raw))
+            return int(_finite_float(raw, key))
         if typ is float:
-            return float(raw)
+            return _finite_float(raw, key)
         if typ is list:
             stripped = raw.strip()
             if stripped.startswith("["):
-                return [float(v) for v in json.loads(stripped)]
+                return [_finite_float(v, key) for v in json.loads(stripped)]
             return parse_vec(stripped, 3)
     low = raw.strip().lower()
     if low == "true":
@@ -1154,13 +1162,159 @@ def op_scene_create(
     return {"ok": True, "path": str(out_path), "template": template, "entityCount": len(doc.get("entities", []))}
 
 
+# ---------------------------------------------------------------------------
+# Offline structural scene validation (no compiled binary / GPU required).
+# Mirrors docs/scene.schema.json + the invariants scene.cpp relies on, so
+# agents and CI on any OS can catch broken scenes before launching Windows.
+# Unknown keys are warnings (forward compatibility), never errors.
+# ---------------------------------------------------------------------------
+_NONNEG_SETTINGS = {
+    "sunIntensity", "fogDensity", "fogHeightFalloff", "volumetricIntensity",
+    "gtaoStrength", "ssgiStrength", "ssrStrength", "bloomIntensity", "windSpeed",
+}
+_ENUM_COMPONENTS = {"light": (0, 2), "rigidBody": (0, 2), "collider": (0, 3)}
+
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _check_vec(errors: list[str], label: str, v: Any, length: int, positive: bool = False) -> None:
+    if not isinstance(v, list) or len(v) != length or not all(_is_number(x) for x in v):
+        errors.append(f"{label} must be {length} finite numbers")
+    elif positive and any(x <= 0 for x in v):
+        errors.append(f"{label} components must be > 0")
+
+
+def validate_scene_doc(doc: Any) -> dict[str, Any]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(doc, dict):
+        return {"valid": False, "errors": ["Scene root must be a JSON object"], "warnings": [], "entityCount": 0}
+    if doc.get("version", 1) != 1:
+        errors.append(f"version must be 1, got {doc.get('version')!r}")
+    settings = doc.get("renderSettings", {})
+    if not isinstance(settings, dict):
+        errors.append("renderSettings must be an object")
+        settings = {}
+    for key, value in settings.items():
+        typ = RENDER_SETTINGS_KEYS.get(key)
+        if typ is None:
+            warnings.append(f"renderSettings.{key} is not a known setting (ignored by older builds)")
+        elif typ is bool:
+            if not isinstance(value, bool):
+                errors.append(f"renderSettings.{key} must be a boolean")
+        elif typ is list:
+            _check_vec(errors, f"renderSettings.{key}", value, 3)
+        elif not _is_number(value):
+            errors.append(f"renderSettings.{key} must be a finite number")
+        elif key == "timeOfDay" and not 0 <= value <= 24:
+            errors.append("renderSettings.timeOfDay must be within [0, 24]")
+        elif key == "renderScale" and not 0.5 <= value <= 1.0:
+            errors.append("renderSettings.renderScale must be within [0.5, 1.0]")
+        elif key == "targetFps" and value <= 0:
+            errors.append("renderSettings.targetFps must be > 0")
+        elif key in _NONNEG_SETTINGS and value < 0:
+            errors.append(f"renderSettings.{key} must be >= 0")
+        elif key == "tonemapMode" and value not in (0, 1):
+            errors.append("renderSettings.tonemapMode must be 0 (AgX) or 1 (ACES)")
+        elif key == "upscalerMode" and value not in (0, 1, 2):
+            errors.append("renderSettings.upscalerMode must be 0, 1, or 2")
+        elif key == "qualityPreset" and value not in (0, 1, 2, 3):
+            errors.append("renderSettings.qualityPreset must be 0..3")
+
+    entities = doc.get("entities")
+    if not isinstance(entities, list):
+        errors.append("entities must be an array")
+        entities = []
+    ids: dict[int, int] = {}
+    names: dict[str, int] = {}
+    parents: dict[int, int] = {}
+    for i, ent in enumerate(entities):
+        where = f"entities[{i}]"
+        if not isinstance(ent, dict):
+            errors.append(f"{where} must be an object")
+            continue
+        eid = ent.get("id")
+        if not isinstance(eid, int) or isinstance(eid, bool) or eid < 1:
+            errors.append(f"{where}.id must be a positive integer")
+            eid = None
+        elif eid in ids:
+            errors.append(f"duplicate entity id {eid} (entities[{ids[eid]}] and {where})")
+        else:
+            ids[eid] = i
+        name = ent.get("name")
+        if not isinstance(name, str) or not name.strip():
+            errors.append(f"{where}.name must be a non-empty string")
+        elif name in names:
+            warnings.append(f"duplicate entity name '{name}' (name lookup finds entities[{names[name]}] first)")
+        else:
+            names[name] = i
+        parent = ent.get("parent")
+        if parent is not None:
+            if not isinstance(parent, int) or isinstance(parent, bool) or parent < 1:
+                errors.append(f"{where}.parent must be a positive integer entity id")
+            elif eid is not None:
+                if parent == eid:
+                    errors.append(f"{where} ('{name}') is its own parent")
+                parents[eid] = parent
+        transform = ent.get("transform", {})
+        if not isinstance(transform, dict):
+            errors.append(f"{where}.transform must be an object")
+        else:
+            if "position" in transform:
+                _check_vec(errors, f"{where}.transform.position", transform["position"], 3)
+            if "rotationDeg" in transform:
+                _check_vec(errors, f"{where}.transform.rotationDeg", transform["rotationDeg"], 3)
+            if "scale" in transform:
+                _check_vec(errors, f"{where}.transform.scale", transform["scale"], 3, positive=True)
+            if "rotationQuat" in transform:
+                q = transform["rotationQuat"]
+                _check_vec(errors, f"{where}.transform.rotationQuat", q, 4)
+                if isinstance(q, list) and len(q) == 4 and all(_is_number(x) for x in q):
+                    norm = math.sqrt(sum(x * x for x in q))
+                    if norm == 0:
+                        errors.append(f"{where}.transform.rotationQuat must not be zero")
+                    elif abs(norm - 1.0) > 0.01:
+                        warnings.append(f"{where}.transform.rotationQuat is not unit length (|q|={norm:.3f})")
+        for comp, (lo, hi) in _ENUM_COMPONENTS.items():
+            body = ent.get(comp)
+            if isinstance(body, dict) and "type" in body and body["type"] not in range(lo, hi + 1):
+                errors.append(f"{where}.{comp}.type must be within [{lo}, {hi}]")
+        script = ent.get("script")
+        if isinstance(script, dict) and "scriptPath" in script and not isinstance(script["scriptPath"], str):
+            errors.append(f"{where}.script.scriptPath must be a string")
+    for eid, parent in parents.items():
+        if parent not in ids:
+            errors.append(f"entity {eid} references missing parent id {parent}")
+    for start in parents:  # cycle detection over parent chains
+        seen, cur = set(), start
+        while cur in parents and cur not in seen:
+            seen.add(cur)
+            cur = parents[cur]
+        if cur in seen:
+            errors.append(f"parent cycle detected involving entity {cur}")
+            break
+    return {"valid": not errors, "errors": errors, "warnings": warnings, "entityCount": len(entities)}
+
+
+
 def op_scene_validate(path_str: str, config: str = "Release") -> dict[str, Any]:
     exe = exe_path(config)
     p = resolve_engine_path(path_str, SCENES_DIR)
-    if not exe.exists():
-        return {"ok": False, "error": f"Executable not found: {exe}"}
     if not p.exists():
         return {"ok": False, "error": f"Scene file not found: {p}"}
+    try:
+        structural = validate_scene_doc(read_json_file(p))
+    except Exception as exc:
+        return {"ok": False, "path": str(p), "mode": "offline",
+                "validation": {"valid": False, "errors": [f"unparseable JSON: {exc}"], "warnings": [], "entityCount": 0}}
+    if not exe.exists():
+        # No Windows binary (e.g. Linux/macOS agent or CI): the structural
+        # check still catches broken ids/parents/transforms/settings.
+        return {"ok": structural["valid"], "path": str(p), "mode": "offline",
+                "note": f"Executable not found ({exe}); structural validation only, asset names not verified",
+                "validation": structural}
     with tempfile.NamedTemporaryFile(prefix="helios_val_", suffix=".json", delete=False) as tf:
         rep_path = Path(tf.name)
     try:
@@ -1177,9 +1331,11 @@ def op_scene_validate(path_str: str, config: str = "Release") -> dict[str, Any]:
             except Exception:
                 parsed = None
         return {
-            "ok": res.returncode == 0,
+            "ok": res.returncode == 0 and structural["valid"],
             "exitCode": res.returncode,
             "path": str(p),
+            "mode": "engine",
+            "structural": structural,
             "validation": parsed if parsed is not None else {"stdout": res.stdout[-2000:], "stderr": res.stderr[-2000:]},
         }
     finally:

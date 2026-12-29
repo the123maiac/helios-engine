@@ -44,7 +44,7 @@ python tools/helios_cli.py prefab spawn assets/prefabs/lantern_post.prefab.json 
 python tools/helios_cli.py script create assets/scripts/my_script.luau --template spin
 python tools/helios_cli.py script create assets/scripts/custom.luau --content "function onStart(e) end"
 python tools/helios_cli.py script attach assets/scenes/my.json --entity HeroRelic --script assets/scripts/my_script.luau
-python tools/helios_cli.py scene validate assets/scenes/my.json
+python tools/helios_cli.py scene validate assets/scenes/my.json   # structural check runs offline (no exe/GPU); engine check added when binary exists
 python tools/helios_cli.py capture --valley --screenshot tests/out_valley.png --frames 90 --res 1920x1080
 python tools/helios_cli.py playtest --valley --frames 60 --res 1280x720 --screenshot tests/out_playtest.png
 python tools/helios_cli.py export-game --scene assets/scenes/my.json --out-dir dist/MyGame --title "MyGame"
