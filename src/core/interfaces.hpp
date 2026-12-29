@@ -1,0 +1,185 @@
+#pragma once
+
+#include "core/ecs.hpp"
+#include "core/types.hpp"
+
+#include <cstdint>
+#include <functional>
+#include <string>
+
+namespace helios {
+
+class Window;
+
+struct RaycastHit {
+    bool hit = false;
+    EntityId entity = kInvalidEntity;
+    glm::vec3 position{0.0f};
+    glm::vec3 normal{0.0f, 1.0f, 0.0f};
+    float distance = 0.0f;
+};
+
+using CollisionCallback = std::function<void(EntityId a, EntityId b, const glm::vec3& contactPos, float impactSpeed)>;
+using KeyQueryCallback = std::function<bool(const std::string& keyName)>;
+using ImGuiDrawCallback = std::function<void()>;
+
+// -----------------------------------------------------------------------------
+// Renderer Interface (implemented in src/renderer/renderer.hpp/.cpp)
+// -----------------------------------------------------------------------------
+// Renderer owns the Vulkan 1.3 device, swapchain, bindless textures, mesh
+// mega-buffer, full deferred UE5-class render graph, AND the Dear ImGui Vulkan
+// backend lifecycle so src/editor remains completely decoupled from Vulkan.
+class IRenderer {
+public:
+    virtual ~IRenderer() = default;
+
+    virtual bool init(Window& window, bool enableValidation) = 0;
+    virtual void shutdown() = 0;
+    virtual void waitIdle() = 0;
+    virtual void onResize(uint32_t width, uint32_t height) = 0;
+
+    virtual void uploadAssets(const AssetLibrary& assets) = 0;
+    virtual MeshHandle uploadMesh(const MeshData& mesh) = 0;
+    virtual TextureHandle uploadTexture(const TextureData& tex) = 0;
+    virtual MaterialHandle registerMaterial(const MaterialDesc& mat) = 0;
+    virtual bool loadGltf(const std::string& path, Registry& registry, AssetLibrary& assets, EntityId parent = kInvalidEntity) = 0;
+
+    // imguiDrawFn is invoked inside an active ImGui frame (between NewFrame and Render).
+    virtual void renderFrame(
+        Registry& registry,
+        const AssetLibrary& assets,
+        const CameraState& camera,
+        RenderSettings& settings,
+        EditorState& editor,
+        FrameStats& stats,
+        float dt,
+        float totalTime,
+        const ImGuiDrawCallback& imguiDrawFn = nullptr) = 0;
+
+    virtual uint64_t getViewportTextureId() const = 0;
+    virtual EntityId pickEntity(int viewportX, int viewportY, const Registry& registry, const CameraState& camera, const EditorState& editor) = 0;
+
+    virtual void captureNextFrame(const std::string& outputPath) = 0;
+    virtual bool isScreenshotPending() const = 0;
+
+    virtual void reloadShaders() = 0;
+    virtual void resetTemporalHistory() = 0;
+    virtual void rebuildIBL() = 0;
+    virtual std::string getDeviceName() const = 0;
+    virtual bool isRayTracingSupported() const { return false; }
+    virtual void setHudItems(const std::vector<HudItem>& /*items*/) {}
+};
+
+// -----------------------------------------------------------------------------
+// Physics System Interface (implemented in src/systems/physics.hpp/.cpp)
+// -----------------------------------------------------------------------------
+class IPhysicsSystem {
+public:
+    virtual ~IPhysicsSystem() = default;
+
+    virtual bool init() = 0;
+    virtual void shutdown() = 0;
+
+    virtual void beginPlay(Registry& registry, const AssetLibrary& assets) = 0;
+    virtual void endPlay() = 0;
+    virtual void step(Registry& registry, float dt) = 0;
+
+    virtual void updatePlayer(
+        Registry& registry,
+        EntityId playerEntity,
+        const glm::vec3& wishDirWorld,
+        bool jump,
+        bool sprint,
+        float dt) = 0;
+    virtual bool isPlayerGrounded() const = 0;
+
+    virtual EntityId launchSphere(
+        Registry& registry,
+        AssetLibrary& assets,
+        const glm::vec3& origin,
+        const glm::vec3& direction,
+        float speed,
+        float radius) = 0;
+
+    virtual RaycastHit raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDist) const = 0;
+    virtual void setCollisionCallback(CollisionCallback cb) = 0;
+    virtual void applyImpulse(EntityId /*entity*/, const glm::vec3& /*impulse*/) {}
+    virtual void setLinearVelocity(EntityId /*entity*/, const glm::vec3& /*velocity*/) {}
+    virtual glm::vec3 getLinearVelocity(EntityId /*entity*/) const { return glm::vec3(0.0f); }
+    virtual void setWaterLevel(float /*waterLevel*/) {}
+};
+
+// -----------------------------------------------------------------------------
+// Audio System Interface (implemented in src/systems/audio.hpp/.cpp)
+// -----------------------------------------------------------------------------
+class IAudioSystem {
+public:
+    virtual ~IAudioSystem() = default;
+
+    virtual bool init() = 0;
+    virtual void shutdown() = 0;
+    virtual void update(
+        Registry& registry,
+        const glm::vec3& listenerPos,
+        const glm::vec3& listenerForward,
+        const glm::vec3& listenerUp,
+        float dt) = 0;
+    virtual void playOneShot(const std::string& clipName, float volume = 1.0f, float pitch = 1.0f) = 0;
+    virtual void playSpatialOneShot(const std::string& clipName, const glm::vec3& position, float volume = 1.0f, float pitch = 1.0f) = 0;
+    virtual void setMasterVolume(float volume) = 0;
+    virtual void setOcclusionCallback(std::function<bool(const glm::vec3& from, const glm::vec3& to)> /*cb*/) {}
+};
+
+// -----------------------------------------------------------------------------
+// Scripting System Interface (implemented in src/systems/scripting.hpp/.cpp)
+// -----------------------------------------------------------------------------
+struct ScriptBridgeCallbacks {
+    std::function<RaycastHit(const glm::vec3& origin, const glm::vec3& dir, float maxDist)> raycast;
+    std::function<EntityId(const std::string& name, const std::string& meshName, const std::string& matName, const glm::vec3& pos)> spawnEntity;
+    std::function<EntityId(const std::string& prefabPath, const glm::vec3& pos)> spawnPrefab;
+    std::function<void(EntityId id)> destroyEntity;
+    std::function<void(EntityId id, const glm::vec3& impulse)> applyImpulse;
+    std::function<void(EntityId id, const glm::vec3& velocity)> setVelocity;
+    std::function<glm::vec3(EntityId id)> getVelocity;
+    std::function<void(float intensity, float duration)> cameraShake;
+    std::function<void(const HudItem& item)> pushHudItem;
+    std::function<void(EntityId id, const std::string& clipName, float blendSec)> playAnimation;
+};
+
+class IScriptingSystem {
+public:
+    virtual ~IScriptingSystem() = default;
+
+    virtual bool init() = 0;
+    virtual void shutdown() = 0;
+    virtual void update(
+        Registry& registry,
+        RenderSettings& settings,
+        IAudioSystem* audio,
+        float dt,
+        float totalTime) = 0;
+    virtual void reloadScript(const std::string& path) = 0;
+    virtual void reloadAll() = 0;
+    virtual void setKeyQueryCallback(KeyQueryCallback cb) = 0;
+    virtual void setBridgeCallbacks(const ScriptBridgeCallbacks& /*cb*/) {}
+    virtual void notifyCollision(EntityId /*a*/, EntityId /*b*/, const glm::vec3& /*contactPos*/, float /*impactSpeed*/) {}
+};
+
+// -----------------------------------------------------------------------------
+// Editor UI Interface (implemented in src/editor/editor.hpp/.cpp)
+// -----------------------------------------------------------------------------
+class IEditorUI {
+public:
+    virtual ~IEditorUI() = default;
+
+    virtual void init(EditorState& state) = 0;
+    virtual void shutdown() = 0;
+    virtual void draw(
+        Registry& registry,
+        AssetLibrary& assets,
+        RenderSettings& settings,
+        EditorState& editor,
+        const FrameStats& stats) = 0;
+};
+
+} // namespace helios

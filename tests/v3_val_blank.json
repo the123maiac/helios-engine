@@ -1,0 +1,392 @@
+{
+  "avgFps": 144.65249633789063,
+  "avgFrameMs": 6.913119316101074,
+  "batchResults": [],
+  "blasCount": 1,
+  "camera": {
+    "fovDeg": 55.0,
+    "pitchDeg": -12.605072021484375,
+    "pos": [
+      0.0,
+      3.200000047683716,
+      9.5
+    ],
+    "yawDeg": 0.0
+  },
+  "clusterCount": 1,
+  "cpuMs": 1.6664999723434448,
+  "culledClusters": 0,
+  "culledDrawCalls": 0,
+  "drawCalls": 1,
+  "engine": "Helios Engine",
+  "entityCount": 2,
+  "errorCount": 1,
+  "externalLayerErrors": 1,
+  "foliageInstances": 0,
+  "framesRendered": 20,
+  "gpuMs": 0.6175000071525574,
+  "gpuName": "Intel(R) Arc(TM) B580 Graphics",
+  "maxFrameMs": 83.16969299316406,
+  "minFps": 12.02361011505127,
+  "minFrameMs": 1.1511000394821167,
+  "mode": "blank",
+  "outputRes": [
+    813,
+    457
+  ],
+  "p99Fps": 12.02361011505127,
+  "p99FrameMs": 83.16969299316406,
+  "passTimingsMs": [
+    {
+      "ms": 0.0012499999720603228,
+      "name": "IBL Bake"
+    },
+    {
+      "ms": 0.018593749031424522,
+      "name": "Skinning + RT AS"
+    },
+    {
+      "ms": 0.018437499180436134,
+      "name": "Cluster + Cull"
+    },
+    {
+      "ms": 0.09729166328907013,
+      "name": "CSM Shadows"
+    },
+    {
+      "ms": 0.046302083879709244,
+      "name": "G-Buffer"
+    },
+    {
+      "ms": 0.02255208231508732,
+      "name": "Hi-Z Pyramid"
+    },
+    {
+      "ms": 0.0716145783662796,
+      "name": "GTAO"
+    },
+    {
+      "ms": 0.001145833288319409,
+      "name": "RT Deferred Light"
+    },
+    {
+      "ms": 0.03427083417773247,
+      "name": "RT Denoise"
+    },
+    {
+      "ms": 0.0008333332953043282,
+      "name": "Water + Dust"
+    },
+    {
+      "ms": 0.0018749999580904841,
+      "name": "Volumetric Fog"
+    },
+    {
+      "ms": 0.001145833288319409,
+      "name": "Helios TSR"
+    },
+    {
+      "ms": 0.0013541666558012366,
+      "name": "Auto-Exposure"
+    },
+    {
+      "ms": 0.03270833194255829,
+      "name": "Bloom"
+    },
+    {
+      "ms": 0.001145833288319409,
+      "name": "Composite + Tonemap"
+    },
+    {
+      "ms": 0.03500000014901161,
+      "name": "UI + Present"
+    }
+  ],
+  "recentLogs": [
+    {
+      "category": "App",
+      "level": "info",
+      "message": "Starting Helios Engine (Vulkan 1.3 + C++20)",
+      "t": 4e-07
+    },
+    {
+      "category": "Window",
+      "level": "info",
+      "message": "Created 'Helios Engine' (1280x720)",
+      "t": 0.0577232
+    },
+    {
+      "category": "Vulkan",
+      "level": "error",
+      "message": "loader_get_json: Failed to open JSON file C:\\Program Files (x86)\\Epic Games\\Epic Online Services\\managedArtifacts\\98bc04bc842e4906993fd6d6644ffb8d\\EOSOverlayVkLayer-Win64.json",
+      "t": 0.0908682
+    },
+    {
+      "category": "Vulkan",
+      "level": "info",
+      "message": "Features: indirectCount=true multiDraw=true descIdx=true bda=true rayQuery=true asScratchAlign=128 aniso=16x",
+      "t": 0.1533655
+    },
+    {
+      "category": "Vulkan",
+      "level": "info",
+      "message": "Initialized Vulkan 1.3 on 'Intel(R) Arc(TM) B580 Graphics' (validation=true, timestamps=true, dynamicRes-ready)",
+      "t": 0.2975064
+    },
+    {
+      "category": "RayTracing",
+      "level": "info",
+      "message": "Hardware Ray Tracing ready (VK_KHR_ray_query + AS, scratchAlign=128B)",
+      "t": 18.371519
+    },
+    {
+      "category": "Renderer",
+      "level": "info",
+      "message": "Helios 3.0 Renderer initialized (1280x720, RT=true, VRAM=531.3 MB)",
+      "t": 20.8477975
+    },
+    {
+      "category": "Physics",
+      "level": "info",
+      "message": "Jolt Physics v5.1.0 initialized (3 worker threads, HeightField/Joints/Buoyancy enabled).",
+      "t": 20.8487202
+    },
+    {
+      "category": "Audio",
+      "level": "info",
+      "message": "miniaudio 0.11.21 initialized (7 procedural clips @ 48000 Hz, stereo reverb + occlusion).",
+      "t": 20.9147967
+    },
+    {
+      "category": "Luau",
+      "level": "info",
+      "message": "Luau scripting VM initialized (sandboxed, v3 API + hot-reload).",
+      "t": 20.9150126
+    },
+    {
+      "category": "Animation",
+      "level": "info",
+      "message": "Built SentinelGuardian rig (13 bones, 504 vertices, 3 clips).",
+      "t": 21.3331576
+    },
+    {
+      "category": "Assets",
+      "level": "info",
+      "message": "Generated 40 procedural meshes, 20 materials, 31 PBR textures, 3 animations in 418.1 ms.",
+      "t": 21.3331881
+    },
+    {
+      "category": "Scene",
+      "level": "info",
+      "message": "Built blank starter scene with 2 entities.",
+      "t": 21.3332312
+    },
+    {
+      "category": "Editor",
+      "level": "info",
+      "message": "Helios EditorUI initialized (assets root: assets)",
+      "t": 21.4515631
+    },
+    {
+      "category": "App",
+      "level": "info",
+      "message": "Initialized successfully on 'Intel(R) Arc(TM) B580 Graphics' (RT=supported: 2 entities, 40 meshes, 20 materials, 31 textures, 3 anims)",
+      "t": 21.4515835
+    },
+    {
+      "category": "Renderer",
+      "level": "info",
+      "message": "Saved screenshot 'tests/out_v3_val_blank.png' (1280x720)",
+      "t": 21.6019342
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "========================================================",
+      "t": 21.6042228
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "GPU: Intel(R) Arc(TM) B580 Graphics",
+      "t": 21.6042343
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Frames: 20 | Output: 813x457 | Render: 813x457",
+      "t": 21.6042394
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Avg FPS: 144.65 | Avg Frame: 6.91 ms | Min: 1.15 ms | P99: 83.17 ms | Max: 83.17 ms",
+      "t": 21.6042456
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Last Frame CPU: 1.67 ms | GPU: 0.62 ms | DrawCalls: 1 (Culled: 0) | Tris: 12 | Entities: 2 | VRAM: 587.3 MB",
+      "t": 21.60425
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass IBL Bake                : 0.001 ms",
+      "t": 21.6042666
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Skinning + RT AS        : 0.019 ms",
+      "t": 21.6042771
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Cluster + Cull          : 0.018 ms",
+      "t": 21.6042801
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass CSM Shadows             : 0.097 ms",
+      "t": 21.6042827
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass G-Buffer                : 0.046 ms",
+      "t": 21.6042852
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Hi-Z Pyramid            : 0.023 ms",
+      "t": 21.6042911
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass GTAO                    : 0.072 ms",
+      "t": 21.6042959
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass RT Deferred Light       : 0.001 ms",
+      "t": 21.6043013
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass RT Denoise              : 0.034 ms",
+      "t": 21.6043062
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Water + Dust            : 0.001 ms",
+      "t": 21.6043109
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Volumetric Fog          : 0.002 ms",
+      "t": 21.6043152
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Helios TSR              : 0.001 ms",
+      "t": 21.6043201
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Auto-Exposure           : 0.001 ms",
+      "t": 21.6043253
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Bloom                   : 0.033 ms",
+      "t": 21.6043289
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Composite + Tonemap     : 0.001 ms",
+      "t": 21.6043327
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass UI + Present            : 0.035 ms",
+      "t": 21.6043364
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "========================================================",
+      "t": 21.6043394
+    }
+  ],
+  "renderRes": [
+    813,
+    457
+  ],
+  "renderSettings": {
+    "autoExposure": true,
+    "bloomIntensity": 0.10000000149011612,
+    "clusteredLighting": true,
+    "dustEnabled": false,
+    "dynamicRes": false,
+    "exposureBias": 0.0,
+    "fogDensity": 0.0012000000569969416,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.18000000715255737,
+    "foliageEnabled": true,
+    "gtaoStrength": 0.8999999761581421,
+    "iblEnabled": true,
+    "meshletCulling": true,
+    "qualityPreset": 2,
+    "rayTracingEnabled": true,
+    "renderScale": 1.0,
+    "rtGi": true,
+    "rtReflections": true,
+    "rtShadows": true,
+    "shadowsEnabled": true,
+    "showDebugBounds": false,
+    "skyTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "ssgiStrength": 0.41999998688697815,
+    "ssrStrength": 0.44999998807907104,
+    "sunAzimuth": 215.0,
+    "sunIntensity": 9.5,
+    "taaEnabled": true,
+    "targetFps": 60.0,
+    "timeOfDay": 10.600000381469727,
+    "tonemapMode": 0,
+    "upscalerMode": 1,
+    "volumetricIntensity": 0.07999999821186066,
+    "vsync": false,
+    "waterLevel": -100.0,
+    "windDirectionDeg": 35.0,
+    "windSpeed": 1.0,
+    "wireframe": false
+  },
+  "rtEnabled": true,
+  "rtSupported": true,
+  "scenePath": "",
+  "screenshotPath": "tests/out_v3_val_blank.png",
+  "skinnedEntities": 0,
+  "tlasInstances": 1,
+  "triangleCount": 12,
+  "validationErrors": 0,
+  "vramUsedMB": 587.26171875,
+  "warningCount": 0
+}

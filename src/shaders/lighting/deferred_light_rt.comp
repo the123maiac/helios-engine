@@ -1,0 +1,526 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_nonuniform_qualifier : require
+
+// -----------------------------------------------------------------------------
+// Helios Engine 3.0 - Hardware Ray-Traced Deferred PBR Lighting (VK_KHR_ray_query)
+// Intel Arc B580 / vendor-neutral Vulkan 1.3 ray tracing:
+//   - RT Soft Shadows (2-ray jittered sun disc cone ray-query, zero acne/seams)
+//   - RT Specular Reflections (hit triangle attribute fetch -> bindless albedo +
+//     emissive + direct sun + sky miss — works even for off-screen columns!)
+//   - RT 1-Bounce Diffuse GI (cosine hemisphere ray-query with IGN temporal
+//     rotation -> demodulated irradiance fed into lighting/rt_denoise.comp)
+//   - Clustered Many-Light (16x9x24 froxels, up to 512 dynamic lights)
+//   - Foliage backlit SSS translucency + anti-aliased procedural EditorGrid
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/globals.glsl"
+#include "common/pbr.glsl"
+
+layout(set = 3, binding = 0) uniform sampler2D uAlbedoMetal;
+layout(set = 3, binding = 1) uniform sampler2D uNormalRough;
+layout(set = 3, binding = 2) uniform sampler2D uEmissiveAo;
+layout(set = 3, binding = 3) uniform sampler2D uDepth;
+layout(set = 3, binding = 4) uniform sampler2D uGtao;
+layout(set = 3, binding = 5) uniform sampler2D uSsgi;
+layout(set = 3, binding = 6) uniform sampler2D uSsr;
+layout(set = 3, binding = 7, rgba16f) uniform writeonly image2D uOutHdrLit;
+layout(set = 3, binding = 8, rgba16f) uniform writeonly image2D uOutRtGi;
+layout(set = 3, binding = 9, rgba16f) uniform writeonly image2D uOutRtRefl;
+
+// Set 4: Clustered Lights + Hardware Acceleration Structure + Hit-Attribute Buffers
+layout(set = 4, binding = 0, std430) readonly buffer ClusterGridBuffer {
+    uvec2 uClusterGrid[];
+};
+layout(set = 4, binding = 1, std430) readonly buffer ClusterIndexBuffer {
+    uint uClusterIndices[];
+};
+layout(set = 4, binding = 2) uniform accelerationStructureEXT uTLAS;
+layout(set = 4, binding = 3, std430) readonly buffer RtVertexBuffer {
+    GpuRestVertex uVertices[];
+};
+layout(set = 4, binding = 4, std430) readonly buffer RtIndexBuffer {
+    uint uIndices[];
+};
+
+layout(push_constant) uniform RtLightPush {
+    uint rtShadows;
+    uint rtReflections;
+    uint rtGi;
+    uint frameIndex;
+} pc;
+
+// Build orthonormal tangent basis around N
+void buildBasis(vec3 N, out vec3 T, out vec3 B) {
+    vec3 up = abs(N.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    T = safeNormalize(cross(up, N), vec3(1.0, 0.0, 0.0));
+    B = cross(N, T);
+}
+
+// Fast hardware shadow-map fallback for secondary hit points & when rtShadows==0
+float sampleFastCascadeShadow(vec3 worldPos, vec3 N, vec3 L) {
+    float invSz = 1.0 / max(float(textureSize(uShadowMap, 0).x), 256.0);
+    float viewDepth = max(-(uFrame.view * vec4(worldPos, 1.0)).z, 0.0);
+    vec4 splits = uFrame.cascadeSplits;
+    int cIdx = 3;
+    if (viewDepth < splits.x) cIdx = 0;
+    else if (viewDepth < splits.y) cIdx = 1;
+    else if (viewDepth < splits.z) cIdx = 2;
+
+    float texelSizes[4] = float[4](0.014, 0.036, 0.090, 0.24);
+    vec3 bp = applyShadowNormalOffset(worldPos, N, L, texelSizes[cIdx] * 2048.0 * invSz, 1.2);
+    vec4 lc = uFrame.cascadeViewProj[cIdx] * vec4(bp, 1.0);
+    vec3 proj = lc.xyz / max(lc.w, 1e-6);
+    proj.xy = proj.xy * 0.5 + 0.5;
+    if (proj.x <= 0.0 || proj.x >= 1.0 || proj.y <= 0.0 || proj.y >= 1.0 || proj.z <= 0.0 || proj.z >= 1.0) {
+        return 1.0;
+    }
+    float sd = textureLod(uShadowMap, vec3(proj.xy, float(cIdx)), 0.0).r;
+    return (sd >= proj.z - 0.0008) ? 1.0 : 0.0;
+}
+
+// Soft 4-tap PCF helper for dappled alpha-cutout foliage leaf shadows when RT shadows are active
+float sampleFoliageShadowPCF(vec3 worldPos, vec3 N, vec3 L, float pixelNoise) {
+    float invSz = 1.0 / max(float(textureSize(uShadowMap, 0).x), 256.0);
+    float viewDepth = max(-(uFrame.view * vec4(worldPos, 1.0)).z, 0.0);
+    vec4 splits = uFrame.cascadeSplits;
+    int cIdx = 2;
+    if (viewDepth < splits.x) cIdx = 0;
+    else if (viewDepth < splits.y) cIdx = 1;
+    else if (viewDepth >= splits.z) return 1.0;
+
+    float texelSizes[3] = float[3](0.014, 0.036, 0.090);
+    vec3 bp = applyShadowNormalOffset(worldPos, N, L, texelSizes[cIdx] * 2048.0 * invSz, 1.15);
+    vec4 lc = uFrame.cascadeViewProj[cIdx] * vec4(bp, 1.0);
+    vec3 proj = lc.xyz / max(lc.w, 1e-6);
+    proj.xy = proj.xy * 0.5 + 0.5;
+    if (proj.x <= 0.0 || proj.x >= 1.0 || proj.y <= 0.0 || proj.y >= 1.0 || proj.z <= 0.0 || proj.z >= 1.0) {
+        return 1.0;
+    }
+
+    float rUv = 1.8 * invSz;
+    float phi = pixelNoise * HELIOS_TAU;
+    float sum = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        vec2 off = vogelDiskSample(i, 4, phi) * rUv;
+        float sd = textureLod(uShadowMap, vec3(proj.xy + off, float(cIdx)), 0.0).r;
+        sum += (sd >= proj.z - 0.0009) ? 1.0 : 0.0;
+    }
+    return sum * 0.25;
+}
+
+// Hardware ray-query soft sun shadow (2-ray jittered sun cone for clean natural penumbra!)
+float traceRtSoftShadow(vec3 worldPos, vec3 N, vec3 sunDir, vec2 pixelPos, uint frameIdx) {
+    vec3 T, B;
+    buildBasis(sunDir, T, B);
+    vec3 origin = worldPos + N * 0.035 + sunDir * 0.015;
+    const float coneRadius = 0.022; // ~1.25 deg soft solar disc penumbra
+
+    float lit = 0.0;
+    for (int s = 0; s < 2; ++s) {
+        float n1 = interleavedGradientNoise(pixelPos + vec2(float(s) * 19.7, float(s) * 7.3), float(frameIdx & 15u));
+        float n2 = fract(n1 * 13.73 + 0.37 * float(s));
+        float r = sqrt(n2) * coneRadius;
+        float phi = n1 * HELIOS_TAU;
+        vec3 rayDir = safeNormalize(sunDir + (T * cos(phi) + B * sin(phi)) * r, sunDir);
+
+        rayQueryEXT rq;
+        rayQueryInitializeEXT(
+            rq, uTLAS,
+            gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT,
+            0x01u, // castShadow mask bit 0
+            origin, 0.01, rayDir, 160.0
+        );
+        while (rayQueryProceedEXT(rq)) {}
+        if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionNoneEXT) {
+            lit += 1.0;
+        }
+    }
+    return lit * 0.5;
+}
+
+// Shade a committed RT triangle hit using exact mega-buffer vertex/index attributes & bindless textures
+vec3 shadeRtHit(
+    uint instIdx,
+    uint primId,
+    vec2 bary2,
+    vec3 hitPos,
+    vec3 rayDir,
+    vec3 sunL,
+    vec3 sunRadiance,
+    float iblScale
+) {
+    if (instIdx >= uFrame.instanceCount) {
+        return vec3(0.0);
+    }
+    GpuInstance inst = uInstances[instIdx];
+    if (inst.meshIndex >= uFrame.meshCount || inst.materialIndex >= uFrame.materialCount) {
+        return vec3(0.0);
+    }
+    GpuMeshInfo mesh = uMeshes[inst.meshIndex];
+    GpuMaterial mat = uMaterials[inst.materialIndex];
+
+    vec3 bary = vec3(1.0 - bary2.x - bary2.y, bary2.x, bary2.y);
+    uint idxBase = mesh.firstIndex + primId * 3u;
+    uint i0 = uIndices[idxBase + 0u];
+    uint i1 = uIndices[idxBase + 1u];
+    uint i2 = uIndices[idxBase + 2u];
+
+    uint vBase = uint(max(mesh.vertexOffset, 0));
+    GpuRestVertex v0 = uVertices[vBase + i0];
+    GpuRestVertex v1 = uVertices[vBase + i1];
+    GpuRestVertex v2 = uVertices[vBase + i2];
+
+    vec3 n0 = vec3(v0.v0.w, v0.v1.x, v0.v1.y);
+    vec3 n1 = vec3(v1.v0.w, v1.v1.x, v1.v1.y);
+    vec3 n2 = vec3(v2.v0.w, v2.v1.x, v2.v1.y);
+    vec3 localN = n0 * bary.x + n1 * bary.y + n2 * bary.z;
+    vec3 hitN = safeNormalize(mat3(inst.model) * localN, vec3(0.0, 1.0, 0.0));
+    if (dot(hitN, -rayDir) < 0.0) {
+        hitN = -hitN;
+    }
+
+    vec2 uv = (v0.v1.zw * bary.x + v1.v1.zw * bary.y + v2.v1.zw * bary.z) * vec2(mat.uvScaleX, mat.uvScaleY);
+    vec3 albedo = textureLod(uTextures[nonuniformEXT(mat.albedoTex)], uv, 1.5).rgb
+                * mat.baseColorFactor.rgb * inst.albedoTint.rgb;
+    albedo = max(albedo, vec3(0.0));
+
+    vec3 emissive = mat.emissiveFactor.rgb * mat.emissiveFactor.w * inst.emissiveMul;
+    if ((mat.flags & HELIOS_MAT_HAS_EMISSIVE) != 0u) {
+        emissive *= textureLod(uTextures[nonuniformEXT(mat.emissiveTex)], uv, 1.5).rgb;
+    }
+
+    // Direct sun + fast shadow map check at hit point + sky irradiance fill
+    vec3 col = emissive;
+    float NdotL = max(dot(hitN, sunL), 0.0);
+    if (NdotL > 0.0 && max3(sunRadiance) > 0.0005) {
+        float sh = sampleFastCascadeShadow(hitPos, hitN, sunL);
+        col += albedo * HELIOS_INV_PI * sunRadiance * NdotL * sh;
+    }
+    vec3 skyFill = textureLod(uIrradianceCube, hitN, 0.0).rgb * (iblScale * 0.42);
+    col += albedo * skyFill;
+
+    // Sample nearest warm brazier/lantern light contribution for rich glowing reflections
+    uint maxL = min(uFrame.lightCount, 24u);
+    for (uint li = 0u; li < maxL; ++li) {
+        GpuLight lt = uLights[li];
+        if (int(round(lt.positionType.w)) != HELIOS_LIGHT_POINT) continue;
+        vec3 toL = lt.positionType.xyz - hitPos;
+        float dist = length(toL);
+        float range = max(lt.directionRange.w, 0.01);
+        if (dist < range && dist > 1e-3) {
+            float att = lightDistanceAttenuation(dist, range);
+            float ndl = max(dot(hitN, toL / dist), 0.0);
+            col += albedo * HELIOS_INV_PI * lt.colorIntensity.rgb * lt.colorIntensity.w * att * ndl;
+        }
+    }
+
+    return sanitizeColor(col, 32.0);
+}
+
+float antiAliasedGridLine(float coord, float footprint, float lineHalfWidth) {
+    float w = max(footprint, 1e-4);
+    float d = abs(fract(coord - 0.5) - 0.5);
+    float aa = 1.0 - smoothstep(lineHalfWidth - w * 0.55, lineHalfWidth + w * 1.15, d);
+    float coverage = clamp((lineHalfWidth * 2.0) / max(w, lineHalfWidth * 2.0), 0.0, 1.0);
+    return aa * coverage * (1.0 - smoothstep(0.08, 0.28, w));
+}
+
+void shadeStudioGrid(vec3 wp, vec2 footXZ, float camDistXZ, inout vec3 albedo, inout float roughness, inout float metallic) {
+    vec2 macroCell = floor(wp.xz * 0.5);
+    float checker = mod(macroCell.x + macroCell.y, 2.0);
+    float checkerFade = 1.0 - smoothstep(0.10, 0.30, max(footXZ.x, footXZ.y));
+    vec3 gridBase = mix(vec3(0.120, 0.130, 0.148), vec3(0.136, 0.146, 0.165), checker * checkerFade);
+    float minorDistFade = 1.0 - smoothstep(14.0, 34.0, camDistXZ);
+    float majorDistFade = 1.0 - smoothstep(30.0, 56.0, camDistXZ);
+    float minor = max(antiAliasedGridLine(wp.x, footXZ.x, max(0.010, footXZ.x * 0.70)),
+                      antiAliasedGridLine(wp.z, footXZ.y, max(0.010, footXZ.y * 0.70))) * minorDistFade;
+    float major = max(antiAliasedGridLine(wp.x * 0.2, footXZ.x * 0.2, max(0.004, footXZ.x * 0.18)),
+                      antiAliasedGridLine(wp.z * 0.2, footXZ.y * 0.2, max(0.004, footXZ.y * 0.18))) * majorDistFade;
+    vec3 col = mix(gridBase, vec3(0.24, 0.27, 0.31), minor * 0.62);
+    col = mix(col, vec3(0.42, 0.46, 0.53), major * 0.80);
+    float xLineW = max(0.018, footXZ.y * 0.90);
+    float zLineW = max(0.018, footXZ.x * 0.90);
+    float xAxis = (1.0 - smoothstep(xLineW * 0.40, xLineW * 1.35, abs(wp.z))) * (wp.x >= -0.05 ? 1.0 : 0.35) * majorDistFade;
+    float zAxis = (1.0 - smoothstep(zLineW * 0.40, zLineW * 1.35, abs(wp.x))) * (wp.z >= -0.05 ? 1.0 : 0.35) * majorDistFade;
+    col = mix(col, vec3(0.84, 0.22, 0.22), xAxis * 0.82);
+    col = mix(col, vec3(0.22, 0.46, 0.88), zAxis * 0.82);
+    albedo = col;
+    roughness = mix(0.50, 0.36, max(major, max(xAxis, zAxis)));
+    metallic = 0.04;
+}
+
+vec3 evaluateClearcoat(vec3 N, vec3 V, vec3 L, vec3 radiance, float baseRoughness) {
+    float coatWeight = 1.0 - smoothstep(0.18, 0.40, baseRoughness);
+    if (coatWeight <= 0.01) return vec3(0.0);
+    float NdotL = max(dot(N, L), 0.0);
+    if (NdotL <= 0.0) return vec3(0.0);
+    float NdotV = max(dot(N, V), 1e-4);
+    vec3 H = normalize(V + L + vec3(0.0, 1e-7, 0.0));
+    float D = pbrDistributionGGX(max(dot(N, H), 0.0), 0.09);
+    float Vis = pbrVisibilitySmithGGX(NdotV, NdotL, 0.09);
+    vec3 F = pbrFresnelSchlick(max(dot(V, H), 0.0), vec3(0.04));
+    return min(D * Vis * F * radiance * NdotL * coatWeight * 0.45, vec3(12.0));
+}
+
+vec3 evalAnalyticLight(uint i, vec3 worldPos, vec3 N, vec3 V, vec3 albedo, float metallic, float roughness, vec2 brdf, bool isFoliage) {
+    GpuLight lt = uLights[i];
+    int lType = int(round(lt.positionType.w));
+    if (lType == HELIOS_LIGHT_DIR) return vec3(0.0);
+    vec3 toLight = lt.positionType.xyz - worldPos;
+    float dist = length(toLight);
+    float range = max(lt.directionRange.w, 0.01);
+    if (dist >= range || dist < 1e-4) return vec3(0.0);
+    vec3 L = toLight / dist;
+    float NdotL = dot(N, L);
+    if (!isFoliage && NdotL <= 0.0) return vec3(0.0);
+    float atten = lightDistanceAttenuation(dist, range);
+    if (lType == HELIOS_LIGHT_SPOT) {
+        atten *= spotConeAttenuation(-L, lt.directionRange.xyz, lt.spotAngles.x, lt.spotAngles.y);
+    }
+    if (atten <= 0.0001) return vec3(0.0);
+    vec3 rad = max(lt.colorIntensity.rgb, vec3(0.0)) * max(lt.colorIntensity.w, 0.0) * atten;
+    vec3 contrib = (NdotL > 0.0) ? pbrEvaluateDirect(N, V, L, rad, albedo, metallic, roughness, brdf) : vec3(0.0);
+    if (isFoliage) {
+        contrib += albedo * rad * (max(0.0, dot(-N, L)) * 0.35) * HELIOS_INV_PI;
+    }
+    return contrib;
+}
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dim = ivec2(uFrame.renderSize.xy);
+    if (gid.x >= dim.x || gid.y >= dim.y) return;
+
+    vec2 uv = (vec2(gid) + 0.5) * uFrame.renderSize.zw;
+    float depth = textureLod(uDepth, uv, 0.0).r;
+
+    if (depth >= 0.99995) {
+        vec3 farWorld = worldPosFromDepth(uv, 1.0, uFrame.invViewProj);
+        vec3 skyDir = safeNormalize(farWorld - uFrame.cameraPos.xyz, vec3(0.0, 0.3, -1.0));
+        imageStore(uOutHdrLit, gid, vec4(sanitizeColor(textureLod(uSkyCube, skyDir, 0.0).rgb, 72.0), 1.0));
+        imageStore(uOutRtGi, gid, vec4(0.0));
+        imageStore(uOutRtRefl, gid, vec4(0.0));
+        return;
+    }
+
+    vec4 rt0 = textureLod(uAlbedoMetal, uv, 0.0);
+    vec4 rt1 = textureLod(uNormalRough, uv, 0.0);
+    vec4 rt2 = textureLod(uEmissiveAo, uv, 0.0);
+
+    vec3 albedo     = max(rt0.rgb, vec3(0.0));
+    float metallic  = clamp(rt0.a, 0.0, 1.0);
+    vec3 N          = octDecode(rt1.xy);
+    float roughness = clamp(rt1.z, 0.045, 1.0);
+    uint matFlags   = uint(round(max(rt1.w, 0.0)));
+    vec3 emissive   = max(rt2.rgb, vec3(0.0));
+    float matAo     = clamp(rt2.a, 0.0, 1.0);
+
+    bool isGrid    = (matFlags & HELIOS_MAT_IS_GRID) != 0u;
+    bool isFoliage = (matFlags & HELIOS_MAT_IS_FOLIAGE) != 0u;
+
+    vec3 worldPos = worldPosFromDepth(uv, depth, uFrame.invViewProj);
+    vec3 V = safeNormalize(uFrame.cameraPos.xyz - worldPos, vec3(0.0, 0.0, 1.0));
+    float NdotV = max(dot(N, V), 1e-4);
+
+    if (isGrid) {
+        vec2 uvX = clamp(uv + vec2(uFrame.renderSize.z, 0.0), vec2(0.0), vec2(1.0));
+        vec2 uvY = clamp(uv + vec2(0.0, uFrame.renderSize.w), vec2(0.0), vec2(1.0));
+        float dX = textureLod(uDepth, uvX, 0.0).r;
+        float dY = textureLod(uDepth, uvY, 0.0).r;
+        vec3 wpX = (dX < 0.99995) ? worldPosFromDepth(uvX, dX, uFrame.invViewProj) : worldPos;
+        vec3 wpY = (dY < 0.99995) ? worldPosFromDepth(uvY, dY, uFrame.invViewProj) : worldPos;
+        vec2 footXZ = clamp(abs(wpX.xz - worldPos.xz) + abs(wpY.xz - worldPos.xz), vec2(0.002), vec2(2.0));
+        shadeStudioGrid(worldPos, footXZ, length(worldPos.xz - uFrame.cameraPos.xz), albedo, roughness, metallic);
+    }
+
+    bool hasWaterPool = (uFrame.skyTint.w > -50.0);
+    if (!isGrid && !isFoliage && hasWaterPool && N.y > 0.72 && abs(worldPos.y) < 0.16) {
+        vec2 dxz = max(abs(worldPos.xz - vec2(0.0, 3.70)) - vec2(4.40, 4.90), vec2(0.0));
+        float distFromPool = length(dxz);
+        if (distFromPool < 2.25) {
+            float splashNoise = fbm2D(worldPos.xz * 1.45 + vec2(3.7, -2.1));
+            float wetness = (1.0 - smoothstep(0.15, 0.65 + splashNoise * 1.45, distFromPool)) * smoothstep(0.72, 0.92, N.y);
+            albedo *= mix(1.0, 0.52, wetness);
+            roughness = mix(roughness, 0.11, wetness * 0.85);
+        }
+    }
+
+    float viewDepth = max(-(uFrame.view * vec4(worldPos, 1.0)).z, 0.0);
+    float gtaoRaw = clamp(textureLod(uGtao, uv, 0.0).r, 0.05, 1.0);
+    float gtao = mix(1.0, gtaoRaw, clamp(uFrame.postParams.x * 1.15, 0.0, 1.25));
+    float ao = min(matAo, gtao);
+    vec2 brdf = textureLod(uBrdfLut, vec2(NdotV, roughness), 0.0).rg;
+
+    vec3 sunL = safeNormalize(uFrame.sunDir.xyz, vec3(0.4, 0.6, 0.6));
+    float sunHorizon = smoothstep(-0.08, 0.08, sunL.y);
+    vec3 sunRadiance = max(uFrame.sunColor.rgb, vec3(0.0)) * max(uFrame.sunDir.w, 0.0) * sunHorizon;
+    float iblScale = max(uFrame.exposureParams.w, 0.0);
+
+    vec3 lighting  = vec3(0.0);
+    vec4 outRtGi   = vec4(0.0);
+    vec4 outRtRefl = vec4(0.0);
+
+    // 1. Direct Sun + Hardware RT Soft Shadows (fallback: cascade shadow map)
+    if (max3(sunRadiance) > 0.0005 && (dot(N, sunL) > 0.0 || isFoliage)) {
+        float shadow = 1.0;
+        if ((uFrame.flags & HELIOS_FLAG_SHADOWS) != 0u) {
+            if (pc.rtShadows != 0u) {
+                shadow = traceRtSoftShadow(worldPos, N, sunL, vec2(gid), pc.frameIndex);
+                // Composite dappled alpha-cutout olive/cypress leaf shadows from CSM cascades 0..2
+                if (shadow > 0.02 && uFrame.foliageCount > 0u) {
+                    float folNoise = interleavedGradientNoise(vec2(gid) + vec2(13.1, 29.3), float(pc.frameIndex & 15u));
+                    shadow = min(shadow, sampleFoliageShadowPCF(worldPos, N, sunL, folNoise));
+                }
+            } else {
+                shadow = sampleFastCascadeShadow(worldPos, N, sunL);
+            }
+        }
+        if (dot(N, sunL) > 0.0) {
+            lighting += pbrEvaluateDirect(N, V, sunL, sunRadiance, albedo, metallic, roughness, brdf) * shadow;
+            if (!isGrid && !isFoliage) {
+                lighting += evaluateClearcoat(N, V, sunL, sunRadiance, roughness) * shadow;
+            }
+        }
+        if (isFoliage) {
+            // Rich two-sided backlit subsurface scattering glow shining through olive/cypress & grass
+            float forwardView = pow(max(dot(V, -sunL), 0.0), 2.8) * 1.15;
+            float wrapTrans = max(dot(-N, sunL), 0.0) * 0.42 + max(dot(N, sunL), 0.0) * 0.10;
+            vec3 sssTint = mix(vec3(0.95, 1.25, 0.48), vec3(1.25, 1.18, 0.52), clamp(sunRadiance.r * 0.12, 0.0, 1.0));
+            lighting += albedo * sssTint * sunRadiance * (forwardView + wrapTrans) * mix(0.32, 1.0, shadow) * 0.56;
+        }
+    }
+
+    // 2. Analytic Point / Spot Lights (Clustered 16x9x24 froxels)
+    if ((uFrame.flags & HELIOS_FLAG_CLUSTERED) != 0u && uFrame.clusterParams.x > 0u) {
+        uint cIdx = clusterIndexFromScreen(uv, viewDepth, uFrame.cameraPos.w, uFrame.cameraDir.w, uFrame.clusterParams.xyz);
+        uvec2 range = uClusterGrid[cIdx];
+        uint cnt = min(range.y, uFrame.clusterParams.w);
+        for (uint k = 0u; k < cnt; ++k) {
+            lighting += evalAnalyticLight(uClusterIndices[range.x + k], worldPos, N, V, albedo, metallic, roughness, brdf, isFoliage);
+        }
+    } else {
+        uint lightCount = min(uFrame.lightCount, HELIOS_MAX_LIGHTS);
+        for (uint i = 0u; i < lightCount; ++i) {
+            lighting += evalAnalyticLight(i, worldPos, N, V, albedo, metallic, roughness, brdf, isFoliage);
+        }
+    }
+
+    // 3. Hardware RT Specular Reflections (with smooth Fresnel/roughness blend into IBL)
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+    vec3 Fr = max(vec3(1.0 - roughness), F0) - F0;
+    float tF = clamp(1.0 - NdotV, 0.0, 1.0);
+    vec3 kS = F0 + Fr * (tF * tF * tF * tF * tF);
+    vec3 FssEss = kS * brdf.x + brdf.y;
+    float specAO = clamp(pow(max(NdotV + ao, 1e-4), exp2(-16.0 * roughness - 1.0)) - 1.0 + ao, 0.0, 1.0);
+    vec3 specWeight = FssEss * specAO;
+    float rtReflBlend = 0.0;
+
+    vec3 R = reflect(-V, N);
+    if (!isGrid && !isFoliage && pc.rtReflections != 0u && roughness < 0.65) {
+        float roughFade = 1.0 - smoothstep(0.32, 0.65, roughness);
+        rtReflBlend = clamp(roughFade * 0.92, 0.0, 0.92);
+
+        // Micro-jitter proportional to roughness^2 for glossy hammered bronze & wet stone
+        float rn1 = interleavedGradientNoise(vec2(gid) + vec2(37.1, 11.3), float(pc.frameIndex & 31u));
+        float rn2 = fract(rn1 * 17.31);
+        vec3 rT, rB;
+        buildBasis(R, rT, rB);
+        float spread = roughness * roughness * 0.14;
+        vec3 rayDir = safeNormalize(R + (rT * (rn1 - 0.5) + rB * (rn2 - 0.5)) * spread, R);
+
+        rayQueryEXT rq;
+        rayQueryInitializeEXT(rq, uTLAS, gl_RayFlagsOpaqueEXT, 0xFFu, worldPos + N * 0.04, 0.02, rayDir, 60.0);
+        while (rayQueryProceedEXT(rq)) {}
+
+        vec3 reflCol;
+        if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionTriangleEXT) {
+            float hitT = rayQueryGetIntersectionTEXT(rq, true);
+            vec3 hitPos = worldPos + N * 0.04 + rayDir * hitT;
+            uint instIdx = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true));
+            uint primId  = uint(rayQueryGetIntersectionPrimitiveIndexEXT(rq, true));
+            vec2 bary    = rayQueryGetIntersectionBarycentricsEXT(rq, true);
+            reflCol = shadeRtHit(instIdx, primId, bary, hitPos, rayDir, sunL, sunRadiance, iblScale);
+        } else {
+            float mip = roughness * float(HELIOS_PREFILTER_MIPS - 1u);
+            reflCol = textureLod(uPrefilterCube, rayDir, mip * 0.5).rgb * (iblScale * 0.95);
+        }
+
+        // Pack luminance-weighted RGB + alpha weight so rt_denoise composites cleanly
+        float lumW = clamp(max3(specWeight) * rtReflBlend, 0.0, 1.0);
+        outRtRefl = vec4(sanitizeColor(reflCol * specWeight, 24.0), rtReflBlend);
+        // Keep residual IBL fallback for rough transition (1 - rtReflBlend)
+        if (lumW <= 0.001) {
+            rtReflBlend = 0.0;
+        }
+    }
+
+    // 4. Hardware RT 1-Bounce Diffuse GI (demodulated irradiance -> denoised in rt_denoise.comp)
+    bool useRtGi = (!isGrid && pc.rtGi != 0u);
+    if (useRtGi) {
+        vec3 gT, gB;
+        buildBasis(N, gT, gB);
+        float u1 = interleavedGradientNoise(vec2(gid) + vec2(5.1, 23.7), float(pc.frameIndex & 31u));
+        float u2 = fract(u1 * 11.73 + float(pc.frameIndex & 15u) * 0.6180339);
+        float sinTheta = sqrt(clamp(u1, 0.0, 1.0));
+        float cosTheta = sqrt(clamp(1.0 - u1, 0.0, 1.0));
+        float phi = u2 * HELIOS_TAU;
+        vec3 giDir = safeNormalize(gT * (cos(phi) * sinTheta) + gB * (sin(phi) * sinTheta) + N * cosTheta, N);
+
+        rayQueryEXT rq;
+        rayQueryInitializeEXT(rq, uTLAS, gl_RayFlagsOpaqueEXT, 0xFFu, worldPos + N * 0.045, 0.02, giDir, 28.0);
+        while (rayQueryProceedEXT(rq)) {}
+
+        if (rayQueryGetIntersectionTypeEXT(rq, true) == gl_RayQueryCommittedIntersectionTriangleEXT) {
+            float hitT = rayQueryGetIntersectionTEXT(rq, true);
+            vec3 hitPos = worldPos + N * 0.045 + giDir * hitT;
+            uint instIdx = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true));
+            uint primId  = uint(rayQueryGetIntersectionPrimitiveIndexEXT(rq, true));
+            vec2 bary    = rayQueryGetIntersectionBarycentricsEXT(rq, true);
+            vec3 hitRad = shadeRtHit(instIdx, primId, bary, hitPos, giDir, sunL, sunRadiance, iblScale);
+            // Distance softening keeps nearby colored bounce vivid without far noise spikes
+            outRtGi = vec4(sanitizeColor(hitRad * 1.15, 16.0), 1.0);
+        } else {
+            // Sky miss -> smooth luminous sky irradiance with cool-sky / warm-bounce artistic tint
+            vec3 skyIrr = textureLod(uIrradianceCube, N, 0.0).rgb * (iblScale * 0.56);
+            skyIrr *= mix(vec3(1.08, 0.94, 0.78), vec3(0.78, 0.92, 1.16), smoothstep(-0.25, 0.85, N.y));
+            outRtGi = vec4(sanitizeColor(skyIrr, 16.0), 1.0);
+        }
+    }
+
+    // 5. Fallback / Residual Split-Sum IBL (for non-RT terms only — zero double-counting!)
+    if ((uFrame.flags & HELIOS_FLAG_IBL) != 0u && iblScale > 0.0001) {
+        vec3 irradiance = textureLod(uIrradianceCube, N, 0.0).rgb * (iblScale * (isGrid ? 0.65 : 0.48));
+        irradiance *= mix(vec3(1.10, 0.92, 0.72), vec3(0.76, 0.90, 1.18), smoothstep(-0.25, 0.85, N.y));
+        vec3 prefiltered = textureLod(uPrefilterCube, R, roughness * float(HELIOS_PREFILTER_MIPS - 1u)).rgb * (iblScale * 0.95);
+        if (rtReflBlend <= 0.01 && uFrame.postParams.z > 0.001) {
+            vec4 ssr = textureLod(uSsr, uv, 0.0);
+            if (ssr.a > 0.001) {
+                prefiltered = mix(prefiltered, ssr.rgb, clamp(ssr.a, 0.0, 0.94));
+            }
+        }
+        vec3 iblFull = pbrEvaluateIBL(N, V, albedo, metallic, roughness, ao, irradiance, prefiltered, brdf);
+        vec3 iblSpec = specWeight * prefiltered;
+        vec3 iblDiff = max(iblFull - iblSpec, vec3(0.0));
+        if (!useRtGi) {
+            lighting += iblDiff;
+        }
+        lighting += iblSpec * (1.0 - rtReflBlend);
+    } else if (!useRtGi) {
+        lighting += albedo * (1.0 - metallic) * mix(vec3(0.05, 0.04, 0.03), vec3(0.11, 0.16, 0.24), 0.5 + 0.5 * N.y) * ao;
+    }
+
+    lighting += emissive;
+
+    if (isGrid) {
+        float fade = smoothstep(20.0, 56.0, length(worldPos.xz - uFrame.cameraPos.xz));
+        vec3 horDir = safeNormalize(vec3(worldPos.x - uFrame.cameraPos.x, 0.004, worldPos.z - uFrame.cameraPos.z), vec3(0.0, 0.004, -1.0));
+        lighting = mix(lighting, textureLod(uSkyCube, horDir, 0.0).rgb, fade);
+    }
+
+    imageStore(uOutHdrLit, gid, vec4(sanitizeColor(lighting, 72.0), 1.0));
+    imageStore(uOutRtGi, gid, outRtGi);
+    imageStore(uOutRtRefl, gid, outRtRefl);
+}

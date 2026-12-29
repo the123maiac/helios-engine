@@ -1,0 +1,8779 @@
+{
+  "engine": "Helios Engine",
+  "entities": [
+    {
+      "id": 1,
+      "light": {
+        "castShadows": true,
+        "color": [
+          1.0,
+          0.9200000166893005,
+          0.7799999713897705
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 12.199999809265137,
+        "outerConeDeg": 35.0,
+        "range": 14.0,
+        "type": 0
+      },
+      "name": "SunLight",
+      "transform": {
+        "position": [
+          0.0,
+          25.0,
+          0.0
+        ],
+        "rotationDeg": [
+          -45.50091552734375,
+          -85.76048278808594,
+          2.3098147721611895e-05
+        ],
+        "rotationQuat": [
+          0.6757659316062927,
+          -0.28337833285331726,
+          -0.6275265216827393,
+          -0.2631494104862213
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MediterraneanTerrain",
+        "meshName": "ValleyTerrain",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ValleyTerrain",
+      "terrain": {
+        "castShadows": true,
+        "heightmapPath": "",
+        "maxHeight": 15.0,
+        "resolution": 128,
+        "seed": 77,
+        "uvTiling": 14.0,
+        "worldSize": 120.0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "PoolMosaic",
+        "meshName": "PoolBed",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PoolBed",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "PoolRimCurb",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PoolRimCurb",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "TempleWater",
+        "meshName": "WaterPoolPlane",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ReflectivePoolWater",
+      "transform": {
+        "position": [
+          0.0,
+          -0.18000000715255737,
+          3.700000047683716
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "audioReverbZone": {
+        "decayTime": 2.4000000953674316,
+        "halfExtents": [
+          9.5,
+          6.0,
+          7.0
+        ],
+        "occlusion": true,
+        "wetMix": 0.41999998688697815
+      },
+      "id": 6,
+      "name": "SanctuaryPavilion",
+      "transform": {
+        "position": [
+          0.0,
+          2.5,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          8.5,
+          0.15000000596046448,
+          5.099999904632568
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 7,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "StylobateTier1",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Stylobate_Tier1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.15000000596046448,
+          -7.599999904632568
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          8.0,
+          0.15000000596046448,
+          4.599999904632568
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 8,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StylobateTier2",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Stylobate_Tier2",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.44999998807907104,
+          -7.599999904632568
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          7.5,
+          0.15000000596046448,
+          4.099999904632568
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 9,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "StylobateTier3",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Stylobate_Tier3",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.75,
+          -7.599999904632568
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.799999952316284,
+          0.15000000596046448,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 10,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FrontStep1",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FrontStep_1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.15000000596046448,
+          -2.0999999046325684
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.5999999046325684,
+          0.15000000596046448,
+          0.4749999940395355
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 11,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FrontStep2",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FrontStep_2",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.44999998807907104,
+          -2.6500000953674316
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.4000000953674316,
+          0.15000000596046448,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 12,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FrontStep3",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FrontStep_3",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.75,
+          -3.200000047683716
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 13,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavCol_F0",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -6.0,
+          0.8999999761581421,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 14,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavCol_R0",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -6.0,
+          0.8999999761581421,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 15,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavCol_F1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -2.200000047683716,
+          0.8999999761581421,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 16,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavCol_R1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -2.200000047683716,
+          0.8999999761581421,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 17,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavCol_F2",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          2.200000047683716,
+          0.8999999761581421,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 18,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavCol_R2",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          2.200000047683716,
+          0.8999999761581421,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 19,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavCol_F3",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          6.0,
+          0.8999999761581421,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 20,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavCol_R3",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          6.0,
+          0.8999999761581421,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 21,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavBeam_FW",
+      "transform": {
+        "position": [
+          -4.449999809265137,
+          7.900000095367432,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9760869145393372,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 22,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavBeam_FC",
+      "transform": {
+        "position": [
+          0.0,
+          7.900000095367432,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9521739482879639,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 23,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavBeam_FE",
+      "transform": {
+        "position": [
+          4.449999809265137,
+          7.900000095367432,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9760869145393372,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavBeam_RW",
+      "transform": {
+        "position": [
+          -4.449999809265137,
+          7.900000095367432,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9760869145393372,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 25,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavBeam_RC",
+      "transform": {
+        "position": [
+          0.0,
+          7.900000095367432,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9521739482879639,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 26,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavBeam_RE",
+      "transform": {
+        "position": [
+          4.449999809265137,
+          7.900000095367432,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9760869145393372,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 27,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "TemplePediment",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavPediment_F",
+      "transform": {
+        "position": [
+          0.0,
+          9.050000190734863,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "TemplePediment",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavPediment_R",
+      "transform": {
+        "position": [
+          0.0,
+          9.050000190734863,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 29,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavRafter_0",
+      "transform": {
+        "position": [
+          -5.25,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavRafter_1",
+      "transform": {
+        "position": [
+          -3.5,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 31,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavRafter_2",
+      "transform": {
+        "position": [
+          -1.75,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavRafter_3",
+      "transform": {
+        "position": [
+          0.0,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 33,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavRafter_4",
+      "transform": {
+        "position": [
+          1.75,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 34,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavRafter_5",
+      "transform": {
+        "position": [
+          3.5,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 35,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PavRafter_6",
+      "transform": {
+        "position": [
+          5.25,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.949999988079071,
+          0.7799999713897705,
+          0.949999988079071
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.7799999713897705,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 36,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "AltarPedestal",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "AltarPedestal",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.8999999761581421,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 37,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "AstrolabeRing",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Astrolabe_OuterRing",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          14.000000953674316
+        ],
+        "rotationQuat": [
+          0.9925461411476135,
+          0.0,
+          0.0,
+          0.12186934798955917
+        ],
+        "scale": [
+          1.3200000524520874,
+          1.3200000524520874,
+          1.3200000524520874
+        ]
+      }
+    },
+    {
+      "id": 38,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "GildedBronze",
+        "meshName": "AstrolabeRing",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Astrolabe_MiddleRing",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          28.000001907348633,
+          35.0,
+          1.042265353135008e-06
+        ],
+        "rotationQuat": [
+          0.9253875613212585,
+          0.23072504997253418,
+          0.29177358746528625,
+          -0.07274732738733292
+        ],
+        "scale": [
+          0.9800000190734863,
+          0.9800000190734863,
+          0.9800000190734863
+        ]
+      }
+    },
+    {
+      "id": 39,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "AstrolabeRing",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Astrolabe_InnerRing",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          -18.0,
+          4.2688682810876344e-07,
+          46.000003814697266
+        ],
+        "rotationQuat": [
+          0.9091719388961792,
+          -0.14399869740009308,
+          -0.061123818159103394,
+          0.38592058420181274
+        ],
+        "scale": [
+          0.6600000262260437,
+          0.6600000262260437,
+          0.6600000262260437
+        ]
+      }
+    },
+    {
+      "audioSource": {
+        "clipName": "relic_hum",
+        "loop": true,
+        "maxDist": 28.0,
+        "minDist": 1.5,
+        "playing": true,
+        "spatial": true,
+        "volume": 0.2199999988079071
+      },
+      "id": 40,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "SunCoreEmissive",
+        "meshName": "SunRelicCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "SunRelic_Core",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          20.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.9848078489303589,
+          0.0,
+          0.1736481934785843,
+          0.0
+        ],
+        "scale": [
+          0.5799999833106995,
+          0.5799999833106995,
+          0.5799999833106995
+        ]
+      }
+    },
+    {
+      "foliage": {
+        "alignToSlope": true,
+        "castShadows": false,
+        "density": 2.5999999046325684,
+        "materialName": "FoliageGrass",
+        "maxInstances": 4096,
+        "maxScale": 1.4800000190734863,
+        "meshName": "GrassTuft",
+        "minScale": 0.7200000286102295,
+        "radius": 44.0,
+        "seed": 1337,
+        "windStrength": 0.47999998927116394
+      },
+      "id": 41,
+      "name": "ValleyGrass",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "foliage": {
+        "alignToSlope": true,
+        "castShadows": false,
+        "density": 0.8999999761581421,
+        "materialName": "WildflowerFoliage",
+        "maxInstances": 1200,
+        "maxScale": 1.25,
+        "meshName": "WildflowerTuft",
+        "minScale": 0.7799999713897705,
+        "radius": 34.0,
+        "seed": 2027,
+        "windStrength": 0.41999998688697815
+      },
+      "id": 42,
+      "name": "ValleyWildflowers",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "foliage": {
+        "alignToSlope": true,
+        "castShadows": true,
+        "density": 0.8500000238418579,
+        "materialName": "OliveFoliage",
+        "maxInstances": 260,
+        "maxScale": 1.25,
+        "meshName": "MediterraneanShrub",
+        "minScale": 0.699999988079071,
+        "radius": 40.0,
+        "seed": 3037,
+        "windStrength": 0.23999999463558197
+      },
+      "id": 43,
+      "name": "ValleyShrubs",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "foliage": {
+        "alignToSlope": false,
+        "castShadows": true,
+        "density": 1.2999999523162842,
+        "materialName": "CypressFoliage",
+        "maxInstances": 110,
+        "maxScale": 1.3200000524520874,
+        "meshName": "CypressTree",
+        "minScale": 0.8500000238418579,
+        "radius": 52.0,
+        "seed": 4049,
+        "windStrength": 0.1599999964237213
+      },
+      "id": 44,
+      "name": "ValleyCypresses",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "foliage": {
+        "alignToSlope": false,
+        "castShadows": true,
+        "density": 0.8999999761581421,
+        "materialName": "OliveFoliage",
+        "maxInstances": 80,
+        "maxScale": 1.2200000286102295,
+        "meshName": "OliveTree",
+        "minScale": 0.800000011920929,
+        "radius": 46.0,
+        "seed": 5059,
+        "windStrength": 0.20000000298023224
+      },
+      "id": 45,
+      "name": "ValleyOlives",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 46,
+      "name": "LanternNetwork",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 47,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_1",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.599999904632568,
+          -0.003859012620523572,
+          -1.2000000476837158
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 48,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_1",
+      "parent": 47,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 49,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_1",
+      "parent": 47,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 50,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_2",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.599999904632568,
+          -0.0038591993506997824,
+          -1.2000000476837158
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 51,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_2",
+      "parent": 50,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 52,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_2",
+      "parent": 50,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 53,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_3",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.599999904632568,
+          -0.016778627410531044,
+          1.8999998569488525
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 54,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_3",
+      "parent": 53,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 55,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_3",
+      "parent": 53,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 56,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_4",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.599999904632568,
+          -0.01677943952381611,
+          1.8999998569488525
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 57,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_4",
+      "parent": 56,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 58,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_4",
+      "parent": 56,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 59,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_5",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.599999904632568,
+          -0.016778627410531044,
+          5.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 60,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_5",
+      "parent": 59,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 61,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_5",
+      "parent": 59,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 62,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_6",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.599999904632568,
+          -0.01677943952381611,
+          5.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 63,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_6",
+      "parent": 62,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 64,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_6",
+      "parent": 62,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 65,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_7",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.599999904632568,
+          -0.015562141314148903,
+          8.09999942779541
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 66,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_7",
+      "parent": 65,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 67,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_7",
+      "parent": 65,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 68,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_8",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.599999904632568,
+          -0.015562893822789192,
+          8.09999942779541
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 69,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_8",
+      "parent": 68,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 70,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_8",
+      "parent": 68,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 71,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_9",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.599999904632568,
+          0.0,
+          11.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 72,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_9",
+      "parent": 71,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 73,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_9",
+      "parent": 71,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 74,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_10",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.599999904632568,
+          0.0,
+          11.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 75,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_10",
+      "parent": 74,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 76,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_10",
+      "parent": 74,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 77,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_11",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -3.4000000953674316,
+          0.0,
+          12.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 78,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_11",
+      "parent": 77,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 79,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_11",
+      "parent": 77,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 80,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_12",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          3.4000000953674316,
+          0.0,
+          12.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 81,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_12",
+      "parent": 80,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 82,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_12",
+      "parent": 80,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 83,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_13",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -3.4000000953674316,
+          0.017573462799191475,
+          16.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 84,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_13",
+      "parent": 83,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 85,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_13",
+      "parent": 83,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 86,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_14",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          3.4000000953674316,
+          0.019028494134545326,
+          16.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 87,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_14",
+      "parent": 86,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 88,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_14",
+      "parent": 86,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 89,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_15",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -3.4000000953674316,
+          0.23886427283287048,
+          19.400001525878906
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 90,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_15",
+      "parent": 89,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 91,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_15",
+      "parent": 89,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 92,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_16",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          3.4000000953674316,
+          0.271626740694046,
+          19.400001525878906
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 93,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_16",
+      "parent": 92,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 94,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_16",
+      "parent": 92,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 95,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_17",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -3.4000000953674316,
+          0.42199134826660156,
+          22.80000114440918
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 96,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_17",
+      "parent": 95,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 97,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_17",
+      "parent": 95,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 98,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_18",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          3.4000000953674316,
+          0.4343355596065521,
+          22.80000114440918
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 99,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_18",
+      "parent": 98,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 100,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_18",
+      "parent": 98,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 101,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_19",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -3.4000000953674316,
+          0.4546344578266144,
+          26.200000762939453
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 102,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_19",
+      "parent": 101,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 103,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_19",
+      "parent": 101,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 104,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_20",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          3.4000000953674316,
+          0.5439058542251587,
+          26.200000762939453
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 105,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_20",
+      "parent": 104,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 106,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_20",
+      "parent": 104,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 107,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_21",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          18.8446044921875,
+          0.4335465431213379,
+          5.013071060180664
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 108,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_21",
+      "parent": 107,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 109,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_21",
+      "parent": 107,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 110,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_22",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          13.813371658325195,
+          0.21512562036514282,
+          13.763748168945313
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 111,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_22",
+      "parent": 110,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 112,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_22",
+      "parent": 110,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 113,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_23",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.080854892730713,
+          0.23645542562007904,
+          18.82644271850586
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 114,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_23",
+      "parent": 113,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 115,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_23",
+      "parent": 113,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 116,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_24",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.013071537017822,
+          0.19482727348804474,
+          18.8446044921875
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 117,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_24",
+      "parent": 116,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 118,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_24",
+      "parent": 116,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 119,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_25",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -13.763750076293945,
+          0.13133679330348969,
+          13.813369750976563
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 120,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_25",
+      "parent": 119,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 121,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_25",
+      "parent": 119,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 122,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_26",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -18.826440811157227,
+          0.32728511095046997,
+          5.080856800079346
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 123,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_26",
+      "parent": 122,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 124,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_26",
+      "parent": 122,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 125,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_27",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -18.8446044921875,
+          0.31229156255722046,
+          -5.0130720138549805
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 126,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_27",
+      "parent": 125,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 127,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_27",
+      "parent": 125,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 128,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_28",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -13.813371658325195,
+          0.23105764389038086,
+          -13.763748168945313
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 129,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_28",
+      "parent": 128,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 130,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_28",
+      "parent": 128,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 131,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_29",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.0808491706848145,
+          0.32270145416259766,
+          -18.82644271850586
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 132,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_29",
+      "parent": 131,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 133,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_29",
+      "parent": 131,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 134,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_30",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.013075351715088,
+          0.4245685040950775,
+          -18.844602584838867
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 135,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_30",
+      "parent": 134,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 136,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_30",
+      "parent": 134,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 137,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_31",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          13.763751029968262,
+          0.4876933693885803,
+          -13.813368797302246
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 138,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_31",
+      "parent": 137,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 139,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_31",
+      "parent": 137,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 140,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_32",
+      "parent": 46,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          18.82644271850586,
+          0.5945076942443848,
+          -5.080854892730713
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 141,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_32",
+      "parent": 140,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 142,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_32",
+      "parent": 140,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "animator": {
+        "blendDuration": 0.25,
+        "clipName": "Walk",
+        "loop": true,
+        "playing": true,
+        "speed": 1.0,
+        "time": 0.0
+      },
+      "id": 143,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "SentinelGuardian",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "SentinelGuardian",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/sentinel_patrol.luau"
+      },
+      "skeleton": {
+        "boneNames": [
+          "Root",
+          "Pelvis",
+          "Spine",
+          "Chest",
+          "Head",
+          "UpperArmL",
+          "ForearmL",
+          "UpperArmR",
+          "ForearmR",
+          "ThighL",
+          "ShinL",
+          "ThighR",
+          "ShinR"
+        ],
+        "inverseBindMatrices": [
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.0,
+            0.0,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.0,
+            -1.0199999809265137,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.0,
+            -1.2400000095367432,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.0,
+            -1.5199999809265137,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.0,
+            -1.8600000143051147,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.33000001311302185,
+            -1.659999966621399,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.33000001311302185,
+            -1.3199999332427979,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.33000001311302185,
+            -1.659999966621399,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.33000001311302185,
+            -1.3199999332427979,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.14000000059604645,
+            -0.9599999785423279,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.14000000059604645,
+            -0.4999999701976776,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.14000000059604645,
+            -0.9599999785423279,
+            -0.0,
+            1.0
+          ],
+          [
+            1.0,
+            -0.0,
+            0.0,
+            -0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            0.0,
+            0.0,
+            -0.0,
+            1.0,
+            -0.0,
+            -0.14000000059604645,
+            -0.4999999701976776,
+            -0.0,
+            1.0
+          ]
+        ],
+        "jointCount": 13,
+        "parentIndices": [
+          -1,
+          0,
+          1,
+          2,
+          3,
+          3,
+          5,
+          3,
+          7,
+          1,
+          9,
+          1,
+          11
+        ],
+        "restLocalPos": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0199999809265137,
+            0.0
+          ],
+          [
+            0.0,
+            0.2199999988079071,
+            0.0
+          ],
+          [
+            0.0,
+            0.2800000011920929,
+            0.0
+          ],
+          [
+            0.0,
+            0.3400000035762787,
+            0.0
+          ],
+          [
+            -0.33000001311302185,
+            0.14000000059604645,
+            0.0
+          ],
+          [
+            0.0,
+            -0.3400000035762787,
+            0.0
+          ],
+          [
+            0.33000001311302185,
+            0.14000000059604645,
+            0.0
+          ],
+          [
+            0.0,
+            -0.3400000035762787,
+            0.0
+          ],
+          [
+            -0.14000000059604645,
+            -0.05999999865889549,
+            0.0
+          ],
+          [
+            0.0,
+            -0.46000000834465027,
+            0.0
+          ],
+          [
+            0.14000000059604645,
+            -0.05999999865889549,
+            0.0
+          ],
+          [
+            0.0,
+            -0.46000000834465027,
+            0.0
+          ]
+        ],
+        "restLocalRot": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "restLocalScale": [
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ]
+        ]
+      },
+      "transform": {
+        "position": [
+          8.600000381469727,
+          0.0,
+          5.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 144,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ValleyCrate_1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -7.599999904632568,
+          0.44999998807907104,
+          3.4800000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 145,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ValleyCrate_2",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -7.599999904632568,
+          0.44999998807907104,
+          4.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 146,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ValleyCrate_3",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -7.599999904632568,
+          0.44999998807907104,
+          5.320000171661377
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 147,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ValleyCrate_4",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -7.599999904632568,
+          1.3539999723434448,
+          3.940000057220459
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 148,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ValleyCrate_5",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -7.599999904632568,
+          1.3539999723434448,
+          4.860000133514404
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 149,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ValleyCrate_6",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -7.599999904632568,
+          2.257999897003174,
+          4.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 1
+      },
+      "id": 150,
+      "joint": {
+        "anchorLocal": [
+          0.0,
+          2.200000047683716,
+          0.0
+        ],
+        "axisLocal": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connectedEntity": 0,
+        "maxAngleDeg": 75.0,
+        "maxDistance": 3.0,
+        "minAngleDeg": -75.0,
+        "minDistance": 0.5,
+        "type": 1
+      },
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "GildedBronze",
+        "meshName": "LaunchSphere",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "SwingingPendulum",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.4000000059604645,
+        "linearVelocity": [
+          3.200000047683716,
+          0.0,
+          0.0
+        ],
+        "mass": 24.0,
+        "restitution": 0.4000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -7.400000095367432,
+          1.899999976158142,
+          -1.600000023841858
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.7200000286102295,
+          0.7200000286102295,
+          0.7200000286102295
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 151,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "BuoyantPoolCrate",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.5,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 7.5,
+        "restitution": 0.11999999731779099,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -1.600000023841858,
+          0.20000000298023224,
+          4.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          24.000001907348633,
+          0.0
+        ],
+        "rotationQuat": [
+          0.9781476259231567,
+          0.0,
+          0.20791170001029968,
+          0.0
+        ],
+        "scale": [
+          0.6800000071525574,
+          0.6800000071525574,
+          0.6800000071525574
+        ]
+      }
+    },
+    {
+      "id": 152,
+      "name": "HudController",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/hud_demo.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "audioSource": {
+        "clipName": "wind_ambience",
+        "loop": true,
+        "maxDist": 28.0,
+        "minDist": 1.5,
+        "playing": true,
+        "spatial": false,
+        "volume": 0.30000001192092896
+      },
+      "camera": {
+        "farPlane": 500.0,
+        "fovDeg": 60.0,
+        "nearPlane": 0.10000000149011612,
+        "primary": true
+      },
+      "id": 153,
+      "name": "Player",
+      "playerController": {
+        "eyeHeight": 1.6200000047683716,
+        "height": 1.7999999523162842,
+        "jumpSpeed": 6.199999809265137,
+        "moveSpeed": 6.0,
+        "radius": 0.3499999940395355,
+        "sprintMultiplier": 1.850000023841858
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.05000000074505806,
+          11.800000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  ],
+  "renderSettings": {
+    "autoExposure": true,
+    "bloomIntensity": 0.18000000715255737,
+    "clusteredLighting": true,
+    "dustEnabled": true,
+    "dynamicRes": false,
+    "exposureBias": 0.0,
+    "fogDensity": 0.005200000014156103,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.1599999964237213,
+    "foliageEnabled": true,
+    "gtaoStrength": 1.0,
+    "iblEnabled": true,
+    "meshletCulling": true,
+    "qualityPreset": 2,
+    "rayTracingEnabled": true,
+    "renderScale": 0.8500000238418579,
+    "rtGi": false,
+    "rtReflections": true,
+    "rtShadows": true,
+    "shadowsEnabled": true,
+    "showDebugBounds": false,
+    "skyTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "ssgiStrength": 0.6499999761581421,
+    "ssrStrength": 0.8799999952316284,
+    "sunAzimuth": 246.0,
+    "sunIntensity": 12.199999809265137,
+    "taaEnabled": true,
+    "targetFps": 60.0,
+    "timeOfDay": 8.800000190734863,
+    "tonemapMode": 0,
+    "upscalerMode": 1,
+    "volumetricIntensity": 0.699999988079071,
+    "vsync": false,
+    "waterLevel": -0.18000000715255737,
+    "windDirectionDeg": 35.0,
+    "windSpeed": 1.149999976158142,
+    "wireframe": false
+  },
+  "version": 1
+}

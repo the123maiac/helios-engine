@@ -1,0 +1,128 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - Half-Res Screen-Space Global Illumination (SSGI)
+// Golden-angle hemisphere raymarch against depth + previous lit buffer for
+// warm sunlit travertine/marble bounce light and brazier indirect glow.
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/globals.glsl"
+
+layout(set = 3, binding = 0) uniform sampler2D uDepth;
+layout(set = 3, binding = 1) uniform sampler2D uNormalRough;
+layout(set = 3, binding = 2) uniform sampler2D uPrevLit;
+layout(set = 3, binding = 3) uniform sampler2D uMotion;
+layout(set = 3, binding = 4, rgba16f) uniform writeonly image2D uOutSsgi;
+
+layout(push_constant) uniform SsgiPush {
+    vec2 invSize;
+    uint frameIndex;
+    uint hasPrevLit;
+    float strength;
+    float radius;
+    float pad0;
+    float pad1;
+} pc;
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dim = ivec2(round(1.0 / max(pc.invSize, vec2(1e-6))));
+    if (gid.x >= dim.x || gid.y >= dim.y) {
+        return;
+    }
+
+    if (pc.hasPrevLit == 0u || pc.strength <= 0.001) {
+        imageStore(uOutSsgi, gid, vec4(0.0));
+        return;
+    }
+
+    vec2 uv = (vec2(gid) + 0.5) * pc.invSize;
+    float depth = textureLod(uDepth, uv, 0.0).r;
+    if (depth >= 0.99995) {
+        imageStore(uOutSsgi, gid, vec4(0.0));
+        return;
+    }
+
+    vec3 worldPos = worldPosFromDepth(uv, depth, uFrame.invViewProj);
+    vec3 worldN = octDecode(textureLod(uNormalRough, uv, 0.0).xy);
+
+    vec3 up = abs(worldN.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 T = normalize(cross(up, worldN));
+    vec3 B = cross(worldN, T);
+
+    float noise = interleavedGradientNoise(vec2(gid), float(pc.frameIndex & 31u));
+    float maxDist = clamp(pc.radius, 1.0, 14.0);
+
+    const int kRays  = 8;
+    const int kSteps = 6;
+    const float goldenAngle = 2.39996322973;
+
+    vec3 indirect = vec3(0.0);
+    float totalConfidence = 0.0;
+
+    for (int r = 0; r < kRays; ++r) {
+        float u = (float(r) + 0.5) / float(kRays);
+        float phi = float(r) * goldenAngle + noise * HELIOS_TAU;
+        // Cosine-weighted hemisphere ray direction
+        float sinTheta = sqrt(clamp(u, 0.0, 1.0));
+        float cosTheta = sqrt(clamp(1.0 - u, 0.0, 1.0));
+        vec3 rayDir = normalize(T * (cos(phi) * sinTheta) + B * (sin(phi) * sinTheta) + worldN * cosTheta);
+
+        vec3 hitColor = vec3(0.0);
+        float hitWeight = 0.0;
+
+        for (int s = 1; s <= kSteps; ++s) {
+            float tNorm = (float(s) - 0.3 + 0.6 * noise) / float(kSteps);
+            float t = maxDist * (tNorm * tNorm * 0.8 + tNorm * 0.2);
+            vec3 p = worldPos + worldN * 0.06 + rayDir * t;
+
+            vec4 clip = uFrame.unjitteredViewProj * vec4(p, 1.0);
+            if (clip.w <= 0.05) {
+                break;
+            }
+            vec2 suv = (clip.xy / clip.w) * 0.5 + 0.5;
+            if (suv.x < 0.01 || suv.x > 0.99 || suv.y < 0.01 || suv.y > 0.99) {
+                break;
+            }
+
+            float sampleDepth = textureLod(uDepth, suv, 0.0).r;
+            if (sampleDepth >= 0.99995) {
+                continue;
+            }
+
+            vec3 sampleWorld = worldPosFromDepth(suv, sampleDepth, uFrame.invViewProj);
+            float sampleDist = length(sampleWorld - uFrame.cameraPos.xyz);
+            float rayDist = length(p - uFrame.cameraPos.xyz);
+            float thickness = max(0.32, rayDist * 0.045);
+
+            // Ray crossed behind surface within thickness envelope
+            if (rayDist > sampleDist && (rayDist - sampleDist) < thickness) {
+                vec3 sampleN = octDecode(textureLod(uNormalRough, suv, 0.0).xy);
+                // Reject self/back-side hits
+                float facing = max(dot(sampleN, -rayDir), 0.15);
+
+                // Reproject sample UV into previous lit buffer using motion vector
+                vec2 mot = textureLod(uMotion, suv, 0.0).rg;
+                vec2 prevUv = clamp(suv - mot, vec2(0.002), vec2(0.998));
+                vec3 rad = textureLod(uPrevLit, prevUv, 0.0).rgb;
+                // Clamp fireflies softly so glowing embers give warm bounce without blotches
+                rad = min(sanitizeColor(rad, 8.0), vec3(6.5));
+
+                float edgeFade = smoothstep(0.0, 0.08, min(min(suv.x, 1.0 - suv.x), min(suv.y, 1.0 - suv.y)));
+                float distFade = 1.0 - smoothstep(maxDist * 0.55, maxDist, t);
+                hitColor = rad * facing;
+                hitWeight = edgeFade * distFade;
+                break;
+            }
+        }
+
+        indirect += hitColor * hitWeight;
+        totalConfidence += hitWeight;
+    }
+
+    vec3 outRadiance = (indirect / float(kRays)) * pc.strength * 1.75;
+    float conf = clamp(totalConfidence / float(kRays), 0.0, 1.0);
+    imageStore(uOutSsgi, gid, vec4(sanitizeColor(outRadiance, 10.0), conf));
+}

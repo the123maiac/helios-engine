@@ -1,0 +1,102 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine 3.0 - Clustered Many-Light 3D Froxel Light Binning (Compute)
+// Bins up to 512 dynamic Point/Spot lights into a 16x9x24 camera frustum grid.
+// Uses logarithmic Z slices matching clusterIndexFromScreen() in common.glsl.
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+#include "common/globals.glsl"
+
+layout(set = 3, binding = 0, std430) buffer ClusterGridBuffer {
+    uvec2 uClusterGrid[]; // x = offset, y = count
+};
+
+layout(set = 3, binding = 1, std430) buffer ClusterIndexBuffer {
+    uint uClusterIndices[];
+};
+
+layout(push_constant) uniform ClusterPush {
+    vec4 screenSize; // w, h, 1/w, 1/h
+    float zNear;
+    float zFar;
+    uint lightCount;
+    uint maxLightsPerCluster;
+    uint gridX;
+    uint gridY;
+    uint gridZ;
+    uint pad0;
+} pc;
+
+vec3 rayToDepthPlane(vec2 uv, float viewZ) {
+    // Reconstruct point on view-space ray at z = -viewZ (right-handed camera looks down -Z)
+    vec4 clip = vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    vec4 vp = uFrame.invProj * clip;
+    vec3 viewDir = vp.xyz / max(abs(vp.w), 1e-6);
+    float scale = (-viewZ) / min(viewDir.z, -1e-4);
+    return viewDir * scale;
+}
+
+bool sphereIntersectsAABB(vec3 center, float radius, vec3 bmin, vec3 bmax) {
+    vec3 closest = clamp(center, bmin, bmax);
+    vec3 d = center - closest;
+    return dot(d, d) <= radius * radius;
+}
+
+void main() {
+    uint clusterIdx = gl_GlobalInvocationID.x;
+    uint totalClusters = pc.gridX * pc.gridY * pc.gridZ;
+    if (clusterIdx >= totalClusters) {
+        return;
+    }
+
+    uint sliceSize = pc.gridX * pc.gridY;
+    uint cz = clusterIdx / sliceSize;
+    uint rem = clusterIdx - cz * sliceSize;
+    uint cy = rem / pc.gridX;
+    uint cx = rem - cy * pc.gridX;
+
+    vec2 uvMin = vec2(float(cx), float(cy)) / vec2(float(pc.gridX), float(pc.gridY));
+    vec2 uvMax = vec2(float(cx + 1u), float(cy + 1u)) / vec2(float(pc.gridX), float(pc.gridY));
+
+    float zn = max(pc.zNear, 0.01);
+    float zf = max(pc.zFar, zn + 1.0);
+    float sliceNear = zn * pow(zf / zn, float(cz) / float(pc.gridZ));
+    float sliceFar  = zn * pow(zf / zn, float(cz + 1u) / float(pc.gridZ));
+
+    // Build tight view-space AABB enclosing all 8 corners of this froxel
+    vec3 c0 = rayToDepthPlane(vec2(uvMin.x, uvMin.y), sliceNear);
+    vec3 c1 = rayToDepthPlane(vec2(uvMax.x, uvMin.y), sliceNear);
+    vec3 c2 = rayToDepthPlane(vec2(uvMin.x, uvMax.y), sliceNear);
+    vec3 c3 = rayToDepthPlane(vec2(uvMax.x, uvMax.y), sliceNear);
+    vec3 c4 = rayToDepthPlane(vec2(uvMin.x, uvMin.y), sliceFar);
+    vec3 c5 = rayToDepthPlane(vec2(uvMax.x, uvMin.y), sliceFar);
+    vec3 c6 = rayToDepthPlane(vec2(uvMin.x, uvMax.y), sliceFar);
+    vec3 c7 = rayToDepthPlane(vec2(uvMax.x, uvMax.y), sliceFar);
+
+    vec3 bmin = min(min(min(c0, c1), min(c2, c3)), min(min(c4, c5), min(c6, c7)));
+    vec3 bmax = max(max(max(c0, c1), max(c2, c3)), max(max(c4, c5), max(c6, c7)));
+
+    uint baseOffset = clusterIdx * pc.maxLightsPerCluster;
+    uint count = 0u;
+    uint maxCount = pc.maxLightsPerCluster;
+    uint lCount = min(pc.lightCount, HELIOS_MAX_LIGHTS);
+
+    for (uint i = 0u; i < lCount && count < maxCount; ++i) {
+        GpuLight lt = uLights[i];
+        int lType = int(round(lt.positionType.w));
+        if (lType == HELIOS_LIGHT_DIR) {
+            continue;
+        }
+        float range = max(lt.directionRange.w, 0.01);
+        vec3 lightViewPos = (uFrame.view * vec4(lt.positionType.xyz, 1.0)).xyz;
+        if (sphereIntersectsAABB(lightViewPos, range, bmin, bmax)) {
+            uClusterIndices[baseOffset + count] = i;
+            count++;
+        }
+    }
+
+    uClusterGrid[clusterIdx] = uvec2(baseOffset, count);
+}

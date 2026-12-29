@@ -1,0 +1,174 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - Half-Res Horizon-Based Ground-Truth Ambient Occlusion (GTAO)
+// Multi-pass compute:
+//   passMode 0: Raw GTAO ray/horizon integration with IGN temporal rotation
+//   passMode 1: Horizontal edge-aware depth/normal bilateral blur
+//   passMode 2: Vertical edge-aware depth/normal bilateral blur
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/globals.glsl"
+
+layout(set = 3, binding = 0) uniform sampler2D uDepth;
+layout(set = 3, binding = 1) uniform sampler2D uNormalRough;
+layout(set = 3, binding = 2) uniform sampler2D uSrcAo;
+layout(set = 3, binding = 3, r16f) uniform writeonly image2D uOutAo;
+
+layout(push_constant) uniform GtaoPush {
+    vec2 invSize;
+    uint passMode;
+    uint frameIndex;
+    float radius;
+    float strength;
+    float pad0;
+    float pad1;
+} pc;
+
+float computeRawGTAO(vec2 uv, vec2 pixelPos) {
+    float depth = textureLod(uDepth, uv, 0.0).r;
+    if (depth >= 0.99995) {
+        return 1.0;
+    }
+
+    vec3 viewPos = viewPosFromDepth(uv, depth, uFrame.invProj);
+    float viewDist = max(length(viewPos), 0.05);
+    vec3 V = -viewPos / viewDist;
+
+    vec3 worldN = octDecode(textureLod(uNormalRough, uv, 0.0).xy);
+    vec3 N = safeNormalize(mat3(uFrame.view) * worldN, vec3(0.0, 0.0, 1.0));
+
+    float worldRadius = max(pc.radius, 0.15);
+    // Project radius to screen UV size (accounting for vertical FOV in proj[1][1])
+    float projScale = abs(uFrame.proj[1][1]) * 0.5;
+    float uvRadiusY = clamp((worldRadius * projScale) / viewDist, pc.invSize.y * 2.0, 0.16);
+    float aspect = pc.invSize.x / max(pc.invSize.y, 1e-6); // height / width
+    vec2 uvRadius = vec2(uvRadiusY * aspect, uvRadiusY);
+
+    float noise = interleavedGradientNoise(pixelPos, float(pc.frameIndex & 15u));
+    float baseAngle = noise * HELIOS_PI;
+    float stepJitter = fract(noise * 7.319);
+
+    const int kDirections = 4;
+    const int kSteps      = 6;
+
+    float visibility = 0.0;
+    for (int d = 0; d < kDirections; ++d) {
+        float angle = baseAngle + (float(d) / float(kDirections)) * HELIOS_PI;
+        vec2 dir = vec2(cos(angle), sin(angle));
+
+        // Positive and negative horizon elevation cosines along slice direction
+        float maxSinPos = -1.0;
+        float maxSinNeg = -1.0;
+
+        for (int s = 1; s <= kSteps; ++s) {
+            float t = (float(s) - 0.5 + 0.45 * stepJitter) / float(kSteps);
+            t = t * t * 0.85 + t * 0.15; // denser sampling near contact point!
+            vec2 offset = dir * uvRadius * t;
+
+            // +dir sample
+            vec2 uvP = uv + offset;
+            if (uvP.x > 0.0 && uvP.x < 1.0 && uvP.y > 0.0 && uvP.y < 1.0) {
+                float dp = textureLod(uDepth, uvP, 0.0).r;
+                if (dp < 0.99995) {
+                    vec3 sp = viewPosFromDepth(uvP, dp, uFrame.invProj);
+                    vec3 delta = sp - viewPos;
+                    float dist = length(delta);
+                    if (dist > 0.008 && dist < worldRadius * 2.4) {
+                        float falloff = 1.0 - smoothstep(worldRadius * 0.65, worldRadius * 2.4, dist);
+                        float h = dot(delta / dist, N);
+                        maxSinPos = max(maxSinPos, mix(-1.0, h, falloff));
+                    }
+                }
+            }
+
+            // -dir sample
+            vec2 uvN = uv - offset;
+            if (uvN.x > 0.0 && uvN.x < 1.0 && uvN.y > 0.0 && uvN.y < 1.0) {
+                float dn = textureLod(uDepth, uvN, 0.0).r;
+                if (dn < 0.99995) {
+                    vec3 sn = viewPosFromDepth(uvN, dn, uFrame.invProj);
+                    vec3 delta = sn - viewPos;
+                    float dist = length(delta);
+                    if (dist > 0.008 && dist < worldRadius * 2.4) {
+                        float falloff = 1.0 - smoothstep(worldRadius * 0.65, worldRadius * 2.4, dist);
+                        float h = dot(delta / dist, N);
+                        maxSinNeg = max(maxSinNeg, mix(-1.0, h, falloff));
+                    }
+                }
+            }
+        }
+
+        // Convert horizon elevation sine into crisp grounded hemisphere occlusion
+        float occPos = max(maxSinPos, 0.0);
+        float occNeg = max(maxSinNeg, 0.0);
+        float sliceOcc = 0.5 * (occPos + occNeg);
+        visibility += clamp(1.0 - sliceOcc * 1.12, 0.0, 1.0);
+    }
+
+    float ao = visibility * (1.0 / float(kDirections));
+    // Gentle distance fade near camera and clean grounded crevice curve
+    float nearFade = smoothstep(0.0, 0.35, viewDist);
+    ao = mix(1.0, ao, nearFade);
+    float power = clamp(pc.strength * 1.15, 0.0, 3.2);
+    return clamp(pow(max(ao, 1e-4), max(power, 0.001)), 0.03, 1.0);
+}
+
+float bilateralBlur(vec2 uv, vec2 axisDir) {
+    float centerDepth = textureLod(uDepth, uv, 0.0).r;
+    if (centerDepth >= 0.99995) {
+        return 1.0;
+    }
+    float centerLin = linearizeDepth(centerDepth, uFrame.cameraPos.w, uFrame.cameraDir.w);
+    vec3 centerN = octDecode(textureLod(uNormalRough, uv, 0.0).xy);
+
+    float weights[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+    float sum = textureLod(uSrcAo, uv, 0.0).r * weights[0];
+    float wSum = weights[0];
+
+    float depthThresh = max(centerLin * 0.045, 0.06);
+
+    for (int i = 1; i <= 4; ++i) {
+        vec2 stepUv = axisDir * pc.invSize * float(i) * 1.25;
+
+        for (int s = -1; s <= 1; s += 2) {
+            vec2 suv = clamp(uv + stepUv * float(s), vec2(0.0), vec2(1.0));
+            float sd = textureLod(uDepth, suv, 0.0).r;
+            if (sd >= 0.99995) {
+                continue;
+            }
+            float sLin = linearizeDepth(sd, uFrame.cameraPos.w, uFrame.cameraDir.w);
+            vec3 sN = octDecode(textureLod(uNormalRough, suv, 0.0).xy);
+
+            float wd = exp(-abs(sLin - centerLin) / depthThresh);
+            float wn = pow(max(dot(centerN, sN), 0.0), 8.0);
+            float w = weights[i] * wd * wn;
+            sum += textureLod(uSrcAo, suv, 0.0).r * w;
+            wSum += w;
+        }
+    }
+
+    return clamp(sum / max(wSum, 1e-4), 0.05, 1.0);
+}
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dim = ivec2(round(1.0 / max(pc.invSize, vec2(1e-6))));
+    if (gid.x >= dim.x || gid.y >= dim.y) {
+        return;
+    }
+
+    vec2 uv = (vec2(gid) + 0.5) * pc.invSize;
+    float ao = 1.0;
+    if (pc.passMode == 0u) {
+        ao = computeRawGTAO(uv, vec2(gid));
+    } else if (pc.passMode == 1u) {
+        ao = bilateralBlur(uv, vec2(1.0, 0.0));
+    } else {
+        ao = bilateralBlur(uv, vec2(0.0, 1.0));
+    }
+
+    imageStore(uOutAo, gid, vec4(ao, 0.0, 0.0, 0.0));
+}

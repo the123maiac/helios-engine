@@ -1,0 +1,19 @@
+﻿{
+    "ok":  true,
+    "title":  "ValleyGame",
+    "outDir":  "C:\\Users\\zecha\\Downloads\\breach thing\\engine\\dist\\ValleyGame",
+    "sourceScene":  "C:\\Users\\zecha\\Downloads\\breach thing\\engine\\assets\\scenes\\valley_demo.json",
+    "manifestPath":  "C:\\Users\\zecha\\Downloads\\breach thing\\engine\\dist\\ValleyGame\\game.json",
+    "launcherPath":  "C:\\Users\\zecha\\Downloads\\breach thing\\engine\\dist\\ValleyGame\\Launch_ValleyGame.bat",
+    "runtimeExe":  "C:\\Users\\zecha\\Downloads\\breach thing\\engine\\dist\\ValleyGame\\helios_runtime.exe",
+    "exeMB":  4.85,
+    "shadersMB":  0.42,
+    "assetsMB":  0.17,
+    "totalMB":  5.43,
+    "fileCount":  41,
+    "copiedAssetCnt":  3,
+    "within50MB":  true,
+    "missing":  [
+
+                ]
+}

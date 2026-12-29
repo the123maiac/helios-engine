@@ -1,0 +1,1539 @@
+#include "core/application.hpp"
+#include "core/log.hpp"
+#include "core/prefab.hpp"
+#include "core/scene.hpp"
+
+#ifndef HELIOS_RUNTIME_ONLY
+#include "editor/editor.hpp"
+#endif
+#include "renderer/renderer.hpp"
+#include "systems/animation.hpp"
+#include "systems/audio.hpp"
+#include "systems/physics.hpp"
+#include "systems/procedural_assets.hpp"
+#include "systems/scripting.hpp"
+#include "systems/terrain_foliage.hpp"
+
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+#include <imgui.h>
+#include <nlohmann/json.hpp>
+#include <stb_image.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <numeric>
+#include <sstream>
+#include <thread>
+
+namespace helios {
+namespace {
+
+glm::vec3 forwardFromYawPitch(float yawRad, float pitchRad) {
+    const float cp = std::cos(pitchRad);
+    return glm::normalize(glm::vec3(
+        -std::sin(yawRad) * cp,
+        std::sin(pitchRad),
+        -std::cos(yawRad) * cp
+    ));
+}
+
+bool parseResolution(const std::string& str, uint32_t& outW, uint32_t& outH) {
+    const size_t x = str.find_first_of("xX");
+    if (x == std::string::npos) return false;
+    const int w = std::atoi(str.substr(0, x).c_str());
+    const int h = std::atoi(str.substr(x + 1).c_str());
+    if (w < 64 || h < 64 || w > 7680 || h > 4320) return false;
+    outW = static_cast<uint32_t>(w);
+    outH = static_cast<uint32_t>(h);
+    return true;
+}
+
+bool parseCameraArg(const std::string& str, glm::vec3& pos, float& yawDeg, float& pitchDeg) {
+    std::stringstream ss(str);
+    std::string tok;
+    std::vector<float> vals;
+    while (std::getline(ss, tok, ',')) {
+        try {
+            vals.push_back(std::stof(tok));
+        } catch (...) {
+            return false;
+        }
+    }
+    if (vals.size() < 5) return false;
+    pos = glm::vec3(vals[0], vals[1], vals[2]);
+    yawDeg = vals[3];
+    pitchDeg = vals[4];
+    return true;
+}
+
+std::string toLower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return s;
+}
+
+} // namespace
+
+LaunchOptions parseLaunchOptions(int argc, char** argv) {
+    LaunchOptions opt;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        auto nextVal = [&]() -> std::string {
+            return (i + 1 < argc) ? std::string(argv[++i]) : std::string{};
+        };
+
+        if (arg == "--scene") {
+            opt.scenePath = nextVal();
+        } else if (arg == "--screenshot") {
+            opt.screenshotPath = nextVal();
+            if (opt.targetFrames <= 0) opt.targetFrames = 60;
+        } else if (arg == "--frames") {
+            opt.targetFrames = std::max(1, std::atoi(nextVal().c_str()));
+        } else if (arg == "--res") {
+            uint32_t w = 0, h = 0;
+            if (parseResolution(nextVal(), w, h)) {
+                opt.width = w;
+                opt.height = h;
+                opt.exactSize = true;
+            }
+        } else if (arg == "--time-of-day") {
+            opt.timeOfDay = std::clamp(static_cast<float>(std::atof(nextVal().c_str())), 0.0f, 24.0f);
+            opt.hasTimeOfDay = true;
+        } else if (arg == "--camera") {
+            if (parseCameraArg(nextVal(), opt.camPos, opt.camYawDeg, opt.camPitchDeg)) {
+                opt.hasCamera = true;
+            }
+        } else if (arg == "--play") {
+            opt.startPlay = true;
+        } else if (arg == "--demo" || arg == "--temple") {
+            opt.startDemo = true;
+        } else if (arg == "--valley") {
+            opt.startValley = true;
+        } else if (arg == "--no-ui") {
+            opt.showEditorUI = false;
+        } else if (arg == "--validation") {
+            opt.enableValidation = true;
+        } else if (arg == "--headless" || arg == "--offscreen") {
+            opt.headless = true;
+        } else if (arg == "--json-report") {
+            opt.jsonReportPath = nextVal();
+        } else if (arg == "--list-assets") {
+            opt.hasListAssets = true;
+            if (i + 1 < argc && argv[i + 1][0] != '-') {
+                opt.listAssetsPath = argv[++i];
+            } else if (i + 1 < argc && std::string(argv[i + 1]) == "-") {
+                opt.listAssetsPath = argv[++i];
+            } else {
+                opt.listAssetsPath = "-";
+            }
+        } else if (arg == "--validate-scene") {
+            opt.validateScenePath = nextVal();
+        } else if (arg == "--export-demo") {
+            opt.exportDemoPath = nextVal();
+        } else if (arg == "--export-blank") {
+            opt.exportBlankPath = nextVal();
+        } else if (arg == "--export-valley") {
+            opt.exportValleyPath = nextVal();
+        } else if (arg == "--export-game") {
+            opt.exportGameDir = nextVal();
+        } else if (arg == "--title") {
+            opt.exportGameTitle = nextVal();
+        } else if (arg == "--batch-commands") {
+            opt.batchCommandsPath = nextVal();
+        } else if (arg == "--agent-ipc") {
+            opt.hasAgentIpcFlag = true;
+            if (i + 1 < argc && argv[i + 1][0] != '-') {
+                opt.agentIpcDir = argv[++i];
+            } else {
+                opt.agentIpcDir = ".helios/ipc";
+            }
+        } else if (arg == "--no-ipc") {
+            opt.disableIpc = true;
+        } else if (arg == "--help" || arg == "-h") {
+            Log::info("CLI",
+                "Helios Engine flags: --scene <path> --demo --valley --screenshot <path> --frames <N> "
+                "--res <WxH> --time-of-day <0..24> --camera <x,y,z,yawDeg,pitchDeg> "
+                "--play --no-ui --validation --headless "
+                "--json-report <path> --list-assets [path|-] --validate-scene <path> "
+                "--export-demo <path> --export-blank <path> --export-valley <path> "
+                "--export-game <outDir> --title <Name> --batch-commands <path> "
+                "--agent-ipc [dir] --no-ipc");
+        }
+    }
+    return opt;
+}
+
+Application::Application() = default;
+
+Application::~Application() {
+    shutdown();
+}
+
+std::string Application::resolveAssetPath(const std::string& path) const {
+    namespace fs = std::filesystem;
+    if (path.empty()) return path;
+    if (fs::exists(path)) return path;
+    const std::string candidates[] = {
+        "assets/" + path,
+        "../assets/" + path,
+        "../../assets/" + path
+    };
+    for (const auto& c : candidates) {
+        if (fs::exists(c)) return c;
+    }
+    return path;
+}
+
+bool Application::init(const LaunchOptions& options) {
+    options_ = options;
+    editor_.enableValidation = options_.enableValidation;
+    editor_.showEditorUI = options_.runtimeMode ? false : options_.showEditorUI;
+    editor_.runtimeMode = options_.runtimeMode;
+
+    const std::string title = options_.runtimeMode ? options_.exportGameTitle : "Helios Engine";
+    HELIOS_INFO("App", "Starting {} (Vulkan 1.3 + C++20)", title);
+
+    if (!window_.init(title, options_.width, options_.height, options_.exactSize)) {
+        return false;
+    }
+
+    renderer_  = std::make_unique<Renderer>();
+    physics_   = std::make_unique<PhysicsSystem>();
+    audio_     = std::make_unique<AudioSystem>();
+    scripting_ = std::make_unique<ScriptingSystem>();
+#ifndef HELIOS_RUNTIME_ONLY
+    if (!options_.runtimeMode) {
+        editorUI_ = std::make_unique<EditorUI>();
+    }
+#endif
+
+    if (!renderer_->init(window_, options_.enableValidation)) {
+        HELIOS_ERROR("App", "Renderer initialization failed");
+        shutdown();
+        return false;
+    }
+    editor_.gpuName = renderer_->getDeviceName();
+
+    if (!physics_->init()) {
+        HELIOS_WARN("App", "Physics initialization failed; continuing without physics");
+    }
+    if (!audio_->init()) {
+        HELIOS_WARN("App", "Audio initialization failed; continuing silently");
+    }
+    if (!scripting_->init()) {
+        HELIOS_WARN("App", "Scripting initialization failed; continuing without Luau");
+    }
+
+    physics_->setCollisionCallback([this](EntityId a, EntityId b, const glm::vec3& pos, float impactSpeed) {
+        if (audio_ && impactSpeed > 1.2f) {
+            const float vol = std::clamp((impactSpeed - 1.0f) / 14.0f, 0.08f, 0.9f);
+            const float pitch = 0.85f + 0.3f * std::clamp(impactSpeed / 16.0f, 0.0f, 1.0f);
+            audio_->playSpatialOneShot("impact", pos, vol, pitch);
+        }
+        if (scripting_) {
+            scripting_->notifyCollision(a, b, pos, impactSpeed);
+        }
+    });
+
+    audio_->setOcclusionCallback([this](const glm::vec3& from, const glm::vec3& to) {
+        if (!physics_ || !editor_.isPlaying) return false;
+        const glm::vec3 d = to - from;
+        const float dist = glm::length(d);
+        if (dist < 0.25f) return false;
+        const RaycastHit hit = physics_->raycast(from, d / dist, dist - 0.2f);
+        return hit.hit;
+    });
+
+    scripting_->setKeyQueryCallback([this](const std::string& keyName) {
+        return window_.isKeyNameDown(keyName);
+    });
+
+    ScriptBridgeCallbacks sbc;
+    sbc.raycast = [this](const glm::vec3& origin, const glm::vec3& dir, float maxDist) {
+        return physics_ ? physics_->raycast(origin, dir, maxDist) : RaycastHit{};
+    };
+    sbc.spawnEntity = [this](const std::string& name, const std::string& meshName, const std::string& matName, const glm::vec3& pos) {
+        const EntityId id = registry_.createEntity(name.empty() ? "ScriptEntity" : name);
+        auto& tf = registry_.get<TransformComponent>(id);
+        tf.position = pos;
+        tf.dirty = true;
+        if (!meshName.empty()) {
+            auto& mr = registry_.add<MeshRendererComponent>(id);
+            mr.meshName = meshName;
+            mr.materialName = matName;
+            const int32_t mIdx = assets_.findMeshIndex(meshName);
+            const int32_t mtIdx = assets_.findMaterialIndex(matName);
+            if (mIdx >= 0) mr.meshHandle = static_cast<uint32_t>(mIdx + 1);
+            if (mtIdx >= 0) mr.materialHandle = static_cast<uint32_t>(mtIdx + 1);
+        }
+        registry_.updateHierarchy();
+        return id;
+    };
+    sbc.spawnPrefab = [this](const std::string& prefabPath, const glm::vec3& pos) {
+        return PrefabSystem::instantiatePrefab(prefabPath, registry_, assets_, pos);
+    };
+    sbc.destroyEntity = [this](EntityId id) {
+        if (registry_.isAlive(id)) registry_.destroyEntity(id);
+    };
+    sbc.applyImpulse = [this](EntityId id, const glm::vec3& imp) {
+        if (physics_) physics_->applyImpulse(id, imp);
+    };
+    sbc.setVelocity = [this](EntityId id, const glm::vec3& vel) {
+        if (physics_) physics_->setLinearVelocity(id, vel);
+    };
+    sbc.getVelocity = [this](EntityId id) {
+        return physics_ ? physics_->getLinearVelocity(id) : glm::vec3(0.0f);
+    };
+    sbc.cameraShake = [this](float intensity, float duration) {
+        cameraShake_.intensity = std::max(cameraShake_.intensity, intensity);
+        cameraShake_.duration = std::max(duration, 0.05f);
+        cameraShake_.elapsed = 0.0f;
+    };
+    sbc.pushHudItem = [this](const HudItem& item) {
+        frameHudItems_.push_back(item);
+    };
+    sbc.playAnimation = [this](EntityId id, const std::string& clipName, float blendSec) {
+        if (auto* anim = registry_.tryGet<AnimatorComponent>(id)) {
+            triggerAnimationBlend(*anim, clipName, blendSec, true);
+        }
+    };
+    scripting_->setBridgeCallbacks(sbc);
+
+    loadDefaultOrRequestedScene();
+
+    if (options_.hasTimeOfDay) {
+        settings_.timeOfDay = options_.timeOfDay;
+    }
+    if (options_.hasCamera) {
+        editor_.editorCamPos = options_.camPos;
+        editor_.editorCamYaw = glm::radians(options_.camYawDeg);
+        editor_.editorCamPitch = glm::radians(std::clamp(options_.camPitchDeg, -88.0f, 88.0f));
+    }
+
+    physics_->setWaterLevel(settings_.waterLevel);
+    renderer_->uploadAssets(assets_);
+    uploadedAssetVersion_ = assets_.version;
+    lastSunTimeOfDay_ = settings_.timeOfDay;
+    lastSunAzimuth_ = settings_.sunAzimuth;
+    renderer_->rebuildIBL();
+
+    if (editorUI_) {
+        editorUI_->init(editor_);
+    }
+
+    if (options_.startPlay) {
+        enterPlayMode();
+    }
+
+    if (!options_.batchCommandsPath.empty()) {
+        agentBridge_.loadBatchCommands(options_.batchCommandsPath);
+    }
+
+    const bool automatedRun = !options_.screenshotPath.empty() ||
+                              options_.targetFrames > 0 ||
+                              !options_.batchCommandsPath.empty();
+    if (!options_.disableIpc && !options_.runtimeMode) {
+        if (options_.hasAgentIpcFlag) {
+            agentBridge_.enableIpc(options_.agentIpcDir.empty() ? ".helios/ipc" : options_.agentIpcDir);
+        } else if (!automatedRun) {
+            agentBridge_.enableIpc(".helios/ipc");
+        }
+    } else if (options_.hasAgentIpcFlag && !options_.disableIpc) {
+        agentBridge_.enableIpc(options_.agentIpcDir.empty() ? ".helios/ipc" : options_.agentIpcDir);
+    }
+
+    syncUndoEditorState();
+    initialized_ = true;
+    cameraTeleported_ = true;
+    if (agentBridge_.isIpcEnabled()) {
+        AgentContext ctx = makeAgentContext();
+        agentBridge_.publishState(ctx, true);
+    }
+    HELIOS_INFO("App", "Initialized successfully on '{}' (RT={}: {} entities, {} meshes, {} materials, {} textures, {} anims)",
+        editor_.gpuName, renderer_->isRayTracingSupported() ? "supported" : "fallback",
+        registry_.entityCount(),
+        assets_.meshes.size(), assets_.materials.size(), assets_.textures.size(), assets_.animations.size());
+    return true;
+}
+
+void Application::loadDefaultOrRequestedScene() {
+    assets_.clear();
+    registry_.clear();
+
+    constexpr glm::vec3 kBlankCamPos{0.0f, 3.2f, 9.5f};
+    constexpr float kBlankCamYaw = 0.0f;
+    constexpr float kBlankCamPitch = -0.22f;
+
+    constexpr glm::vec3 kDemoCamPos{2.7f, 3.25f, 16.8f};
+    constexpr float kDemoCamYaw = 0.13f;
+    constexpr float kDemoCamPitch = -0.04f;
+
+    constexpr glm::vec3 kValleyCamPos{0.0f, 8.5f, 28.0f};
+    constexpr float kValleyCamYaw = 0.0f;
+    constexpr float kValleyCamPitch = -0.14f;
+
+    if (!options_.scenePath.empty()) {
+        generateProceduralAssets(assets_);
+        const std::string resolved = resolveAssetPath(options_.scenePath);
+        RenderSettings loadedSettings = settings_;
+        Registry loadedRegistry;
+        if (SceneSerializer::loadFromFile(resolved, loadedRegistry, loadedSettings)) {
+            registry_ = std::move(loadedRegistry);
+            settings_ = loadedSettings;
+            editor_.activeScenePath = resolved;
+        } else {
+            HELIOS_WARN("App", "Falling back to blank scene");
+            buildBlankScene(registry_, assets_, settings_);
+            editor_.activeScenePath.clear();
+            if (!options_.hasCamera) {
+                editor_.editorCamPos = kBlankCamPos;
+                editor_.editorCamYaw = kBlankCamYaw;
+                editor_.editorCamPitch = kBlankCamPitch;
+            }
+        }
+    } else if (options_.startValley) {
+        buildOpenWorldValleyScene(registry_, assets_, settings_);
+        editor_.activeScenePath = "assets/scenes/sunlit_valley.json";
+        if (!options_.hasCamera) {
+            editor_.editorCamPos = kValleyCamPos;
+            editor_.editorCamYaw = kValleyCamYaw;
+            editor_.editorCamPitch = kValleyCamPitch;
+        }
+    } else if (options_.startDemo) {
+        buildTempleCourtyardScene(registry_, assets_, settings_);
+        editor_.activeScenePath = "assets/scenes/temple_courtyard.json";
+        if (!options_.hasCamera) {
+            editor_.editorCamPos = kDemoCamPos;
+            editor_.editorCamYaw = kDemoCamYaw;
+            editor_.editorCamPitch = kDemoCamPitch;
+        }
+    } else {
+        buildBlankScene(registry_, assets_, settings_);
+        editor_.activeScenePath.clear();
+        if (!options_.hasCamera) {
+            editor_.editorCamPos = kBlankCamPos;
+            editor_.editorCamYaw = kBlankCamYaw;
+            editor_.editorCamPitch = kBlankCamPitch;
+        }
+    }
+
+    // Regenerate any dirty terrain meshes & foliage scatter caches loaded from JSON.
+    registry_.each<TerrainComponent>([this](EntityId id, TerrainComponent& ter) {
+        if (ter.dirty || ter.heights.empty()) regenerateTerrainEntity(id);
+    });
+    scatterAllDirtyFoliage();
+    undoStack_.clear();
+
+    // Set a cinematic hero framing only from a dedicated non-player scene camera.
+    // Player entities store their transform at their feet (plus eyeHeight offset in Play).
+    registry_.each<CameraComponent>([this](EntityId id, const CameraComponent& cam) {
+        if (!cam.primary) return;
+        if (registry_.has<PlayerControllerComponent>(id)) return;
+        if (const auto* tf = registry_.tryGet<TransformComponent>(id)) {
+            if (!options_.hasCamera) {
+                editor_.editorCamPos = tf->position;
+                const glm::vec3 fwd = tf->forward();
+                editor_.editorCamPitch = std::asin(std::clamp(fwd.y, -0.99f, 0.99f));
+                editor_.editorCamYaw = std::atan2(-fwd.x, -fwd.z);
+            }
+        }
+    });
+
+    registry_.updateHierarchy();
+    registry_.snapshotPrevTransforms();
+}
+
+EntityId Application::ensurePlayerEntity() {
+    EntityId found = kInvalidEntity;
+    registry_.each<PlayerControllerComponent>([&found](EntityId id, const PlayerControllerComponent&) {
+        if (found == kInvalidEntity) found = id;
+    });
+
+    if (found != kInvalidEntity) return found;
+
+    found = registry_.createEntity("Player");
+    auto& tf = registry_.get<TransformComponent>(found);
+    tf.position = editor_.editorCamPos - glm::vec3(0.0f, 1.62f, 0.0f);
+    tf.position.y = std::max(tf.position.y, 0.2f);
+    tf.rotation = glm::angleAxis(editor_.editorCamYaw, glm::vec3(0.0f, 1.0f, 0.0f));
+    tf.dirty = true;
+    registry_.add<PlayerControllerComponent>(found);
+    auto& cam = registry_.add<CameraComponent>(found);
+    cam.fovDeg = 62.0f;
+    cam.primary = true;
+    return found;
+}
+
+void Application::enterPlayMode() {
+    if (editor_.isPlaying) return;
+    playSnapshotJson_ = SceneSerializer::serializeToString(registry_, settings_);
+    activePlayer_ = ensurePlayerEntity();
+    if (const auto* tf = registry_.tryGet<TransformComponent>(activePlayer_)) {
+        const glm::vec3 fwd = tf->forward();
+        playerYaw_ = std::atan2(-fwd.x, -fwd.z);
+        playerPitch_ = std::asin(std::clamp(fwd.y, -0.99f, 0.99f));
+    }
+    if (physics_) {
+        physics_->beginPlay(registry_, assets_);
+    }
+    editor_.isPlaying = true;
+    editor_.isPaused = false;
+    editor_.requestPlay = false;
+    cameraTeleported_ = true;
+
+    const bool autoScreenshot = !options_.screenshotPath.empty();
+    if (!autoScreenshot) {
+        window_.setCursorLocked(true);
+        editor_.cursorLocked = true;
+    }
+    editor_.statusMessage = "Play mode active (Esc to release cursor, LMB to launch sphere)";
+    HELIOS_INFO("App", "Entered Play mode");
+}
+
+void Application::exitPlayMode() {
+    if (!editor_.isPlaying) return;
+    if (physics_) {
+        physics_->endPlay();
+    }
+    window_.setCursorLocked(false);
+    editor_.cursorLocked = false;
+    editor_.isPlaying = false;
+    editor_.isPaused = false;
+    editor_.requestStop = false;
+
+    if (!playSnapshotJson_.empty()) {
+        SceneSerializer::deserializeFromString(playSnapshotJson_, registry_, settings_);
+        playSnapshotJson_.clear();
+    }
+    if (editor_.selectedEntity != kInvalidEntity && !registry_.isAlive(editor_.selectedEntity)) {
+        editor_.selectedEntity = kInvalidEntity;
+    }
+    if (renderer_) {
+        renderer_->resetTemporalHistory();
+    }
+    activePlayer_ = kInvalidEntity;
+    cameraTeleported_ = true;
+    editor_.statusMessage = "Stopped - scene restored";
+    HELIOS_INFO("App", "Exited Play mode and restored snapshot");
+}
+
+void Application::newEmptyScene() {
+    if (editor_.isPlaying) exitPlayMode();
+    options_.scenePath.clear();
+    options_.startDemo = false;
+    options_.hasCamera = false;
+    options_.hasTimeOfDay = false;
+
+    registry_.clear();
+    buildBlankScene(registry_, assets_, settings_);
+    registry_.updateHierarchy();
+    registry_.snapshotPrevTransforms();
+
+    editor_.activeScenePath.clear();
+    editor_.selectedEntity = kInvalidEntity;
+    editor_.editorCamPos = {0.0f, 3.2f, 9.5f};
+    editor_.editorCamYaw = 0.0f;
+    editor_.editorCamPitch = -0.22f;
+    editor_.requestNewEmptyScene = false;
+    editor_.statusMessage = "New blank scene ready";
+
+    if (renderer_) {
+        if (assets_.version != uploadedAssetVersion_) {
+            renderer_->uploadAssets(assets_);
+            uploadedAssetVersion_ = assets_.version;
+        }
+        lastSunTimeOfDay_ = settings_.timeOfDay;
+        lastSunAzimuth_ = settings_.sunAzimuth;
+        renderer_->rebuildIBL();
+        renderer_->resetTemporalHistory();
+    }
+    cameraTeleported_ = true;
+}
+
+void Application::resetScene() {
+    if (editor_.isPlaying) exitPlayMode();
+    options_.scenePath.clear();
+    options_.startDemo = true;
+    options_.startValley = false;
+    options_.hasCamera = false;
+    options_.hasTimeOfDay = false;
+    loadDefaultOrRequestedScene();
+    if (renderer_) {
+        renderer_->uploadAssets(assets_);
+        uploadedAssetVersion_ = assets_.version;
+        lastSunTimeOfDay_ = settings_.timeOfDay;
+        lastSunAzimuth_ = settings_.sunAzimuth;
+        renderer_->rebuildIBL();
+        renderer_->resetTemporalHistory();
+    }
+    if (physics_) physics_->setWaterLevel(settings_.waterLevel);
+    editor_.selectedEntity = kInvalidEntity;
+    editor_.requestResetScene = false;
+    editor_.statusMessage = "Loaded Temple Courtyard demo";
+    cameraTeleported_ = true;
+}
+
+void Application::loadValleyScene() {
+    if (editor_.isPlaying) exitPlayMode();
+    options_.scenePath.clear();
+    options_.startDemo = false;
+    options_.startValley = true;
+    options_.hasCamera = false;
+    options_.hasTimeOfDay = false;
+    loadDefaultOrRequestedScene();
+    if (renderer_) {
+        renderer_->uploadAssets(assets_);
+        uploadedAssetVersion_ = assets_.version;
+        lastSunTimeOfDay_ = settings_.timeOfDay;
+        lastSunAzimuth_ = settings_.sunAzimuth;
+        renderer_->rebuildIBL();
+        renderer_->resetTemporalHistory();
+    }
+    if (physics_) physics_->setWaterLevel(settings_.waterLevel);
+    editor_.selectedEntity = kInvalidEntity;
+    editor_.requestOpenValley = false;
+    editor_.statusMessage = "Loaded Sunlit Valley demo";
+    cameraTeleported_ = true;
+}
+
+void Application::syncUndoEditorState() {
+    editor_.undoCount = undoStack_.undoCount();
+    editor_.redoCount = undoStack_.redoCount();
+    editor_.undoLabel = undoStack_.undoLabel();
+    editor_.redoLabel = undoStack_.redoLabel();
+}
+
+void Application::undo() {
+    if (editor_.isPlaying) exitPlayMode();
+    if (undoStack_.undo(registry_, settings_)) {
+        registry_.each<TerrainComponent>([this](EntityId id, TerrainComponent& ter) {
+            if (ter.dirty || ter.heights.empty()) regenerateTerrainEntity(id);
+        });
+        scatterAllDirtyFoliage();
+        if (editor_.selectedEntity != kInvalidEntity && !registry_.isAlive(editor_.selectedEntity)) {
+            editor_.selectedEntity = kInvalidEntity;
+        }
+        if (renderer_) {
+            renderer_->rebuildIBL();
+            renderer_->resetTemporalHistory();
+        }
+        editor_.statusMessage = "Undo applied";
+    }
+    syncUndoEditorState();
+}
+
+void Application::redo() {
+    if (editor_.isPlaying) exitPlayMode();
+    if (undoStack_.redo(registry_, settings_)) {
+        registry_.each<TerrainComponent>([this](EntityId id, TerrainComponent& ter) {
+            if (ter.dirty || ter.heights.empty()) regenerateTerrainEntity(id);
+        });
+        scatterAllDirtyFoliage();
+        if (editor_.selectedEntity != kInvalidEntity && !registry_.isAlive(editor_.selectedEntity)) {
+            editor_.selectedEntity = kInvalidEntity;
+        }
+        if (renderer_) {
+            renderer_->rebuildIBL();
+            renderer_->resetTemporalHistory();
+        }
+        editor_.statusMessage = "Redo applied";
+    }
+    syncUndoEditorState();
+}
+
+bool Application::regenerateTerrainEntity(EntityId id) {
+    auto* ter = registry_.tryGet<TerrainComponent>(id);
+    if (!ter) return false;
+    generateTerrainHeights(*ter);
+    std::string meshName = "Terrain_" + std::to_string(id);
+    if (auto* mr = registry_.tryGet<MeshRendererComponent>(id)) {
+        if (!mr->meshName.empty()) meshName = mr->meshName;
+        else mr->meshName = meshName;
+    } else {
+        auto& addedMr = registry_.add<MeshRendererComponent>(id);
+        addedMr.meshName = meshName;
+        addedMr.materialName = "MediterraneanTerrain";
+        addedMr.castShadows = ter->castShadows;
+        addedMr.visible = true;
+    }
+    MeshData mesh = buildTerrainMesh(*ter, meshName);
+    const uint32_t mIdx = assets_.addMesh(std::move(mesh));
+    if (auto* mr = registry_.tryGet<MeshRendererComponent>(id)) {
+        mr->meshHandle = mIdx + 1;
+        const int32_t mtIdx = assets_.findMaterialIndex(mr->materialName);
+        if (mtIdx >= 0) mr->materialHandle = static_cast<uint32_t>(mtIdx + 1);
+    }
+    ter->dirty = false;
+    return true;
+}
+
+bool Application::scatterFoliageEntity(EntityId id) {
+    auto* fol = registry_.tryGet<FoliageComponent>(id);
+    if (!fol) return false;
+    scatterFoliage(*fol, registry_);
+    fol->dirty = false;
+    ++fol->gpuVersion;
+    return true;
+}
+
+void Application::scatterAllDirtyFoliage() {
+    registry_.each<FoliageComponent>([this](EntityId id, FoliageComponent& fol) {
+        if (fol.dirty || fol.instances.empty()) {
+            scatterFoliageEntity(id);
+        }
+    });
+}
+
+bool Application::triggerExportGame(const std::string& outDir, const std::string& title) {
+    namespace fs = std::filesystem;
+    const std::string safeOut = outDir.empty() ? "dist/HeliosGame" : outDir;
+    const std::string safeTitle = title.empty() ? "Helios Game" : title;
+    const std::string tempScene = (fs::path(safeOut) / "_export_scene.json").string();
+    if (!SceneSerializer::saveToFile(tempScene, registry_, settings_)) {
+        editor_.statusMessage = "Export failed: could not save scene";
+        return false;
+    }
+    std::string scriptPath;
+    for (const std::string& cand : {"scripts/export_game.ps1", "../scripts/export_game.ps1", "../../scripts/export_game.ps1"}) {
+        if (fs::exists(cand)) { scriptPath = cand; break; }
+    }
+    if (scriptPath.empty()) {
+        editor_.statusMessage = "Export failed: scripts/export_game.ps1 not found";
+        return false;
+    }
+    const std::string cmd = "powershell -NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath +
+        "\" -Scene \"" + tempScene + "\" -OutDir \"" + safeOut + "\" -Title \"" + safeTitle + "\" -SkipBuild -Json";
+    const int rc = std::system(cmd.c_str());
+    std::error_code ec;
+    fs::remove(tempScene, ec);
+    editor_.statusMessage = (rc == 0) ? ("Exported standalone game to " + safeOut) : ("Game export failed (code " + std::to_string(rc) + ")");
+    return rc == 0;
+}
+
+std::string Application::runPlaytestAuditJson() {
+    using json = nlohmann::json;
+    json issues = json::array();
+    json warnings = json::array();
+
+    // Locate optional terrain for ground height sanity checks.
+    const TerrainComponent* terrain = nullptr;
+    glm::vec3 terrainOrigin(0.0f);
+    registry_.each<TerrainComponent>([&](EntityId id, const TerrainComponent& t) {
+        if (!terrain && !t.heights.empty()) {
+            terrain = &t;
+            if (const auto* tf = registry_.tryGet<TransformComponent>(id)) terrainOrigin = tf->worldPosition();
+        }
+    });
+
+    for (EntityId id : registry_.entities()) {
+        const std::string name = registry_.getName(id);
+        if (const auto* tf = registry_.tryGet<TransformComponent>(id)) {
+            const glm::vec3 p = tf->position;
+            const glm::vec3 s = tf->scale;
+            if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) ||
+                !std::isfinite(s.x) || !std::isfinite(s.y) || !std::isfinite(s.z) ||
+                s.x <= 0.0f || s.y <= 0.0f || s.z <= 0.0f) {
+                issues.push_back(name + ": invalid/NaN transform or non-positive scale");
+            }
+        }
+        if (const auto* mr = registry_.tryGet<MeshRendererComponent>(id)) {
+            if (!mr->meshName.empty() && assets_.findMeshIndex(mr->meshName) < 0) {
+                issues.push_back(name + ": missing mesh '" + mr->meshName + "'");
+            }
+            if (!mr->materialName.empty() && assets_.findMaterialIndex(mr->materialName) < 0) {
+                issues.push_back(name + ": missing material '" + mr->materialName + "'");
+            }
+        }
+        if (const auto* sc = registry_.tryGet<ScriptComponent>(id)) {
+            if (!sc->scriptPath.empty() && !std::filesystem::exists(resolveAssetPath(sc->scriptPath))) {
+                issues.push_back(name + ": missing script '" + sc->scriptPath + "'");
+            }
+            if (sc->errorState) {
+                issues.push_back(name + ": Luau script runtime error: " + sc->lastError);
+            }
+        }
+        if (const auto* rb = registry_.tryGet<RigidBodyComponent>(id)) {
+            if (rb->type == RigidBodyType::Dynamic) {
+                if (const auto* tf = registry_.tryGet<TransformComponent>(id)) {
+                    const glm::vec3 wp = tf->worldPosition();
+                    float gap = 0.0f;
+                    bool hasFloor = false;
+                    if (physics_ && editor_.isPlaying) {
+                        const RaycastHit hit = physics_->raycast(wp, glm::vec3(0.0f, -1.0f, 0.0f), 25.0f);
+                        if (hit.hit) { gap = hit.distance; hasFloor = true; }
+                    } else if (terrain) {
+                        gap = wp.y - sampleTerrainHeight(*terrain, terrainOrigin, wp.x, wp.z);
+                        hasFloor = true;
+                    }
+                    if (!hasFloor) warnings.push_back(name + ": dynamic prop has no floor detected below");
+                    else if (gap > 6.0f) warnings.push_back(name + ": dynamic prop floating " + std::to_string(gap) + "m above ground");
+                    else if (gap < -1.0f) issues.push_back(name + ": dynamic prop sunken below ground");
+                }
+            }
+        }
+    }
+
+    const CameraState cam = buildActiveCameraState();
+    if (terrain) {
+        const float ty = sampleTerrainHeight(*terrain, terrainOrigin, cam.position.x, cam.position.z);
+        if (cam.position.y < ty + 0.05f) {
+            issues.push_back("Active camera is below terrain surface");
+        }
+    }
+    if (stats_.vramUsedMB > 8192.0f) {
+        warnings.push_back("VRAM usage high (> 8 GB)");
+    }
+
+    const bool passed = issues.empty();
+    json report{
+        {"passed", passed},
+        {"issues", issues},
+        {"warnings", warnings},
+        {"entityCount", registry_.entityCount()},
+        {"fps", stats_.fps},
+        {"gpuMs", stats_.gpuTimeMs},
+        {"vramUsedMB", stats_.vramUsedMB},
+        {"rtEnabled", stats_.rtEnabled},
+        {"foliageInstances", stats_.foliageInstances},
+        {"skinnedEntities", stats_.skinnedEntities}
+    };
+    return report.dump();
+}
+
+void Application::saveScene(const std::string& path) {
+    const std::string target = path.empty() ? "assets/scenes/untitled.json" : path;
+    if (SceneSerializer::saveToFile(target, registry_, settings_)) {
+        editor_.activeScenePath = target;
+        editor_.statusMessage = "Saved " + target;
+    } else {
+        editor_.statusMessage = "Failed to save " + target;
+    }
+    editor_.requestSaveScene = false;
+}
+
+void Application::loadScene(const std::string& path) {
+    if (path.empty()) {
+        editor_.requestLoadScene = false;
+        return;
+    }
+    if (editor_.isPlaying) exitPlayMode();
+    const std::string resolved = resolveAssetPath(path);
+    if (SceneSerializer::loadFromFile(resolved, registry_, settings_)) {
+        editor_.activeScenePath = resolved;
+        editor_.selectedEntity = kInvalidEntity;
+        editor_.statusMessage = "Loaded " + resolved;
+        if (renderer_) {
+            renderer_->rebuildIBL();
+            renderer_->resetTemporalHistory();
+        }
+        cameraTeleported_ = true;
+    } else {
+        editor_.statusMessage = "Failed to load " + resolved;
+    }
+    editor_.requestLoadScene = false;
+}
+
+void Application::handleShortcuts() {
+    if (window_.wasKeyPressed(GLFW_KEY_F11)) {
+        window_.toggleFullscreen();
+    }
+    if (window_.wasKeyPressed(GLFW_KEY_F5)) {
+        if (editor_.isPlaying) exitPlayMode();
+        else enterPlayMode();
+    }
+
+    const bool ctrl = window_.isKeyDown(GLFW_KEY_LEFT_CONTROL) || window_.isKeyDown(GLFW_KEY_RIGHT_CONTROL);
+    const bool shift = window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
+    const bool wantTextInput = ImGui::GetCurrentContext() && ImGui::GetIO().WantTextInput;
+    if (ctrl && window_.wasKeyPressed(GLFW_KEY_S) && !editor_.isPlaying) {
+        saveScene(editor_.activeScenePath);
+    }
+    if (ctrl && !wantTextInput && !editor_.isPlaying && window_.wasKeyPressed(GLFW_KEY_Z)) {
+        if (shift) redo();
+        else undo();
+    }
+    if (ctrl && !wantTextInput && !editor_.isPlaying && window_.wasKeyPressed(GLFW_KEY_Y)) {
+        redo();
+    }
+
+    if (window_.wasKeyPressed(GLFW_KEY_ESCAPE)) {
+        if (editor_.isPlaying && editor_.cursorLocked) {
+            window_.setCursorLocked(false);
+            editor_.cursorLocked = false;
+        }
+    }
+
+    // Consume editor requests.
+    if (editor_.requestPlay) enterPlayMode();
+    if (editor_.requestStop) exitPlayMode();
+    if (editor_.requestPause) {
+        editor_.isPaused = !editor_.isPaused;
+        editor_.requestPause = false;
+    }
+    if (editor_.requestSaveScene) saveScene(editor_.pendingScenePath.empty() ? editor_.activeScenePath : editor_.pendingScenePath);
+    if (editor_.requestLoadScene) loadScene(editor_.pendingScenePath);
+    if (editor_.requestNewEmptyScene) newEmptyScene();
+    if (editor_.requestResetScene) resetScene();
+    if (editor_.requestOpenValley) loadValleyScene();
+    if (editor_.requestUndo) { editor_.requestUndo = false; undo(); }
+    if (editor_.requestRedo) { editor_.requestRedo = false; redo(); }
+    if (editor_.requestBeginUndoEdit) {
+        editor_.requestBeginUndoEdit = false;
+        undoStack_.beginEdit(editor_.pendingUndoLabel, registry_, settings_);
+    }
+    if (editor_.requestCommitUndoEdit) {
+        editor_.requestCommitUndoEdit = false;
+        undoStack_.commitEdit(registry_, settings_);
+        syncUndoEditorState();
+    }
+    if (editor_.requestSavePrefab) {
+        editor_.requestSavePrefab = false;
+        if (editor_.pendingPrefabEntity != kInvalidEntity && !editor_.pendingPrefabPath.empty()) {
+            const bool ok = PrefabSystem::savePrefab(editor_.pendingPrefabPath, registry_, editor_.pendingPrefabEntity);
+            editor_.statusMessage = ok ? ("Saved prefab " + editor_.pendingPrefabPath) : "Failed to save prefab";
+        }
+    }
+    if (editor_.requestExportGame) {
+        editor_.requestExportGame = false;
+        triggerExportGame(editor_.exportGameDir, editor_.exportGameTitle);
+    }
+    if (editor_.reScatterEntity != kInvalidEntity) {
+        const EntityId tid = editor_.reScatterEntity;
+        editor_.reScatterEntity = kInvalidEntity;
+        scatterFoliageEntity(tid);
+    }
+    if (editor_.requestScatterAllFoliage) {
+        editor_.requestScatterAllFoliage = false;
+        scatterAllDirtyFoliage();
+    }
+    if (editor_.requestReloadShaders && renderer_) {
+        renderer_->reloadShaders();
+        editor_.requestReloadShaders = false;
+        editor_.statusMessage = "Shaders reloaded";
+    }
+    if (editor_.requestReloadScripts && scripting_) {
+        scripting_->reloadAll();
+        editor_.requestReloadScripts = false;
+        editor_.statusMessage = "Scripts reloaded";
+    }
+    if (editor_.requestDuplicateSelected && editor_.selectedEntity != kInvalidEntity) {
+        undoStack_.pushSnapshot("Duplicate " + registry_.getName(editor_.selectedEntity), registry_, settings_, totalTime_);
+        editor_.selectedEntity = registry_.duplicateEntity(editor_.selectedEntity);
+        editor_.requestDuplicateSelected = false;
+        syncUndoEditorState();
+    }
+    if (editor_.requestDeleteSelected && editor_.selectedEntity != kInvalidEntity) {
+        undoStack_.pushSnapshot("Delete " + registry_.getName(editor_.selectedEntity), registry_, settings_, totalTime_);
+        registry_.destroyEntity(editor_.selectedEntity);
+        editor_.selectedEntity = kInvalidEntity;
+        editor_.requestDeleteSelected = false;
+        syncUndoEditorState();
+    }
+    if (editor_.requestCaptureScreenshot && !editor_.screenshotPath.empty() && renderer_) {
+        renderer_->captureNextFrame(editor_.screenshotPath);
+        editor_.requestCaptureScreenshot = false;
+        editor_.statusMessage = "Capturing screenshot to " + editor_.screenshotPath;
+    }
+    if (editor_.requestQuit) {
+        window_.requestClose();
+        editor_.requestQuit = false;
+    }
+}
+
+void Application::handleDroppedFiles() {
+    std::vector<std::string> files = window_.consumeDroppedFiles();
+    if (!editor_.droppedFiles.empty()) {
+        files.insert(files.end(), editor_.droppedFiles.begin(), editor_.droppedFiles.end());
+        editor_.droppedFiles.clear();
+    }
+    if (files.empty()) return;
+
+    namespace fs = std::filesystem;
+    for (const std::string& rawPath : files) {
+        const std::string path = resolveAssetPath(rawPath);
+        const std::string ext = toLower(fs::path(path).extension().string());
+
+        if (ext == ".json") {
+            const std::string lowPath = toLower(path);
+            if (lowPath.find(".prefab.json") != std::string::npos) {
+                undoStack_.pushSnapshot("Spawn Prefab", registry_, settings_, totalTime_);
+                const EntityId spawned = PrefabSystem::instantiatePrefab(path, registry_, assets_, editor_.editorCamPos + forwardFromYawPitch(editor_.editorCamYaw, editor_.editorCamPitch) * 6.0f);
+                if (spawned != kInvalidEntity) {
+                    editor_.selectedEntity = spawned;
+                    editor_.statusMessage = "Spawned prefab: " + fs::path(path).filename().string();
+                }
+                syncUndoEditorState();
+            } else {
+                loadScene(path);
+            }
+        } else if (ext == ".gltf" || ext == ".glb") {
+            if (renderer_ && renderer_->loadGltf(path, registry_, assets_, kInvalidEntity)) {
+                uploadedAssetVersion_ = assets_.version;
+                editor_.statusMessage = "Imported glTF: " + fs::path(path).filename().string();
+                HELIOS_INFO("App", "Imported glTF asset: {}", path);
+            } else {
+                editor_.statusMessage = "Failed to import glTF: " + path;
+            }
+        } else if (ext == ".luau") {
+            EntityId target = editor_.selectedEntity;
+            if (target == kInvalidEntity || !registry_.isAlive(target)) {
+                target = registry_.createEntity(fs::path(path).stem().string());
+                editor_.selectedEntity = target;
+            }
+            auto& sc = registry_.has<ScriptComponent>(target)
+                ? registry_.get<ScriptComponent>(target)
+                : registry_.add<ScriptComponent>(target);
+            sc.scriptPath = path;
+            sc.enabled = true;
+            sc.errorState = false;
+            if (scripting_) scripting_->reloadScript(path);
+            editor_.statusMessage = "Attached script: " + fs::path(path).filename().string();
+        } else if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".hdr") {
+            TextureData tex;
+            tex.name = fs::path(path).stem().string();
+            int w = 0, h = 0, ch = 0;
+            if (ext == ".hdr") {
+                float* data = stbi_loadf(path.c_str(), &w, &h, &ch, 4);
+                if (data) {
+                    tex.width = static_cast<uint32_t>(w);
+                    tex.height = static_cast<uint32_t>(h);
+                    tex.channels = 4;
+                    tex.hdr = true;
+                    tex.srgb = false;
+                    tex.hdrPixels.assign(data, data + static_cast<size_t>(w) * h * 4);
+                    stbi_image_free(data);
+                }
+            } else {
+                stbi_uc* data = stbi_load(path.c_str(), &w, &h, &ch, 4);
+                if (data) {
+                    tex.width = static_cast<uint32_t>(w);
+                    tex.height = static_cast<uint32_t>(h);
+                    tex.channels = 4;
+                    tex.hdr = false;
+                    tex.srgb = true;
+                    tex.pixels.assign(data, data + static_cast<size_t>(w) * h * 4);
+                    stbi_image_free(data);
+                }
+            }
+            if (tex.width > 0 && tex.height > 0) {
+                assets_.addTexture(tex);
+                if (renderer_) {
+                    renderer_->uploadTexture(tex);
+                }
+                uploadedAssetVersion_ = assets_.version;
+                editor_.statusMessage = "Imported texture: " + fs::path(path).filename().string();
+                HELIOS_INFO("App", "Imported texture {} ({}x{})", path, tex.width, tex.height);
+            }
+        }
+    }
+}
+
+void Application::updateCameraAndControls(float dt) {
+    const glm::vec2 mouseDelta = window_.consumeMouseDelta();
+    const float scrollDelta = window_.consumeScrollDelta();
+
+    const bool wantTextInput = ImGui::GetCurrentContext() && ImGui::GetIO().WantTextInput;
+    const bool rmbDown = window_.isMouseButtonDown(GLFW_MOUSE_BUTTON_RIGHT);
+
+    if (editor_.isPlaying) {
+        if (!editor_.cursorLocked && options_.screenshotPath.empty() &&
+            editor_.viewportHovered && window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT)) {
+            window_.setCursorLocked(true);
+            editor_.cursorLocked = true;
+        }
+
+        if (editor_.cursorLocked) {
+            constexpr float kSensitivity = 0.0022f;
+            playerYaw_ -= mouseDelta.x * kSensitivity;
+            playerPitch_ = std::clamp(playerPitch_ - mouseDelta.y * kSensitivity, glm::radians(-85.0f), glm::radians(85.0f));
+        }
+
+        if (!editor_.isPaused && activePlayer_ != kInvalidEntity && registry_.isAlive(activePlayer_)) {
+            glm::vec3 moveInput(0.0f);
+            if (!wantTextInput) {
+                if (window_.isKeyDown(GLFW_KEY_W)) moveInput.z += 1.0f;
+                if (window_.isKeyDown(GLFW_KEY_S)) moveInput.z -= 1.0f;
+                if (window_.isKeyDown(GLFW_KEY_D)) moveInput.x += 1.0f;
+                if (window_.isKeyDown(GLFW_KEY_A)) moveInput.x -= 1.0f;
+            }
+            const glm::vec3 flatFwd = glm::normalize(glm::vec3(-std::sin(playerYaw_), 0.0f, -std::cos(playerYaw_)));
+            const glm::vec3 flatRight = glm::normalize(glm::cross(flatFwd, glm::vec3(0.0f, 1.0f, 0.0f)));
+            glm::vec3 wishDir = flatFwd * moveInput.z + flatRight * moveInput.x;
+            if (glm::length(wishDir) > 0.001f) wishDir = glm::normalize(wishDir);
+
+            const bool jump = !wantTextInput && window_.wasKeyPressed(GLFW_KEY_SPACE);
+            const bool sprint = !wantTextInput && window_.isKeyDown(GLFW_KEY_LEFT_SHIFT);
+
+            if (physics_) {
+                physics_->updatePlayer(registry_, activePlayer_, wishDir, jump, sprint, dt);
+                if (physics_->isPlayerGrounded() && glm::length(wishDir) > 0.1f) {
+                    footstepTimer_ -= dt * (sprint ? 1.5f : 1.0f);
+                    if (footstepTimer_ <= 0.0f) {
+                        footstepTimer_ = 0.44f;
+                        if (audio_) audio_->playOneShot("footstep", 0.35f, 0.92f + 0.16f * (static_cast<float>(std::rand()) / RAND_MAX));
+                    }
+                }
+            }
+
+            if (auto* tf = registry_.tryGet<TransformComponent>(activePlayer_)) {
+                const glm::quat yawQ = glm::angleAxis(playerYaw_, glm::vec3(0.0f, 1.0f, 0.0f));
+                const glm::quat pitchQ = glm::angleAxis(playerPitch_, glm::vec3(1.0f, 0.0f, 0.0f));
+                tf->rotation = glm::normalize(yawQ * pitchQ);
+                tf->dirty = true;
+            }
+
+            // Left-click launches a physical stone/bronze sphere from camera!
+            if (editor_.cursorLocked && window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT) && physics_) {
+                const CameraState cam = buildActiveCameraState();
+                const glm::vec3 spawnPos = cam.position + cam.forward * 1.1f;
+                physics_->launchSphere(registry_, assets_, spawnPos, cam.forward, 22.0f, 0.32f);
+                if (audio_) {
+                    audio_->playSpatialOneShot("whoosh", spawnPos, 0.7f, 1.0f);
+                }
+            }
+        }
+        return;
+    }
+
+    // Editor free-fly camera: Hold RMB over viewport (or anywhere outside UI text input)
+    if (rmbDown && (editor_.viewportHovered || editor_.cursorLocked)) {
+        if (!editor_.cursorLocked) {
+            window_.setCursorLocked(true);
+            editor_.cursorLocked = true;
+        }
+        constexpr float kSensitivity = 0.0024f;
+        editor_.editorCamYaw -= mouseDelta.x * kSensitivity;
+        editor_.editorCamPitch = std::clamp(
+            editor_.editorCamPitch - mouseDelta.y * kSensitivity,
+            glm::radians(-88.0f), glm::radians(88.0f));
+
+        if (std::abs(scrollDelta) > 0.01f) {
+            editor_.editorCamSpeed = std::clamp(editor_.editorCamSpeed * (scrollDelta > 0 ? 1.15f : 0.87f), 1.0f, 60.0f);
+        }
+
+        const glm::vec3 fwd = forwardFromYawPitch(editor_.editorCamYaw, editor_.editorCamPitch);
+        const glm::vec3 right = glm::normalize(glm::cross(fwd, glm::vec3(0.0f, 1.0f, 0.0f)));
+        const glm::vec3 up(0.0f, 1.0f, 0.0f);
+
+        float speed = editor_.editorCamSpeed;
+        if (window_.isKeyDown(GLFW_KEY_LEFT_SHIFT)) speed *= 2.5f;
+
+        if (window_.isKeyDown(GLFW_KEY_W)) editor_.editorCamPos += fwd * speed * dt;
+        if (window_.isKeyDown(GLFW_KEY_S)) editor_.editorCamPos -= fwd * speed * dt;
+        if (window_.isKeyDown(GLFW_KEY_D)) editor_.editorCamPos += right * speed * dt;
+        if (window_.isKeyDown(GLFW_KEY_A)) editor_.editorCamPos -= right * speed * dt;
+        if (window_.isKeyDown(GLFW_KEY_E) || window_.isKeyDown(GLFW_KEY_SPACE)) editor_.editorCamPos += up * speed * dt;
+        if (window_.isKeyDown(GLFW_KEY_Q) || window_.isKeyDown(GLFW_KEY_LEFT_CONTROL)) editor_.editorCamPos -= up * speed * dt;
+    } else if (!rmbDown && editor_.cursorLocked) {
+        window_.setCursorLocked(false);
+        editor_.cursorLocked = false;
+    }
+
+    // Viewport picking request from Editor UI
+    if (editor_.viewportPickRequested && renderer_) {
+        editor_.viewportPickRequested = false;
+        const CameraState cam = buildActiveCameraState();
+        const EntityId picked = renderer_->pickEntity(
+            static_cast<int>(editor_.viewportPickCoords.x),
+            static_cast<int>(editor_.viewportPickCoords.y),
+            registry_, cam, editor_);
+        editor_.selectedEntity = picked;
+    }
+}
+
+CameraState Application::buildActiveCameraState() const {
+    CameraState cam;
+    if (editor_.isPlaying && activePlayer_ != kInvalidEntity && registry_.isAlive(activePlayer_)) {
+        if (const auto* tf = registry_.tryGet<TransformComponent>(activePlayer_)) {
+            const auto* pc = registry_.tryGet<PlayerControllerComponent>(activePlayer_);
+            const float eye = pc ? pc->eyeHeight : 1.62f;
+            cam.position = tf->position + glm::vec3(0.0f, eye, 0.0f);
+            cam.yaw = playerYaw_;
+            cam.pitch = playerPitch_;
+            cam.forward = forwardFromYawPitch(playerYaw_, playerPitch_);
+        }
+        if (const auto* cc = registry_.tryGet<CameraComponent>(activePlayer_)) {
+            cam.fovDeg = cc->fovDeg;
+            cam.nearPlane = cc->nearPlane;
+            cam.farPlane = cc->farPlane;
+        }
+    } else {
+        cam.position = editor_.editorCamPos;
+        cam.yaw = editor_.editorCamYaw;
+        cam.pitch = editor_.editorCamPitch;
+        cam.forward = forwardFromYawPitch(editor_.editorCamYaw, editor_.editorCamPitch);
+        cam.fovDeg = 55.0f;
+        cam.nearPlane = 0.1f;
+        cam.farPlane = 450.0f;
+    }
+    cam.up = glm::vec3(0.0f, 1.0f, 0.0f);
+    if (cameraShake_.elapsed < cameraShake_.duration && cameraShake_.intensity > 1e-4f) {
+        const float remain = 1.0f - (cameraShake_.elapsed / std::max(cameraShake_.duration, 0.001f));
+        const float amp = cameraShake_.intensity * remain * remain;
+        const float t = cameraShake_.elapsed * cameraShake_.frequency;
+        cam.position.x += std::sin(t * 1.13f) * amp * 0.08f;
+        cam.position.y += std::cos(t * 1.47f) * amp * 0.08f;
+        cam.yaw += std::sin(t * 0.91f) * amp * 0.006f;
+        cam.pitch += std::cos(t * 1.29f) * amp * 0.006f;
+        cam.forward = forwardFromYawPitch(cam.yaw, cam.pitch);
+    }
+    cam.teleported = cameraTeleported_;
+    return cam;
+}
+
+void Application::logBenchmarkSummary() const {
+    if (frameTimesMs_.empty()) return;
+    std::vector<float> sorted = frameTimesMs_;
+    std::sort(sorted.begin(), sorted.end());
+    const double sum = std::accumulate(sorted.begin(), sorted.end(), 0.0);
+    const float avgMs = static_cast<float>(sum / static_cast<double>(sorted.size()));
+    const float avgFps = (avgMs > 0.001f) ? 1000.0f / avgMs : 0.0f;
+    const size_t p99Idx = std::min(sorted.size() - 1, static_cast<size_t>(sorted.size() * 0.99));
+    const float p99Ms = sorted[p99Idx];
+    const float minMs = sorted.front();
+    const float maxMs = sorted.back();
+
+    HELIOS_INFO("Benchmark", "========================================================");
+    HELIOS_INFO("Benchmark", "GPU: {}", editor_.gpuName);
+    HELIOS_INFO("Benchmark", "Frames: {} | Output: {}x{} | Render: {}x{}",
+        frameCount_, stats_.outputWidth, stats_.outputHeight, stats_.renderWidth, stats_.renderHeight);
+    HELIOS_INFO("Benchmark", "Avg FPS: {:.2f} | Avg Frame: {:.2f} ms | Min: {:.2f} ms | P99: {:.2f} ms | Max: {:.2f} ms",
+        avgFps, avgMs, minMs, p99Ms, maxMs);
+    HELIOS_INFO("Benchmark", "Last Frame CPU: {:.2f} ms | GPU: {:.2f} ms | DrawCalls: {} (Culled: {}) | Tris: {} | Entities: {} | VRAM: {:.1f} MB",
+        stats_.cpuTimeMs, stats_.gpuTimeMs, stats_.drawCalls, stats_.culledDrawCalls,
+        stats_.triangleCount, stats_.entityCount, stats_.vramUsedMB);
+    for (const auto& [passName, ms] : stats_.passTimingsMs) {
+        HELIOS_INFO("Benchmark", "  Pass {:<24}: {:.3f} ms", passName, ms);
+    }
+    HELIOS_INFO("Benchmark", "========================================================");
+}
+
+std::string Application::activeModeName() const {
+    if (editor_.runtimeMode) return "runtime";
+    if (editor_.isPlaying) return "play";
+    if (!options_.scenePath.empty()) return "scene";
+    if (options_.startValley) return "valley";
+    if (options_.startDemo) return "demo";
+    return "blank";
+}
+
+AgentContext Application::makeAgentContext() {
+    AgentContext ctx;
+    ctx.registry = &registry_;
+    ctx.assets = &assets_;
+    ctx.settings = &settings_;
+    ctx.editor = &editor_;
+    ctx.stats = &stats_;
+    ctx.mode = activeModeName();
+    ctx.frameCount = frameCount_;
+    ctx.totalTime = totalTime_;
+
+    ctx.cb.enterPlay = [this]() { enterPlayMode(); };
+    ctx.cb.exitPlay = [this]() { exitPlayMode(); };
+    ctx.cb.togglePause = [this](bool hasValue, bool value) {
+        editor_.isPaused = hasValue ? value : !editor_.isPaused;
+    };
+    ctx.cb.newBlankScene = [this]() { newEmptyScene(); };
+    ctx.cb.loadDemoScene = [this]() { resetScene(); };
+    ctx.cb.loadValleyScene = [this]() { loadValleyScene(); };
+    ctx.cb.loadScene = [this](const std::string& path) {
+        loadScene(path);
+        return editor_.statusMessage.rfind("Loaded ", 0) == 0;
+    };
+    ctx.cb.saveScene = [this](const std::string& path) {
+        const std::string target = path.empty() ? editor_.activeScenePath : path;
+        saveScene(target);
+        return editor_.statusMessage.rfind("Saved ", 0) == 0;
+    };
+    ctx.cb.undo = [this]() {
+        if (!undoStack_.canUndo()) return false;
+        undo();
+        return true;
+    };
+    ctx.cb.redo = [this]() {
+        if (!undoStack_.canRedo()) return false;
+        redo();
+        return true;
+    };
+    ctx.cb.recordUndo = [this](const std::string& label) {
+        undoStack_.pushSnapshot(label, registry_, settings_, totalTime_, false);
+        syncUndoEditorState();
+    };
+    ctx.cb.savePrefab = [this](const std::string& path, EntityId id) {
+        return PrefabSystem::savePrefab(path, registry_, id);
+    };
+    ctx.cb.spawnPrefab = [this](const std::string& path, const glm::vec3& pos, EntityId parent) {
+        undoStack_.pushSnapshot("Spawn Prefab", registry_, settings_, totalTime_);
+        const EntityId spawned = PrefabSystem::instantiatePrefab(path, registry_, assets_, pos, parent);
+        syncUndoEditorState();
+        return spawned;
+    };
+    ctx.cb.scatterFoliage = [this](EntityId id) {
+        return scatterFoliageEntity(id);
+    };
+    ctx.cb.regenerateTerrain = [this](EntityId id) {
+        return regenerateTerrainEntity(id);
+    };
+    ctx.cb.playtestAuditJson = [this]() {
+        return runPlaytestAuditJson();
+    };
+    ctx.cb.requestScreenshot = [this](const std::string& path) {
+        if (renderer_) {
+            renderer_->captureNextFrame(path);
+            options_.screenshotPath = path;
+            captureRequested_ = true;
+            captureCompleted_ = false;
+        }
+    };
+    ctx.cb.isScreenshotPending = [this]() {
+        return renderer_ ? renderer_->isScreenshotPending() : false;
+    };
+    ctx.cb.reloadShaders = [this]() { if (renderer_) renderer_->reloadShaders(); };
+    ctx.cb.reloadScripts = [this]() { if (scripting_) scripting_->reloadAll(); };
+    ctx.cb.markCameraTeleported = [this]() { cameraTeleported_ = true; };
+    ctx.cb.rebuildIBL = [this]() {
+        if (renderer_) {
+            lastSunTimeOfDay_ = settings_.timeOfDay;
+            lastSunAzimuth_ = settings_.sunAzimuth;
+            renderer_->rebuildIBL();
+        }
+    };
+    ctx.cb.resetTemporal = [this]() { if (renderer_) renderer_->resetTemporalHistory(); };
+    ctx.cb.requestQuit = [this]() { window_.requestClose(); };
+    ctx.cb.launchSphere = [this](float speed, float radius, bool hasOrigin, glm::vec3 origin, bool hasDir, glm::vec3 dir) -> EntityId {
+        if (!physics_ || !editor_.isPlaying) return kInvalidEntity;
+        const CameraState cam = buildActiveCameraState();
+        const glm::vec3 useDir = hasDir ? glm::normalize(dir) : cam.forward;
+        const glm::vec3 useOrigin = hasOrigin ? origin : (cam.position + useDir * 1.1f);
+        const EntityId spawned = physics_->launchSphere(registry_, assets_, useOrigin, useDir, speed, radius);
+        if (audio_ && spawned != kInvalidEntity) {
+            audio_->playSpatialOneShot("whoosh", useOrigin, 0.7f, 1.0f);
+        }
+        return spawned;
+    };
+    ctx.cb.getCamera = [this]() { return buildActiveCameraState(); };
+    ctx.cb.setCamera = [this](const glm::vec3& pos, float yawRad, float pitchRad) {
+        if (editor_.isPlaying && activePlayer_ != kInvalidEntity && registry_.isAlive(activePlayer_)) {
+            if (auto* tf = registry_.tryGet<TransformComponent>(activePlayer_)) {
+                const auto* pc = registry_.tryGet<PlayerControllerComponent>(activePlayer_);
+                const float eye = pc ? pc->eyeHeight : 1.62f;
+                tf->position = pos - glm::vec3(0.0f, eye, 0.0f);
+                tf->dirty = true;
+            }
+            playerYaw_ = yawRad;
+            playerPitch_ = pitchRad;
+        } else {
+            editor_.editorCamPos = pos;
+            editor_.editorCamYaw = yawRad;
+            editor_.editorCamPitch = pitchRad;
+        }
+        cameraTeleported_ = true;
+    };
+    return ctx;
+}
+
+int Application::run() {
+    if (!initialized_) return 1;
+
+    if (!options_.exportGameDir.empty() && !options_.runtimeMode) {
+        const bool ok = triggerExportGame(options_.exportGameDir, options_.exportGameTitle);
+        shutdown();
+        return ok ? 0 : 1;
+    }
+
+    using clock = std::chrono::steady_clock;
+    auto prevTime = clock::now();
+    const bool automatedRun = !options_.screenshotPath.empty() ||
+                              options_.targetFrames > 0 ||
+                              agentBridge_.hasBatchCommands();
+    const int targetFrames = (options_.targetFrames > 0) ? options_.targetFrames : 0;
+
+    while (!window_.shouldClose()) {
+        const auto frameStart = clock::now();
+        float dt = std::chrono::duration<float>(frameStart - prevTime).count();
+        prevTime = frameStart;
+        dt = std::clamp(dt, 0.0001f, 0.1f);
+        totalTime_ += dt;
+
+        window_.pollEvents();
+        if (window_.shouldClose()) break;
+
+        if (window_.isMinimized()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+            continue;
+        }
+        if (window_.wasResized()) {
+            window_.clearResized();
+            renderer_->onResize(window_.width(), window_.height());
+        }
+
+        handleShortcuts();
+        handleDroppedFiles();
+
+        registry_.snapshotPrevTransforms();
+        updateCameraAndControls(dt);
+
+        if (agentBridge_.isIpcEnabled() || agentBridge_.hasBatchCommands()) {
+            AgentContext ctx = makeAgentContext();
+            agentBridge_.tick(ctx, dt);
+        }
+
+        if (cameraShake_.elapsed < cameraShake_.duration) {
+            cameraShake_.elapsed += dt;
+        }
+
+        frameHudItems_.clear();
+        if (scripting_ && (!editor_.isPlaying || !editor_.isPaused)) {
+            scripting_->update(registry_, settings_, audio_.get(), dt, totalTime_);
+        }
+        editor_.hudItems = frameHudItems_;
+        if (renderer_) {
+            renderer_->setHudItems(frameHudItems_);
+        }
+
+        if (!editor_.isPlaying || !editor_.isPaused) {
+            updateAnimations(registry_, assets_, dt);
+        }
+
+        if (physics_ && editor_.isPlaying && !editor_.isPaused) {
+            physics_->setWaterLevel(settings_.waterLevel);
+            physics_->step(registry_, dt);
+        }
+
+        // Handle dirty Terrain/Foliage regenerated via Inspector or scripts.
+        registry_.each<TerrainComponent>([this](EntityId id, TerrainComponent& ter) {
+            if (ter.dirty) regenerateTerrainEntity(id);
+        });
+        scatterAllDirtyFoliage();
+
+        registry_.updateHierarchy();
+
+        if (assets_.version != uploadedAssetVersion_) {
+            renderer_->uploadAssets(assets_);
+            uploadedAssetVersion_ = assets_.version;
+        }
+
+        // Rebuild IBL sky/irradiance/prefilter if sun shifted noticeably.
+        if (std::abs(settings_.timeOfDay - lastSunTimeOfDay_) > 0.04f ||
+            std::abs(settings_.sunAzimuth - lastSunAzimuth_) > 1.0f) {
+            lastSunTimeOfDay_ = settings_.timeOfDay;
+            lastSunAzimuth_ = settings_.sunAzimuth;
+            renderer_->rebuildIBL();
+        }
+
+        const CameraState cam = buildActiveCameraState();
+        cameraTeleported_ = false;
+
+        if (audio_) {
+            audio_->update(registry_, cam.position, cam.forward, cam.up, dt);
+        }
+
+        // Automated screenshot capture on target frame.
+        if (automatedRun && !options_.screenshotPath.empty() && !captureRequested_ && frameCount_ >= targetFrames - 2) {
+            renderer_->captureNextFrame(options_.screenshotPath);
+            captureRequested_ = true;
+        }
+
+        editor_.viewportTextureId = renderer_->getViewportTextureId();
+
+        ImGuiDrawCallback drawUI = nullptr;
+        if (editor_.showEditorUI && editorUI_) {
+            drawUI = [this]() {
+                editorUI_->draw(registry_, assets_, settings_, editor_, stats_);
+            };
+        }
+
+        const auto cpuStart = clock::now();
+        renderer_->renderFrame(registry_, assets_, cam, settings_, editor_, stats_, dt, totalTime_, drawUI);
+        const auto cpuEnd = clock::now();
+        stats_.cpuTimeMs = std::chrono::duration<float, std::milli>(cpuEnd - cpuStart).count();
+        stats_.entityCount = static_cast<uint32_t>(registry_.entityCount());
+
+        const float frameMs = std::chrono::duration<float, std::milli>(clock::now() - frameStart).count();
+        stats_.frameTimeMs = frameMs;
+        if (frameMs > 0.01f) stats_.fps = 1000.0f / frameMs;
+        if (frameCount_ >= 5) { // Skip initial shader/upload warmup frames for honest steady-state stats
+            frameTimesMs_.push_back(frameMs);
+        }
+
+        ++frameCount_;
+
+        if (captureRequested_ && !renderer_->isScreenshotPending()) {
+            captureCompleted_ = true;
+        }
+
+        if (automatedRun && frameCount_ >= targetFrames &&
+            (options_.screenshotPath.empty() || captureCompleted_) &&
+            agentBridge_.isBatchFinished()) {
+            break;
+        }
+    }
+
+    if (automatedRun || !frameTimesMs_.empty()) {
+        logBenchmarkSummary();
+    }
+
+    if (!options_.jsonReportPath.empty()) {
+        writeRunJsonReport(
+            options_.jsonReportPath,
+            activeModeName(),
+            editor_.activeScenePath,
+            options_.screenshotPath,
+            frameCount_,
+            frameTimesMs_,
+            stats_,
+            buildActiveCameraState(),
+            settings_,
+            editor_.gpuName,
+            agentBridge_.batchResults());
+    }
+
+    shutdown();
+    return 0;
+}
+
+void Application::shutdown() {
+    if (shuttingDown_) return;
+    shuttingDown_ = true;
+
+    if (agentBridge_.isIpcEnabled()) {
+        AgentContext ctx = makeAgentContext();
+        agentBridge_.publishState(ctx, false);
+        agentBridge_.disableIpc();
+    }
+
+    if (renderer_) {
+        renderer_->waitIdle();
+    }
+    if (editorUI_) {
+        editorUI_->shutdown();
+        editorUI_.reset();
+    }
+    if (scripting_) {
+        scripting_->shutdown();
+        scripting_.reset();
+    }
+    if (audio_) {
+        audio_->shutdown();
+        audio_.reset();
+    }
+    if (physics_) {
+        physics_->endPlay();
+        physics_->shutdown();
+        physics_.reset();
+    }
+    if (renderer_) {
+        renderer_->shutdown();
+        renderer_.reset();
+    }
+    window_.shutdown();
+    initialized_ = false;
+}
+
+} // namespace helios

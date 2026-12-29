@@ -1,0 +1,410 @@
+{
+  "avgFps": 169.24102783203125,
+  "avgFrameMs": 5.908732891082764,
+  "batchResults": [],
+  "blasCount": 21,
+  "camera": {
+    "fovDeg": 60.0,
+    "pitchDeg": 0.0,
+    "pos": [
+      0.0,
+      1.6200000047683716,
+      11.800000190734863
+    ],
+    "yawDeg": -0.0
+  },
+  "clusterCount": 608,
+  "cpuMs": 1.0894999504089355,
+  "culledClusters": 43,
+  "culledDrawCalls": 43,
+  "drawCalls": 570,
+  "engine": "Helios Engine",
+  "entityCount": 153,
+  "errorCount": 0,
+  "externalLayerErrors": 0,
+  "foliageInstances": 5659,
+  "framesRendered": 90,
+  "gpuMs": 3.307447910308838,
+  "gpuName": "Intel(R) Arc(TM) B580 Graphics",
+  "maxFrameMs": 190.83079528808594,
+  "minFps": 5.240244388580322,
+  "minFrameMs": 0.5436000227928162,
+  "mode": "runtime",
+  "outputRes": [
+    1280,
+    720
+  ],
+  "p99Fps": 5.240244388580322,
+  "p99FrameMs": 190.83079528808594,
+  "passTimingsMs": [
+    {
+      "ms": 0.0012499999720603228,
+      "name": "IBL Bake"
+    },
+    {
+      "ms": 0.21067707240581512,
+      "name": "Skinning + RT AS"
+    },
+    {
+      "ms": 0.06468749791383743,
+      "name": "Cluster + Cull"
+    },
+    {
+      "ms": 0.10192707926034927,
+      "name": "CSM Shadows"
+    },
+    {
+      "ms": 0.4727083146572113,
+      "name": "G-Buffer"
+    },
+    {
+      "ms": 0.023333333432674408,
+      "name": "Hi-Z Pyramid"
+    },
+    {
+      "ms": 0.1316666603088379,
+      "name": "GTAO"
+    },
+    {
+      "ms": 0.11755207926034927,
+      "name": "RT Deferred Light"
+    },
+    {
+      "ms": 0.36765623092651367,
+      "name": "RT Denoise"
+    },
+    {
+      "ms": 0.14124999940395355,
+      "name": "Water + Dust"
+    },
+    {
+      "ms": 0.0015624999068677425,
+      "name": "Volumetric Fog"
+    },
+    {
+      "ms": 0.0010937500046566129,
+      "name": "Helios TSR"
+    },
+    {
+      "ms": 0.0013541666558012366,
+      "name": "Auto-Exposure"
+    },
+    {
+      "ms": 0.04572916403412819,
+      "name": "Bloom"
+    },
+    {
+      "ms": 0.001145833288319409,
+      "name": "Composite + Tonemap"
+    },
+    {
+      "ms": 0.020104166120290756,
+      "name": "UI + Present"
+    }
+  ],
+  "recentLogs": [
+    {
+      "category": "Runtime",
+      "level": "info",
+      "message": "Loaded manifest from C:\\Users\\zecha\\Downloads\\breach thing\\engine\\dist\\ValleyGame\\game.json",
+      "t": 7e-07
+    },
+    {
+      "category": "App",
+      "level": "info",
+      "message": "Starting ValleyGame (Vulkan 1.3 + C++20)",
+      "t": 4.54e-05
+    },
+    {
+      "category": "Window",
+      "level": "info",
+      "message": "Created 'ValleyGame' (1280x720)",
+      "t": 0.0520201
+    },
+    {
+      "category": "Vulkan",
+      "level": "info",
+      "message": "Features: indirectCount=true multiDraw=true descIdx=true bda=true rayQuery=true asScratchAlign=128 aniso=16x",
+      "t": 0.1290657
+    },
+    {
+      "category": "Vulkan",
+      "level": "info",
+      "message": "Initialized Vulkan 1.3 on 'Intel(R) Arc(TM) B580 Graphics' (validation=false, timestamps=true, dynamicRes-ready)",
+      "t": 0.2439605
+    },
+    {
+      "category": "RayTracing",
+      "level": "info",
+      "message": "Hardware Ray Tracing ready (VK_KHR_ray_query + AS, scratchAlign=128B)",
+      "t": 18.661523
+    },
+    {
+      "category": "Renderer",
+      "level": "info",
+      "message": "Helios 3.0 Renderer initialized (1280x720, RT=true, VRAM=531.3 MB)",
+      "t": 21.381901
+    },
+    {
+      "category": "Physics",
+      "level": "info",
+      "message": "Jolt Physics v5.1.0 initialized (3 worker threads, HeightField/Joints/Buoyancy enabled).",
+      "t": 21.3826456
+    },
+    {
+      "category": "Audio",
+      "level": "info",
+      "message": "miniaudio 0.11.21 initialized (7 procedural clips @ 48000 Hz, stereo reverb + occlusion).",
+      "t": 21.5805659
+    },
+    {
+      "category": "Luau",
+      "level": "info",
+      "message": "Luau scripting VM initialized (sandboxed, v3 API + hot-reload).",
+      "t": 21.5807432
+    },
+    {
+      "category": "Animation",
+      "level": "info",
+      "message": "Built SentinelGuardian rig (13 bones, 504 vertices, 3 clips).",
+      "t": 22.019212
+    },
+    {
+      "category": "Assets",
+      "level": "info",
+      "message": "Generated 40 procedural meshes, 20 materials, 31 PBR textures, 3 animations in 438.5 ms.",
+      "t": 22.0192466
+    },
+    {
+      "category": "Scene",
+      "level": "info",
+      "message": "Loaded scene (153 entities) from C:\\Users\\zecha\\Downloads\\breach thing\\engine\\dist\\ValleyGame\\assets/scenes/main.json",
+      "t": 22.0313611
+    },
+    {
+      "category": "Physics",
+      "level": "info",
+      "message": "Play started: 1 heightfields, 47 static, 8 dynamic, 0 kinematic, 1 joints.",
+      "t": 22.1505459
+    },
+    {
+      "category": "App",
+      "level": "info",
+      "message": "Entered Play mode",
+      "t": 22.1505669
+    },
+    {
+      "category": "App",
+      "level": "info",
+      "message": "Initialized successfully on 'Intel(R) Arc(TM) B580 Graphics' (RT=supported: 153 entities, 41 meshes, 20 materials, 31 textures, 3 anims)",
+      "t": 22.1505765
+    },
+    {
+      "category": "Luau",
+      "level": "info",
+      "message": "[sentinel_patrol] Guardian initialized at (8.6, 0.0, 5.0)",
+      "t": 22.1783779
+    },
+    {
+      "category": "Luau",
+      "level": "info",
+      "message": "[hud_demo] Runtime HUD active.",
+      "t": 22.1844043
+    },
+    {
+      "category": "Renderer",
+      "level": "info",
+      "message": "Saved screenshot '../../tests/out_v3_runtime.png' (1280x720)",
+      "t": 22.7144851
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "========================================================",
+      "t": 22.7176005
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "GPU: Intel(R) Arc(TM) B580 Graphics",
+      "t": 22.7176158
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Frames: 90 | Output: 1280x720 | Render: 1088x612",
+      "t": 22.7176218
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Avg FPS: 169.24 | Avg Frame: 5.91 ms | Min: 0.54 ms | P99: 190.83 ms | Max: 190.83 ms",
+      "t": 22.7176293
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Last Frame CPU: 1.09 ms | GPU: 3.31 ms | DrawCalls: 570 (Culled: 43) | Tris: 565166 | Entities: 153 | VRAM: 646.4 MB",
+      "t": 22.7176341
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass IBL Bake                : 0.001 ms",
+      "t": 22.7176565
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Skinning + RT AS        : 0.211 ms",
+      "t": 22.7176608
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Cluster + Cull          : 0.065 ms",
+      "t": 22.7176646
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass CSM Shadows             : 0.102 ms",
+      "t": 22.7176678
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass G-Buffer                : 0.473 ms",
+      "t": 22.717671
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Hi-Z Pyramid            : 0.023 ms",
+      "t": 22.7176747
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass GTAO                    : 0.132 ms",
+      "t": 22.7176777
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass RT Deferred Light       : 0.118 ms",
+      "t": 22.7176813
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass RT Denoise              : 0.368 ms",
+      "t": 22.7176855
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Water + Dust            : 0.141 ms",
+      "t": 22.7176886
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Volumetric Fog          : 0.002 ms",
+      "t": 22.7176919
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Helios TSR              : 0.001 ms",
+      "t": 22.717695
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Auto-Exposure           : 0.001 ms",
+      "t": 22.7176984
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Bloom                   : 0.046 ms",
+      "t": 22.7177012
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Composite + Tonemap     : 0.001 ms",
+      "t": 22.7177049
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass UI + Present            : 0.020 ms",
+      "t": 22.717708
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "========================================================",
+      "t": 22.7177111
+    }
+  ],
+  "renderRes": [
+    1088,
+    612
+  ],
+  "renderSettings": {
+    "autoExposure": true,
+    "bloomIntensity": 0.18000000715255737,
+    "clusteredLighting": true,
+    "dustEnabled": true,
+    "dynamicRes": false,
+    "exposureBias": 0.0,
+    "fogDensity": 0.005200000014156103,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.1599999964237213,
+    "foliageEnabled": true,
+    "gtaoStrength": 1.0,
+    "iblEnabled": true,
+    "meshletCulling": true,
+    "qualityPreset": 2,
+    "rayTracingEnabled": true,
+    "renderScale": 0.8500000238418579,
+    "rtGi": false,
+    "rtReflections": true,
+    "rtShadows": true,
+    "shadowsEnabled": true,
+    "showDebugBounds": false,
+    "skyTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "ssgiStrength": 0.6499999761581421,
+    "ssrStrength": 0.8799999952316284,
+    "sunAzimuth": 246.0,
+    "sunIntensity": 12.199999809265137,
+    "taaEnabled": true,
+    "targetFps": 60.0,
+    "timeOfDay": 8.800000190734863,
+    "tonemapMode": 0,
+    "upscalerMode": 1,
+    "volumetricIntensity": 0.699999988079071,
+    "vsync": false,
+    "waterLevel": -0.18000000715255737,
+    "windDirectionDeg": 35.0,
+    "windSpeed": 1.149999976158142,
+    "wireframe": false
+  },
+  "rtEnabled": true,
+  "rtSupported": true,
+  "scenePath": "C:\\Users\\zecha\\Downloads\\breach thing\\engine\\dist\\ValleyGame\\assets/scenes/main.json",
+  "screenshotPath": "../../tests/out_v3_runtime.png",
+  "skinnedEntities": 1,
+  "tlasInstances": 110,
+  "triangleCount": 565166,
+  "validationErrors": 0,
+  "vramUsedMB": 646.3839721679688,
+  "warningCount": 0
+}

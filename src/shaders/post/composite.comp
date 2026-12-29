@@ -1,0 +1,86 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - Final Composite, Exposure, AgX/ACES Tonemap & Output Dither
+// Combines HDR lit scene + volumetric god-rays/fog + physical bloom, writes
+// display-ready sRGB-encoded RGBA8_UNORM viewport texture.
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/tonemap.glsl"
+
+layout(set = 0, binding = 0) uniform sampler2D uHdrScene;
+layout(set = 0, binding = 1) uniform sampler2D uFog;
+layout(set = 0, binding = 2) uniform sampler2D uBloom;
+layout(set = 0, binding = 3, std430) readonly buffer ExposureBuf {
+    float exposure;
+    float avgLogLum;
+} uExp;
+layout(set = 0, binding = 4, rgba8) uniform writeonly image2D uOutLdr;
+
+layout(push_constant) uniform CompositePush {
+    vec2 invOutputSize;
+    float bloomIntensity;
+    float exposureBias;
+    uint autoExposure;
+    uint tonemapMode;
+    float vignetteStrength;
+    uint fogEnabled;
+} pc;
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dim = ivec2(round(1.0 / max(pc.invOutputSize, vec2(1e-6))));
+    if (gid.x >= dim.x || gid.y >= dim.y) {
+        return;
+    }
+
+    vec2 uv = (vec2(gid) + 0.5) * pc.invOutputSize;
+
+    // 1. Sample HDR lit scene
+    vec3 hdr = max(textureLod(uHdrScene, uv, 0.0).rgb, vec3(0.0));
+
+    // 2. Apply volumetric fog / sunlight god-rays
+    if (pc.fogEnabled != 0u) {
+        vec4 fog = textureLod(uFog, uv, 0.0);
+        float trans = clamp(fog.a, 0.0, 1.0);
+        hdr = hdr * trans + max(fog.rgb, vec3(0.0));
+    }
+
+    // 3. Add physical bloom (clean energy-conserving specular glow, zero fog washout)
+    if (pc.bloomIntensity > 0.0005) {
+        vec3 bloom = max(textureLod(uBloom, uv, 0.0).rgb, vec3(0.0));
+        hdr += bloom * clamp(pc.bloomIntensity, 0.0, 1.5);
+    }
+
+    // Guard NaN/Inf before exposure & tonemap
+    if (any(isnan(hdr)) || any(isinf(hdr))) {
+        hdr = vec3(0.0);
+    }
+
+    // 4. Auto/manual exposure + EV bias
+    float expScale = 1.0;
+    if (pc.autoExposure != 0u) {
+        float autoExp = uExp.exposure;
+        if (isnan(autoExp) || isinf(autoExp) || autoExp <= 0.0) {
+            autoExp = 1.0;
+        }
+        expScale = clamp(autoExp, 0.1, 6.0);
+    }
+    hdr *= expScale * exp2(clamp(pc.exposureBias, -8.0, 8.0));
+
+    // 5. Tonemapping (AgX Punchy default / ACES Fitted)
+    vec3 mapped = applyTonemap(hdr, int(pc.tonemapMode));
+
+    // 6. Subtle cinematic vignette (applied in linear space)
+    if (pc.vignetteStrength > 0.001) {
+        mapped = applyVignette(mapped, uv, clamp(pc.vignetteStrength, 0.0, 0.5));
+    }
+
+    // 7. Linear -> sRGB encoding + anti-banding TPDF dither
+    vec3 srgb = linearToSRGB(mapped);
+    srgb = applyOutputDither(srgb, vec2(gid), 0.0);
+
+    imageStore(uOutLdr, gid, vec4(srgb, 1.0));
+}

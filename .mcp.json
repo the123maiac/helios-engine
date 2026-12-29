@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "helios": {
+      "command": "python",
+      "args": ["tools/helios_mcp.py"],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}

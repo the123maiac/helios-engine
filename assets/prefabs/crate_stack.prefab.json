@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "engine": "Helios Engine",
+  "type": "prefab",
+  "rootId": 1,
+  "rootName": "CrateStack",
+  "entities": [
+    {
+      "id": 1,
+      "name": "CrateStack",
+      "transform": { "position": [0, 0, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] }
+    },
+    {
+      "id": 2,
+      "name": "Crate_BaseL",
+      "parent": 1,
+      "transform": { "position": [-0.46, 0.45, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "meshRenderer": { "meshName": "WoodenCrate", "materialName": "CedarWood", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 1, "mass": 11.0, "friction": 0.62, "restitution": 0.14, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.45, 0.45, 0.45] }
+    },
+    {
+      "id": 3,
+      "name": "Crate_BaseR",
+      "parent": 1,
+      "transform": { "position": [0.46, 0.45, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "meshRenderer": { "meshName": "WoodenCrate", "materialName": "CedarWood", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 1, "mass": 11.0, "friction": 0.62, "restitution": 0.14, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.45, 0.45, 0.45] }
+    },
+    {
+      "id": 4,
+      "name": "Crate_Top",
+      "parent": 1,
+      "transform": { "position": [0.0, 1.354, 0], "rotationDeg": [0, 10, 0], "scale": [1, 1, 1] },
+      "meshRenderer": { "meshName": "WoodenCrate", "materialName": "CedarWood", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 1, "mass": 11.0, "friction": 0.62, "restitution": 0.14, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.45, 0.45, 0.45] }
+    }
+  ]
+}

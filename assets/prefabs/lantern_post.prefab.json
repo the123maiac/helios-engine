@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "engine": "Helios Engine",
+  "type": "prefab",
+  "rootId": 1,
+  "rootName": "LanternPost",
+  "entities": [
+    {
+      "id": 1,
+      "name": "LanternPost",
+      "transform": { "position": [0, 0, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "meshRenderer": { "meshName": "StoneLantern", "materialName": "CarvedLimestone", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.7, "restitution": 0.1, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.26, 0.95, 0.26], "offset": [0, 0.95, 0] }
+    },
+    {
+      "id": 2,
+      "name": "LanternCore",
+      "parent": 1,
+      "transform": { "position": [0, 1.42, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "meshRenderer": { "meshName": "LanternCore", "materialName": "LanternEmissive", "castShadows": false, "visible": true }
+    },
+    {
+      "id": 3,
+      "name": "LanternLight",
+      "parent": 1,
+      "transform": { "position": [0, 1.48, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "light": { "type": 1, "color": [1.0, 0.62, 0.24], "intensity": 17.5, "range": 10.5, "castShadows": false }
+    }
+  ]
+}

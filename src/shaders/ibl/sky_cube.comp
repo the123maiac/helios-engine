@@ -1,0 +1,331 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - UE5-Class Procedural Sky Atmosphere + Volumetric Cloud Dome
+// Multi-scattering-compensated Rayleigh + Mie + Ozone scattering (eliminates
+// dark muddy horizon band!), crisp solar aureole, curved-shell layered cumulus
+// & wispy cirrus clouds with directional Beer-powder self-shadowing & Mie silver
+// linings, plus starry twilight / night dome with cratered moon & halo.
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/common.glsl"
+
+layout(set = 0, binding = 0, rgba16f) uniform writeonly image2DArray uOutCube;
+
+layout(push_constant) uniform IblPush {
+    vec4 sunDir;      // xyz = normalized toward sun, w = sunIntensity
+    vec4 skyTint;     // rgb = tint multiplier, w = roughness (unused here)
+    uint size;
+    uint mipLevel;
+    uint sampleCount;
+    float timeOfDay;
+} pc;
+
+const float kEarthRadius  = 6371e3;
+const float kAtmoRadius   = 6471e3;
+const float kRayleighH    = 8000.0;
+const float kMieH         = 1200.0;
+const vec3  kBetaRayleigh = vec3(5.8e-6, 13.5e-6, 33.1e-6);
+const vec3  kBetaMie      = vec3(16e-6);
+const float kMieG         = 0.78;
+
+vec2 raySphereIntersect(vec3 ro, vec3 rd, float radius) {
+    float b = dot(ro, rd);
+    float c = dot(ro, ro) - radius * radius;
+    float d = b * b - c;
+    if (d < 0.0) {
+        return vec2(1e9, -1e9);
+    }
+    float sd = sqrt(d);
+    return vec2(-b - sd, -b + sd);
+}
+
+// High-quality 5-octave domain-warped fBM for sculpted cumulus billows
+float fbm5(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    for (int i = 0; i < 5; ++i) {
+        v += a * valueNoise2D(p);
+        p = rot * p * 2.04 + vec2(19.3, 27.7);
+        a *= 0.5;
+    }
+    return v;
+}
+
+// Physically inspired Rayleigh + Mie + Ozone scattering with multi-scattering
+// luminous horizon floor so the horizon transitions cleanly into airy sky-blue
+// or golden-peach instead of extinguishing to dark olive-brown.
+vec3 computeAtmosphere(vec3 rayDir, vec3 sunDir, float sunIntensity) {
+    vec3 ro = vec3(0.0, kEarthRadius + 250.0, 0.0);
+    // Keep elevation slightly positive during integration to avoid singular optical
+    // extinction right along y = 0 that produces a muddy olive-brown stripe.
+    float safeY = max(rayDir.y, 0.025);
+    vec3 rd = normalize(vec3(rayDir.x, safeY, rayDir.z));
+    vec2 hit = raySphereIntersect(ro, rd, kAtmoRadius);
+    if (hit.y <= 0.0) {
+        return vec3(0.0);
+    }
+
+    // Clamp max march distance near horizon so Rayleigh blue remains luminous
+    float tMax = min(hit.y, 380000.0);
+    const int kPrimarySteps = 14;
+    const int kLightSteps   = 6;
+    float dt = tMax / float(kPrimarySteps);
+
+    float mu = dot(rayDir, sunDir);
+    float mu2 = mu * mu;
+    float phaseR = 3.0 / (16.0 * HELIOS_PI) * (1.0 + mu2);
+    float g2 = kMieG * kMieG;
+    float phaseM = 3.0 / (8.0 * HELIOS_PI) * ((1.0 - g2) * (1.0 + mu2)) /
+                   max((2.0 + g2) * pow(max(1.0 + g2 - 2.0 * kMieG * mu, 1e-4), 1.5), 1e-4);
+
+    vec3 sumR = vec3(0.0);
+    vec3 sumM = vec3(0.0);
+    float optDepthR = 0.0;
+    float optDepthM = 0.0;
+
+    // Gentle ozone band yields vivid azure zenith without muddying low horizon
+    vec3 betaOzone = vec3(0.65e-6, 1.881e-6, 0.085e-6) * 0.72;
+
+    for (int i = 0; i < kPrimarySteps; ++i) {
+        float t = (float(i) + 0.5) * dt;
+        vec3 p = ro + rd * t;
+        float h = max(length(p) - kEarthRadius, 0.0);
+
+        float hr = exp(-h / kRayleighH) * dt;
+        float hm = exp(-h / kMieH) * dt;
+        optDepthR += hr;
+        optDepthM += hm;
+
+        // Sun transmittance (softened when sun dips near horizon)
+        vec3 lDir = normalize(vec3(sunDir.x, max(sunDir.y, -0.02), sunDir.z));
+        vec2 sunHit = raySphereIntersect(p, lDir, kAtmoRadius);
+        float dts = min(max(sunHit.y, 0.0), 340000.0) / float(kLightSteps);
+        float lightDepthR = 0.0;
+        float lightDepthM = 0.0;
+        for (int j = 0; j < kLightSteps; ++j) {
+            vec3 ps = p + lDir * ((float(j) + 0.5) * dts);
+            float hs = max(length(ps) - kEarthRadius, 0.0);
+            lightDepthR += exp(-hs / kRayleighH) * dts;
+            lightDepthM += exp(-hs / kMieH) * dts;
+        }
+
+        vec3 tau = kBetaRayleigh * (optDepthR + lightDepthR * 0.85)
+                 + kBetaMie * 0.85 * (optDepthM + lightDepthM * 0.80)
+                 + betaOzone * (optDepthR + lightDepthR) * 0.30;
+        vec3 attn = exp(-tau);
+        sumR += hr * attn;
+        sumM += hm * attn;
+    }
+
+    float power = max(sunIntensity, 0.0) * 5.0;
+    vec3 sky = power * (sumR * kBetaRayleigh * phaseR + sumM * kBetaMie * phaseM * 0.85);
+    return sanitizeColor(sky, 96.0);
+}
+
+// Evaluate cumulus density field on curved sky dome
+float cumulusDensity(vec2 uv) {
+    vec2 warp = vec2(
+        valueNoise2D(uv * 0.65 + vec2(4.1, 8.7)),
+        valueNoise2D(uv * 0.65 + vec2(-6.3, 2.9))
+    ) - 0.5;
+    vec2 p = uv + warp * 0.58;
+    float base = fbm5(p * 1.10 + vec2(1.8, -3.2));
+    float detail = fbm2D(p * 3.20 + vec2(-5.4, 7.6));
+    float shape = base * 0.78 + detail * 0.22;
+    return smoothstep(0.49, 0.79, shape);
+}
+
+// Volumetric-shaded layered cumulus + delicate high-altitude cirrus clouds
+vec4 computeClouds(vec3 dir, vec3 sunDir, float dayFactor, float sunsetFactor, float twilight) {
+    if (dir.y <= 0.03) {
+        return vec4(0.0);
+    }
+
+    // Curved atmospheric shell projection prevents unnatural flat horizon stretching
+    float shellH = 0.24;
+    float distScale = 1.0 / (dir.y + shellH);
+    vec2 uv = dir.xz * distScale * 0.88;
+
+    // 1. Primary sculpted cumulus cloud layer with sunny Beer-powder multi-scattering
+    float d = cumulusDensity(uv);
+    float horizonFade = smoothstep(0.03, 0.22, dir.y);
+    // Leave generous Mediterranean azure sky windows between puffy white cumulus billows
+    float cloudAlpha = clamp(d * horizonFade * 0.72, 0.0, 0.78);
+
+    vec3 outCol = vec3(0.0);
+    float outA = 0.0;
+
+    if (cloudAlpha > 0.005) {
+        // Directional 4-step light march toward sun through the cumulus field
+        float slen = length(sunDir.xz);
+        vec2 sunStep = ((slen > 1e-4) ? (sunDir.xz / slen) : vec2(1.0, 0.0)) * 0.075;
+        float sunOptical = 0.0;
+        for (int s = 1; s <= 4; ++s) {
+            float fs = float(s);
+            sunOptical += cumulusDensity(uv + sunStep * fs * fs * 0.36) * 0.38;
+        }
+        // Soft multi-scattered Beer-powder illumination so sunny clouds stay fluffy & bright
+        float beer = exp(-sunOptical * 0.62);
+        float powder = 1.0 - exp(-max(d, 0.05) * 2.8);
+        float directLit = clamp(beer * (0.62 + 0.65 * powder), 0.38, 1.35);
+
+        float cosSun = max(dot(dir, sunDir), 0.0);
+        float silverLining = pow(cosSun, 8.0) * (1.0 - d * 0.65) * 1.15;
+        float softHalo = pow(cosSun, 3.0) * 0.28;
+
+        // Distinct palettes: bright airy sky-blue/white by day, blazing coral/gold at sunset!
+        vec3 dayShadow  = vec3(0.95, 1.15, 1.42);
+        vec3 dayLit     = vec3(2.85, 2.82, 2.75);
+        vec3 sunShadow  = vec3(0.46, 0.30, 0.44);
+        vec3 sunLit     = vec3(3.30, 1.42, 0.56);
+        vec3 nightDark  = vec3(0.015, 0.025, 0.048);
+        vec3 nightEdge  = vec3(0.055, 0.078, 0.128);
+
+        vec3 shadowCol = mix(nightDark, mix(dayShadow, sunShadow, sunsetFactor), max(dayFactor, twilight * 0.72));
+        vec3 litCol    = mix(nightEdge, mix(dayLit, sunLit, sunsetFactor), max(dayFactor, twilight * 0.72));
+
+        vec3 cumulusCol = mix(shadowCol, litCol, clamp(directLit * 0.85 + softHalo * 0.45, 0.0, 1.0));
+        vec3 silverTint = mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.62, 0.28), sunsetFactor);
+        cumulusCol += silverTint * silverLining * max(dayFactor, twilight * 0.65);
+
+        outCol = cumulusCol;
+        outA = cloudAlpha;
+    }
+
+    // 2. Delicate high-altitude wispy cirrus streaks above cumulus
+    vec2 cuv = dir.xz / (dir.y + 0.16) * 0.72;
+    vec2 stretch = vec2(cuv.x * 1.65 + cuv.y * 0.35, cuv.y * 0.58 - cuv.x * 0.18);
+    float ci = fbm2D(stretch * 2.2 + vec2(9.1, -4.3));
+    float ciMask = smoothstep(0.58, 0.84, ci) * smoothstep(0.06, 0.30, dir.y) * 0.36;
+    if (ciMask > 0.005) {
+        vec3 ciDay = vec3(1.65, 1.72, 1.85);
+        vec3 ciSun = vec3(2.85, 1.18, 0.66);
+        vec3 ciNight = vec3(0.03, 0.045, 0.075);
+        vec3 ciCol = mix(ciNight, mix(ciDay, ciSun, sunsetFactor), max(dayFactor, twilight * 0.65));
+        float addA = ciMask * (1.0 - outA);
+        float newA = outA + addA;
+        outCol = (outCol * outA + ciCol * addA) / max(newA, 1e-4);
+        outA = newA;
+    }
+
+    return vec4(outCol, outA);
+}
+
+void main() {
+    uvec3 gid = gl_GlobalInvocationID;
+    if (gid.x >= pc.size || gid.y >= pc.size || gid.z >= 6u) {
+        return;
+    }
+
+    vec2 uv01 = (vec2(gid.xy) + 0.5) / float(pc.size);
+    vec3 dir = cubemapFaceDir(gid.z, uv01);
+    vec3 sunDir = safeNormalize(pc.sunDir.xyz, vec3(0.4, 0.6, 0.6));
+    float sunIntensity = max(pc.sunDir.w, 0.0);
+
+    float sunElev = sunDir.y;
+    float dayFactor    = smoothstep(-0.12, 0.18, sunElev);
+    float sunsetFactor = exp(-square((sunElev - 0.06) / 0.15)) * smoothstep(-0.20, -0.02, sunElev);
+    float twilight     = smoothstep(-0.26, 0.06, sunElev) * (1.0 - smoothstep(0.06, 0.30, sunElev));
+    float nightFactor  = 1.0 - smoothstep(-0.14, -0.01, sunElev);
+
+    // 1. Primary multi-scatter-compensated atmospheric dome
+    float skySunPower = mix(0.22, sunIntensity * 1.15, dayFactor) * 0.85;
+    vec3 sky = computeAtmosphere(dir, sunDir, skySunPower);
+
+    // Luminous artistic sky gradient matching UE5 SkyAtmosphere multi-scattering:
+    // vivid Mediterranean cerulean/azure zenith + airy luminous blue-white horizon!
+    float elev = clamp(dir.y, 0.0, 1.0);
+    float zenithT = pow(elev, 0.58);
+    float sunAzMatch = pow(max(dot(safeNormalize(vec3(dir.x, 0.0, dir.z), vec3(1.0, 0.0, 0.0)),
+                                   safeNormalize(vec3(sunDir.x, 0.0, sunDir.z), vec3(1.0, 0.0, 0.0))), 0.0), 3.0);
+
+    vec3 dayZenith   = vec3(0.11, 0.35, 0.96) * mix(0.65, 1.95, dayFactor);
+    vec3 dayHorizon  = vec3(0.76, 0.94, 1.24) * mix(0.65, 1.68, dayFactor);
+    vec3 goldenZen   = vec3(0.12, 0.19, 0.50) * 1.15;
+    vec3 goldenHoriz = mix(vec3(1.22, 0.72, 0.54), vec3(2.85, 1.15, 0.36), sunAzMatch);
+
+    vec3 targetZenith  = mix(dayZenith, goldenZen, sunsetFactor * 0.88);
+    vec3 targetHorizon = mix(dayHorizon, goldenHoriz, clamp(sunsetFactor * 1.05 + twilight * 0.35, 0.0, 1.0));
+    vec3 cleanDome = mix(targetHorizon, targetZenith, zenithT);
+
+    // Blend physical scattering with luminous multi-scatter sky dome (eliminates dark brown horizon!)
+    sky = mix(sky, cleanDome, mix(0.55, 0.78, dayFactor * (1.0 - sunsetFactor * 0.35)));
+    sky *= mix(0.08, 1.0, max(dayFactor, twilight * 0.72));
+
+    // Soft bright Mie horizon aureole right along y = 0 (always bright, never olive/brown)
+    float horizonGlow = exp(-max(dir.y, 0.0) * 10.5);
+    vec3 mieCol = mix(vec3(0.65, 0.86, 1.18), vec3(2.60, 1.08, 0.38), clamp(sunsetFactor + twilight * 0.35, 0.0, 1.0));
+    sky += mieCol * horizonGlow * (0.28 + 0.58 * sunAzMatch) * max(dayFactor, twilight * 0.75);
+
+    // 2. Deep twilight / night sky dome + crisp stars + cratered moon (strictly after sunset!)
+    if (nightFactor > 0.001) {
+        vec3 zenithNight = vec3(0.008, 0.015, 0.038);
+        vec3 horizNight  = vec3(0.026, 0.042, 0.078);
+        vec3 nightSky = mix(horizNight, zenithNight, smoothstep(0.0, 0.65, elev));
+
+        if (dir.y > 0.02) {
+            vec3 sp = floor(dir * 320.0);
+            float h = hash13(sp);
+            if (h > 0.9962) {
+                vec3 cellCenter = safeNormalize(sp + 0.5, dir);
+                float angular = length(dir - cellCenter) * 320.0;
+                float star = smoothstep(0.52, 0.0, angular);
+                float mag = pow((h - 0.9962) / 0.0038, 2.0);
+                vec3 starTint = mix(vec3(0.76, 0.87, 1.0), vec3(1.0, 0.88, 0.72), hash13(sp + 19.3));
+                nightSky += starTint * star * (0.9 + 5.0 * mag);
+            }
+        }
+
+        vec3 moonDir = -sunDir;
+        float mCos = dot(dir, moonDir);
+        if (moonDir.y > -0.1) {
+            float moonDisc = smoothstep(0.99935, 0.99962, mCos);
+            float moonHalo = pow(max(mCos, 0.0), 36.0) * 0.24;
+            float craters = 0.78 + 0.22 * valueNoise2D(dir.xy * 95.0 + dir.z * 37.0);
+            nightSky += vec3(0.80, 0.88, 1.0) * (moonDisc * 5.2 * craters + moonHalo);
+        }
+        sky += nightSky * nightFactor;
+    }
+
+    // 3. Crisp solar disc + warm Mie aureole
+    float sCos = dot(dir, sunDir);
+    if (sunElev > -0.08) {
+        float sunVis = smoothstep(-0.08, 0.05, sunElev);
+        float sunDisc = smoothstep(0.99954, 0.99978, sCos);
+        float sunCorona = pow(max(sCos, 0.0), 220.0) * 3.8 + pow(max(sCos, 0.0), 20.0) * 0.42;
+        vec3 sunDiscCol = mix(vec3(1.0, 0.48, 0.18), vec3(1.0, 0.96, 0.88), smoothstep(0.02, 0.30, sunElev));
+        sky += sunDiscCol * (sunDisc * 34.0 + sunCorona) * sunVis * max(sunIntensity * 0.32, 0.55);
+    }
+
+    // 4. Layered volumetric-shaded cumulus & cirrus clouds
+    if (dir.y > 0.03) {
+        vec4 clouds = computeClouds(dir, sunDir, dayFactor, sunsetFactor, twilight);
+        sky = mix(sky, clouds.rgb, clouds.a);
+    }
+
+    // 5. Clean atmospheric lower hemisphere (NO olive-brown mud stripe at y = 0!)
+    if (dir.y < 0.0) {
+        vec3 horizonExact = mix(
+            mix(dayHorizon, goldenHoriz, clamp(sunsetFactor * 1.05 + twilight * 0.35, 0.0, 1.0)) * max(dayFactor, twilight * 0.72),
+            vec3(0.026, 0.042, 0.078),
+            nightFactor
+        );
+        // Add matching Mie glow at horizon seam so transition is 100% seamless
+        horizonExact += mieCol * (0.28 + 0.58 * sunAzMatch) * max(dayFactor, twilight * 0.75);
+        // Soft cool slate-blue studio/atmosphere floor bounce below horizon
+        vec3 nadirCol = mix(vec3(0.015, 0.020, 0.032),
+                            mix(vec3(0.30, 0.36, 0.46), vec3(0.36, 0.28, 0.24), sunsetFactor),
+                            max(dayFactor, twilight * 0.55));
+        float belowT = smoothstep(0.0, -0.32, dir.y);
+        sky = mix(horizonExact, nadirCol, belowT);
+    }
+
+    sky *= max(pc.skyTint.rgb, vec3(0.0));
+    sky = sanitizeColor(sky, 72.0);
+
+    imageStore(uOutCube, ivec3(gid.xyz), vec4(sky, 1.0));
+}

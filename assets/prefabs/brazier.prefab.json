@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "engine": "Helios Engine",
+  "type": "prefab",
+  "rootId": 1,
+  "rootName": "Brazier",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Brazier",
+      "transform": { "position": [0, 0, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "meshRenderer": { "meshName": "BronzeBrazier", "materialName": "AgedBronze", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.65, "restitution": 0.1, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.48, 0.72, 0.48], "offset": [0, 0.72, 0] }
+    },
+    {
+      "id": 2,
+      "name": "Brazier_Coals",
+      "parent": 1,
+      "transform": { "position": [0, 1.30, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "meshRenderer": { "meshName": "BrazierCoals", "materialName": "GlowingCoals", "castShadows": false, "visible": true }
+    },
+    {
+      "id": 3,
+      "name": "Brazier_Light",
+      "parent": 1,
+      "transform": { "position": [0, 1.72, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "light": { "type": 1, "color": [1.0, 0.50, 0.12], "intensity": 44.0, "range": 17.0, "castShadows": false },
+      "audioSource": { "clipName": "fire_brazier", "volume": 0.46, "minDist": 1.2, "maxDist": 16.0, "loop": true, "spatial": true, "playing": true },
+      "script": { "scriptPath": "assets/scripts/brazier_flicker.luau", "enabled": true }
+    }
+  ]
+}

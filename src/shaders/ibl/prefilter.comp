@@ -1,0 +1,104 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - GGX Importance-Sampled Specular Prefilter Cubemap
+// Generates roughness mip chain (mip 0..4) for Karis split-sum IBL.
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/common.glsl"
+
+layout(set = 0, binding = 0) uniform samplerCube uSkyCube;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2DArray uOutPrefilter;
+
+layout(push_constant) uniform IblPush {
+    vec4 sunDir;
+    vec4 skyTint;   // w = roughness for current mip
+    uint size;
+    uint mipLevel;
+    uint sampleCount;
+    float timeOfDay;
+} pc;
+
+float radicalInverseVdC(uint bits) {
+    bits = (bits << 16u) | (bits >> 16u);
+    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
+    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
+    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
+    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
+    return float(bits) * 2.3283064365386963e-10;
+}
+
+vec2 hammersley(uint i, uint N) {
+    return vec2(float(i) / float(max(N, 1u)), radicalInverseVdC(i));
+}
+
+vec3 importanceSampleGGX(vec2 xi, vec3 N, float roughness) {
+    float a = roughness * roughness;
+    float phi = HELIOS_TAU * xi.x;
+    float cosTheta = sqrt(max((1.0 - xi.y) / max(1.0 + (a * a - 1.0) * xi.y, 1e-6), 0.0));
+    float sinTheta = sqrt(max(1.0 - cosTheta * cosTheta, 0.0));
+
+    vec3 H = vec3(cos(phi) * sinTheta, sin(phi) * sinTheta, cosTheta);
+    vec3 up = abs(N.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    vec3 tangent = normalize(cross(up, N));
+    vec3 bitangent = cross(N, tangent);
+    return normalize(tangent * H.x + bitangent * H.y + N * H.z);
+}
+
+float distributionGGX(float NdotH, float roughness) {
+    float a = roughness * roughness;
+    float a2 = a * a;
+    float denom = NdotH * NdotH * (a2 - 1.0) + 1.0;
+    return a2 / max(HELIOS_PI * denom * denom, 1e-7);
+}
+
+void main() {
+    uvec3 gid = gl_GlobalInvocationID;
+    if (gid.x >= pc.size || gid.y >= pc.size || gid.z >= 6u) {
+        return;
+    }
+
+    vec2 uv01 = (vec2(gid.xy) + 0.5) / float(pc.size);
+    vec3 N = cubemapFaceDir(gid.z, uv01);
+    vec3 V = N; // Isotropic split-sum assumption
+
+    float roughness = clamp(pc.skyTint.w, 0.0, 1.0);
+    if (roughness <= 0.005) {
+        vec3 exactCol = sanitizeColor(textureLod(uSkyCube, N, 0.0).rgb, 48.0);
+        imageStore(uOutPrefilter, ivec3(gid.xyz), vec4(exactCol, 1.0));
+        return;
+    }
+
+    uint sampleCount = clamp(pc.sampleCount, 32u, 1024u);
+    vec2 srcSize = vec2(textureSize(uSkyCube, 0));
+    float saTexel = 4.0 * HELIOS_PI / max(6.0 * srcSize.x * srcSize.y, 1.0);
+
+    vec3 prefiltered = vec3(0.0);
+    float totalWeight = 0.0;
+
+    for (uint i = 0u; i < sampleCount; ++i) {
+        vec2 xi = hammersley(i, sampleCount);
+        vec3 H = importanceSampleGGX(xi, N, roughness);
+        vec3 L = normalize(2.0 * dot(V, H) * H - V);
+
+        float NdotL = max(dot(N, L), 0.0);
+        if (NdotL > 0.0) {
+            float NdotH = max(dot(N, H), 0.0);
+            float HdotV = max(dot(H, V), 0.0);
+            float D = distributionGGX(NdotH, roughness);
+            float pdf = max((D * NdotH) / max(4.0 * HdotV, 1e-5), 1e-5);
+            float saSample = 1.0 / (float(sampleCount) * pdf + 1e-4);
+            float mip = (roughness == 0.0) ? 0.0 : clamp(0.5 * log2(saSample / saTexel), 0.0, 7.0);
+
+            vec3 rad = min(textureLod(uSkyCube, L, mip).rgb, vec3(32.0));
+            prefiltered += rad * NdotL;
+            totalWeight += NdotL;
+        }
+    }
+
+    prefiltered /= max(totalWeight, 1e-4);
+    prefiltered = sanitizeColor(prefiltered, 48.0);
+    imageStore(uOutPrefilter, ivec3(gid.xyz), vec4(prefiltered, 1.0));
+}

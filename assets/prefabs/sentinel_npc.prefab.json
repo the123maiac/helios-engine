@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "engine": "Helios Engine",
+  "type": "prefab",
+  "rootId": 1,
+  "rootName": "SentinelNPC",
+  "entities": [
+    {
+      "id": 1,
+      "name": "SentinelNPC",
+      "transform": { "position": [0, 0, 0], "rotationDeg": [0, 0, 0], "scale": [1, 1, 1] },
+      "meshRenderer": { "meshName": "SentinelGuardian", "materialName": "AgedBronze", "castShadows": true, "visible": true },
+      "animator": { "clipName": "Walk", "speed": 1.0, "playing": true, "loop": true, "blendDuration": 0.25 },
+      "script": { "scriptPath": "assets/scripts/sentinel_patrol.luau", "enabled": true }
+    }
+  ]
+}

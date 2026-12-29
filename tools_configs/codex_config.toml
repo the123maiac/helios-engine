@@ -1,0 +1,12 @@
+# Helios Engine — OpenAI Codex CLI MCP template
+# Copy this section into ~/.codex/config.toml (or .codex/config.toml inside your workspace).
+# Do NOT commit personal overrides to user-global configs without reviewing paths.
+
+[mcp_servers.helios]
+command = "python"
+args = ["C:/Users/zecha/Downloads/breach thing/engine/tools/helios_mcp.py"]
+cwd = "C:/Users/zecha/Downloads/breach thing/engine"
+startup_timeout_sec = 20
+
+[mcp_servers.helios.env]
+PYTHONUNBUFFERED = "1"

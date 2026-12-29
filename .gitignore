@@ -1,0 +1,41 @@
+# Build & export outputs
+build/
+dist/
+out/
+*.exe
+*.dll
+*.lib
+*.exp
+*.obj
+*.pdb
+*.ilk
+*.spv
+
+# Runtime & editor local state
+.helios/
+imgui.ini
+*.log
+
+# Python caches
+**/__pycache__/
+*.py[cod]
+
+# Generated verification captures & scratch outputs
+tests/out_*.png
+tests/*_report.json
+tests/agent_*
+tests/live_ipc*
+tests/v3_*_batch.json
+tests/v3_*_report.json
+tests/v3_wb_*
+tests/prefab_*
+tests/custom_*
+tests/test_cli_scene.json
+tests/cli_*
+
+# Secrets & OS files
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini

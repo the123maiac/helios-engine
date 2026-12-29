@@ -1,0 +1,386 @@
+{
+  "avgFps": 136.22280883789063,
+  "avgFrameMs": 7.340914249420166,
+  "batchResults": [],
+  "blasCount": 28,
+  "camera": {
+    "fovDeg": 55.0,
+    "pitchDeg": -2.2918312549591064,
+    "pos": [
+      2.700000047683716,
+      3.25,
+      16.799999237060547
+    ],
+    "yawDeg": 7.448451042175293
+  },
+  "clusterCount": 754,
+  "cpuMs": 1.7862999439239502,
+  "culledClusters": 86,
+  "culledDrawCalls": 86,
+  "drawCalls": 668,
+  "engine": "Helios Engine",
+  "entityCount": 127,
+  "errorCount": 0,
+  "externalLayerErrors": 0,
+  "foliageInstances": 0,
+  "framesRendered": 90,
+  "gpuMs": 3.2562499046325684,
+  "gpuName": "Intel(R) Arc(TM) B580 Graphics",
+  "maxFrameMs": 300.039794921875,
+  "minFps": 3.3328912258148193,
+  "minFrameMs": 0.7350000143051147,
+  "mode": "demo",
+  "outputRes": [
+    1224,
+    751
+  ],
+  "p99Fps": 3.3328912258148193,
+  "p99FrameMs": 300.039794921875,
+  "passTimingsMs": [
+    {
+      "ms": 0.001041666604578495,
+      "name": "IBL Bake"
+    },
+    {
+      "ms": 0.0871874988079071,
+      "name": "Skinning + RT AS"
+    },
+    {
+      "ms": 0.027239583432674408,
+      "name": "Cluster + Cull"
+    },
+    {
+      "ms": 0.11421874910593033,
+      "name": "CSM Shadows"
+    },
+    {
+      "ms": 0.2607291638851166,
+      "name": "G-Buffer"
+    },
+    {
+      "ms": 0.03166666626930237,
+      "name": "Hi-Z Pyramid"
+    },
+    {
+      "ms": 0.17088541388511658,
+      "name": "GTAO"
+    },
+    {
+      "ms": 0.0011979166883975267,
+      "name": "RT Deferred Light"
+    },
+    {
+      "ms": 0.6573958396911621,
+      "name": "RT Denoise"
+    },
+    {
+      "ms": 0.08968749642372131,
+      "name": "Water + Dust"
+    },
+    {
+      "ms": 0.0022395832929760218,
+      "name": "Volumetric Fog"
+    },
+    {
+      "ms": 0.001145833288319409,
+      "name": "Helios TSR"
+    },
+    {
+      "ms": 0.0013541666558012366,
+      "name": "Auto-Exposure"
+    },
+    {
+      "ms": 0.049687497317790985,
+      "name": "Bloom"
+    },
+    {
+      "ms": 0.001145833288319409,
+      "name": "Composite + Tonemap"
+    },
+    {
+      "ms": 0.053854163736104965,
+      "name": "UI + Present"
+    }
+  ],
+  "recentLogs": [
+    {
+      "category": "App",
+      "level": "info",
+      "message": "Starting Helios Engine (Vulkan 1.3 + C++20)",
+      "t": 8e-07
+    },
+    {
+      "category": "Window",
+      "level": "info",
+      "message": "Created 'Helios Engine' (1920x1080)",
+      "t": 0.0699142
+    },
+    {
+      "category": "Vulkan",
+      "level": "info",
+      "message": "Features: indirectCount=true multiDraw=true descIdx=true bda=true rayQuery=true asScratchAlign=128 aniso=16x",
+      "t": 0.168854
+    },
+    {
+      "category": "Vulkan",
+      "level": "info",
+      "message": "Initialized Vulkan 1.3 on 'Intel(R) Arc(TM) B580 Graphics' (validation=false, timestamps=true, dynamicRes-ready)",
+      "t": 0.2586807
+    },
+    {
+      "category": "RayTracing",
+      "level": "info",
+      "message": "Hardware Ray Tracing ready (VK_KHR_ray_query + AS, scratchAlign=128B)",
+      "t": 0.3143691
+    },
+    {
+      "category": "Renderer",
+      "level": "info",
+      "message": "Helios 3.0 Renderer initialized (1920x1080, RT=true, VRAM=685.8 MB)",
+      "t": 0.352548
+    },
+    {
+      "category": "Physics",
+      "level": "info",
+      "message": "Jolt Physics v5.1.0 initialized (3 worker threads, HeightField/Joints/Buoyancy enabled).",
+      "t": 0.3532407
+    },
+    {
+      "category": "Audio",
+      "level": "info",
+      "message": "miniaudio 0.11.21 initialized (7 procedural clips @ 48000 Hz, stereo reverb + occlusion).",
+      "t": 0.4320953
+    },
+    {
+      "category": "Luau",
+      "level": "info",
+      "message": "Luau scripting VM initialized (sandboxed, v3 API + hot-reload).",
+      "t": 0.432227
+    },
+    {
+      "category": "Animation",
+      "level": "info",
+      "message": "Built SentinelGuardian rig (13 bones, 504 vertices, 3 clips).",
+      "t": 0.956088
+    },
+    {
+      "category": "Assets",
+      "level": "info",
+      "message": "Generated 40 procedural meshes, 20 materials, 31 PBR textures, 3 animations in 523.9 ms.",
+      "t": 0.956121
+    },
+    {
+      "category": "Scene",
+      "level": "info",
+      "message": "Built 'Sunlit Ancient Temple Courtyard' with 127 entities.",
+      "t": 0.9563868
+    },
+    {
+      "category": "Editor",
+      "level": "info",
+      "message": "Helios EditorUI initialized (assets root: assets)",
+      "t": 1.0788391
+    },
+    {
+      "category": "App",
+      "level": "info",
+      "message": "Initialized successfully on 'Intel(R) Arc(TM) B580 Graphics' (RT=supported: 127 entities, 40 meshes, 20 materials, 31 textures, 3 anims)",
+      "t": 1.0788595
+    },
+    {
+      "category": "Renderer",
+      "level": "info",
+      "message": "Saved screenshot 'tests/out_v3_demo_rt.png' (1920x1080)",
+      "t": 1.7445184
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "========================================================",
+      "t": 1.7522215
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "GPU: Intel(R) Arc(TM) B580 Graphics",
+      "t": 1.7522646
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Frames: 90 | Output: 1224x751 | Render: 1224x751",
+      "t": 1.7522748
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Avg FPS: 136.22 | Avg Frame: 7.34 ms | Min: 0.74 ms | P99: 300.04 ms | Max: 300.04 ms",
+      "t": 1.7522885
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "Last Frame CPU: 1.79 ms | GPU: 3.26 ms | DrawCalls: 668 (Culled: 86) | Tris: 90508 | Entities: 127 | VRAM: 670.5 MB",
+      "t": 1.7522954
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass IBL Bake                : 0.001 ms",
+      "t": 1.7523256
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Skinning + RT AS        : 0.087 ms",
+      "t": 1.7523324
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Cluster + Cull          : 0.027 ms",
+      "t": 1.7523358
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass CSM Shadows             : 0.114 ms",
+      "t": 1.7523398
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass G-Buffer                : 0.261 ms",
+      "t": 1.7523434
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Hi-Z Pyramid            : 0.032 ms",
+      "t": 1.7523482
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass GTAO                    : 0.171 ms",
+      "t": 1.7523512
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass RT Deferred Light       : 0.001 ms",
+      "t": 1.7523554
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass RT Denoise              : 0.657 ms",
+      "t": 1.7523588
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Water + Dust            : 0.090 ms",
+      "t": 1.7523627
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Volumetric Fog          : 0.002 ms",
+      "t": 1.7523656
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Helios TSR              : 0.001 ms",
+      "t": 1.7523692
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Auto-Exposure           : 0.001 ms",
+      "t": 1.752375
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Bloom                   : 0.050 ms",
+      "t": 1.7523786
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass Composite + Tonemap     : 0.001 ms",
+      "t": 1.7523825
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "  Pass UI + Present            : 0.054 ms",
+      "t": 1.7523862
+    },
+    {
+      "category": "Benchmark",
+      "level": "info",
+      "message": "========================================================",
+      "t": 1.7523892
+    }
+  ],
+  "renderRes": [
+    1224,
+    751
+  ],
+  "renderSettings": {
+    "autoExposure": true,
+    "bloomIntensity": 0.1599999964237213,
+    "clusteredLighting": true,
+    "dustEnabled": true,
+    "dynamicRes": false,
+    "exposureBias": 0.0,
+    "fogDensity": 0.006800000090152025,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.18000000715255737,
+    "foliageEnabled": true,
+    "gtaoStrength": 1.0,
+    "iblEnabled": true,
+    "meshletCulling": true,
+    "qualityPreset": 2,
+    "rayTracingEnabled": true,
+    "renderScale": 1.0,
+    "rtGi": true,
+    "rtReflections": true,
+    "rtShadows": true,
+    "shadowsEnabled": true,
+    "showDebugBounds": false,
+    "skyTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "ssgiStrength": 0.6800000071525574,
+    "ssrStrength": 0.8799999952316284,
+    "sunAzimuth": 248.0,
+    "sunIntensity": 12.800000190734863,
+    "taaEnabled": true,
+    "targetFps": 60.0,
+    "timeOfDay": 8.199999809265137,
+    "tonemapMode": 0,
+    "upscalerMode": 1,
+    "volumetricIntensity": 0.7799999713897705,
+    "vsync": false,
+    "waterLevel": -0.18000000715255737,
+    "windDirectionDeg": 35.0,
+    "windSpeed": 1.0,
+    "wireframe": false
+  },
+  "rtEnabled": true,
+  "rtSupported": true,
+  "scenePath": "assets/scenes/temple_courtyard.json",
+  "screenshotPath": "tests/out_v3_demo_rt.png",
+  "skinnedEntities": 0,
+  "tlasInstances": 110,
+  "triangleCount": 90508,
+  "validationErrors": 0,
+  "vramUsedMB": 670.52197265625,
+  "warningCount": 0
+}

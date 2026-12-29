@@ -1,0 +1,78 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine 3.0 - Compute Linear-Blend Vertex Skinning Pre-Pass
+// Deforms rest vertices (48B GpuRestVertex) with up to 4 bone weights/indices
+// into dynamic MegaVertexBuffer slices used by CSM, G-Buffer & RT BLAS/TLAS!
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+#include "common/common.glsl"
+
+layout(set = 0, binding = 0, std430) readonly buffer RestVertBuffer {
+    GpuRestVertex uRestVerts[];
+};
+
+layout(set = 0, binding = 1, std430) readonly buffer SkinAttrBuffer {
+    GpuSkinVertex uSkinAttrs[];
+};
+
+layout(set = 0, binding = 2, std430) readonly buffer BoneMatBuffer {
+    mat4 uBoneMatrices[];
+};
+
+layout(set = 0, binding = 3, std430) writeonly buffer OutVertBuffer {
+    GpuRestVertex uOutVerts[];
+};
+
+layout(push_constant) uniform SkinningPush {
+    uint vertexCount;
+    uint restVertexOffset;
+    uint skinAttrOffset;
+    uint boneOffset;
+    uint dstVertexOffset;
+    uint boneCount;
+    uint pad0;
+    uint pad1;
+} pc;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= pc.vertexCount) {
+        return;
+    }
+
+    GpuRestVertex rv = uRestVerts[pc.restVertexOffset + i];
+    GpuSkinVertex sv = uSkinAttrs[pc.skinAttrOffset + i];
+
+    vec3 pos = rv.v0.xyz;
+    vec3 nrm = vec3(rv.v0.w, rv.v1.x, rv.v1.y);
+    vec2 uv  = rv.v1.zw;
+    vec4 tan = rv.v2;
+
+    float wSum = sv.weights.x + sv.weights.y + sv.weights.z + sv.weights.w;
+    vec4 w = (wSum > 1e-5) ? (sv.weights / wSum) : vec4(1.0, 0.0, 0.0, 0.0);
+
+    mat4 skin = mat4(0.0);
+    if (pc.boneCount > 0u) {
+        uint maxB = pc.boneCount - 1u;
+        skin += uBoneMatrices[pc.boneOffset + min(sv.joints.x, maxB)] * w.x;
+        skin += uBoneMatrices[pc.boneOffset + min(sv.joints.y, maxB)] * w.y;
+        skin += uBoneMatrices[pc.boneOffset + min(sv.joints.z, maxB)] * w.z;
+        skin += uBoneMatrices[pc.boneOffset + min(sv.joints.w, maxB)] * w.w;
+    } else {
+        skin = mat4(1.0);
+    }
+
+    vec3 dPos = (skin * vec4(pos, 1.0)).xyz;
+    mat3 s3 = mat3(skin);
+    vec3 dNrm = safeNormalize(s3 * nrm, vec3(0.0, 1.0, 0.0));
+    vec3 dTan = safeNormalize(s3 * tan.xyz, vec3(1.0, 0.0, 0.0));
+
+    GpuRestVertex ov;
+    ov.v0 = vec4(dPos, dNrm.x);
+    ov.v1 = vec4(dNrm.y, dNrm.z, uv.x, uv.y);
+    ov.v2 = vec4(dTan, tan.w);
+    uOutVerts[pc.dstVertexOffset + i] = ov;
+}

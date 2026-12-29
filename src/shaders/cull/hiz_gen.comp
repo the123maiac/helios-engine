@@ -1,0 +1,70 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - Hierarchical-Z (Hi-Z) MAX-Depth Pyramid Generator
+// Standard Vulkan depth [0=near, 1=far], so MAX gives conservative farthest Z
+// in each mip cell for occlusion culling without false-culling thin pillars!
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D uSrcDepth;
+layout(set = 0, binding = 1, r32f) uniform writeonly image2D uDstHiZ;
+
+layout(push_constant) uniform HiZPush {
+    vec2 srcSize;
+    vec2 dstSize;
+    uint srcMip;
+    uint isFirstPass;
+} pc;
+
+void main() {
+    ivec2 dstCoord = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dstDim = ivec2(pc.dstSize);
+    if (dstCoord.x >= dstDim.x || dstCoord.y >= dstDim.y) {
+        return;
+    }
+
+    ivec2 srcDim = max(ivec2(pc.srcSize), ivec2(1));
+    ivec2 maxSrc = srcDim - ivec2(1);
+
+    if (pc.isFirstPass != 0u) {
+        // First pass: copy/downsample full-res D32_SFLOAT depth into Hi-Z mip 0
+        vec2 uv0 = (vec2(dstCoord) + 0.5) / vec2(dstDim);
+        ivec2 base = clamp(ivec2(uv0 * vec2(srcDim)), ivec2(0), maxSrc);
+        float d0 = texelFetch(uSrcDepth, base, 0).r;
+        float maxD = d0;
+        if (srcDim.x > dstDim.x || srcDim.y > dstDim.y) {
+            float d1 = texelFetch(uSrcDepth, clamp(base + ivec2(1, 0), ivec2(0), maxSrc), 0).r;
+            float d2 = texelFetch(uSrcDepth, clamp(base + ivec2(0, 1), ivec2(0), maxSrc), 0).r;
+            float d3 = texelFetch(uSrcDepth, clamp(base + ivec2(1, 1), ivec2(0), maxSrc), 0).r;
+            maxD = max(max(d0, d1), max(d2, d3));
+        }
+        imageStore(uDstHiZ, dstCoord, vec4(clamp(maxD, 0.0, 1.0), 0.0, 0.0, 0.0));
+        return;
+    }
+
+    // Subsequent passes: conservative MAX-reduction (handles odd sizes by reading extra texel)
+    ivec2 base = dstCoord * 2;
+    float d00 = texelFetch(uSrcDepth, clamp(base + ivec2(0, 0), ivec2(0), maxSrc), 0).r;
+    float d10 = texelFetch(uSrcDepth, clamp(base + ivec2(1, 0), ivec2(0), maxSrc), 0).r;
+    float d01 = texelFetch(uSrcDepth, clamp(base + ivec2(0, 1), ivec2(0), maxSrc), 0).r;
+    float d11 = texelFetch(uSrcDepth, clamp(base + ivec2(1, 1), ivec2(0), maxSrc), 0).r;
+    float maxD = max(max(d00, d10), max(d01, d11));
+
+    bool oddX = (srcDim.x & 1) != 0 && (base.x + 2 < srcDim.x);
+    bool oddY = (srcDim.y & 1) != 0 && (base.y + 2 < srcDim.y);
+    if (oddX) {
+        maxD = max(maxD, texelFetch(uSrcDepth, clamp(base + ivec2(2, 0), ivec2(0), maxSrc), 0).r);
+        maxD = max(maxD, texelFetch(uSrcDepth, clamp(base + ivec2(2, 1), ivec2(0), maxSrc), 0).r);
+    }
+    if (oddY) {
+        maxD = max(maxD, texelFetch(uSrcDepth, clamp(base + ivec2(0, 2), ivec2(0), maxSrc), 0).r);
+        maxD = max(maxD, texelFetch(uSrcDepth, clamp(base + ivec2(1, 2), ivec2(0), maxSrc), 0).r);
+    }
+    if (oddX && oddY) {
+        maxD = max(maxD, texelFetch(uSrcDepth, clamp(base + ivec2(2, 2), ivec2(0), maxSrc), 0).r);
+    }
+
+    imageStore(uDstHiZ, dstCoord, vec4(clamp(maxD, 0.0, 1.0), 0.0, 0.0, 0.0));
+}

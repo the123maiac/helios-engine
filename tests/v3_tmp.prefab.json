@@ -1,0 +1,51 @@
+{
+  "engine": "Helios Engine",
+  "entities": [
+    {
+      "id": 154,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "GildedBronze",
+        "meshName": "Cube",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "UndoTestCube",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  ],
+  "rootId": 154,
+  "rootName": "UndoTestCube",
+  "type": "prefab",
+  "version": 1
+}

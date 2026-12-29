@@ -1,0 +1,158 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - Half-Res Volumetric Fog & Sunlight God-Rays Compute Pass
+// Ray-marches exponential height fog with Henyey-Greenstein phase sunlight
+// visibility across shadow cascades + warm local brazier point-light glow.
+// Output: rgb = in-scattered HDR radiance, a = transmittance.
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/globals.glsl"
+#include "common/pbr.glsl"
+
+layout(set = 3, binding = 0) uniform sampler2D uDepth;
+layout(set = 3, binding = 1, rgba16f) uniform writeonly image2D uOutFog;
+
+layout(push_constant) uniform VolumetricPush {
+    vec2 invSize;
+    uint frameIndex;
+    uint steps;
+    float density;
+    float heightFalloff;
+    float intensity;
+    float maxDistance;
+} pc;
+
+float henyeyGreenstein(float cosTheta, float g) {
+    float g2 = g * g;
+    float denom = max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4);
+    return (1.0 - g2) / (4.0 * HELIOS_PI * pow(denom, 1.5));
+}
+
+float sampleSunShadowFast(vec3 worldPos, float viewDepth) {
+    vec4 splits = uFrame.cascadeSplits;
+    int cIdx = 0;
+    if (viewDepth > splits.z) cIdx = 3;
+    else if (viewDepth > splits.y) cIdx = 2;
+    else if (viewDepth > splits.x) cIdx = 1;
+
+    vec4 lc = uFrame.cascadeViewProj[cIdx] * vec4(worldPos, 1.0);
+    vec3 proj = lc.xyz / max(lc.w, 1e-6);
+    proj.xy = proj.xy * 0.5 + 0.5;
+    if (proj.x <= 0.0 || proj.x >= 1.0 || proj.y <= 0.0 || proj.y >= 1.0 || proj.z <= 0.0 || proj.z >= 1.0) {
+        return 1.0;
+    }
+    float sd = textureLod(uShadowMap, vec3(proj.xy, float(cIdx)), 0.0).r;
+    return (sd >= proj.z - 0.0018) ? 1.0 : 0.0;
+}
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dim = ivec2(round(1.0 / max(pc.invSize, vec2(1e-6))));
+    if (gid.x >= dim.x || gid.y >= dim.y) {
+        return;
+    }
+
+    if ((uFrame.flags & HELIOS_FLAG_FOG) == 0u || pc.density <= 1e-6 || pc.intensity <= 1e-5) {
+        imageStore(uOutFog, gid, vec4(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+
+    vec2 uv = (vec2(gid) + 0.5) * pc.invSize;
+    float depthRaw = textureLod(uDepth, uv, 0.0).r;
+    bool isSky = depthRaw >= 0.99995;
+
+    vec3 ro = uFrame.cameraPos.xyz;
+    vec3 targetWorld = worldPosFromDepth(uv, isSky ? 1.0 : depthRaw, uFrame.invViewProj);
+    vec3 rayVec = targetWorld - ro;
+    float fullDist = length(rayVec);
+    vec3 rd = rayVec / max(fullDist, 1e-5);
+
+    float maxDist = clamp(pc.maxDistance, 20.0, 200.0);
+    float marchDist = min(fullDist, maxDist);
+
+    uint steps = clamp(pc.steps, 8u, 32u);
+    float dt = marchDist / float(steps);
+    float jitter = interleavedGradientNoise(vec2(gid), float(pc.frameIndex & 31u));
+
+    vec3 sunL = safeNormalize(uFrame.sunDir.xyz, vec3(0.4, 0.6, 0.6));
+    float sunHorizon = smoothstep(-0.08, 0.14, sunL.y);
+    float cosTheta = dot(rd, sunL);
+    float phaseSun = henyeyGreenstein(cosTheta, 0.72);
+    // Concentrate vivid golden energy tightly along sun shafts instead of washing shadows milky
+    float sunPhase = mix(0.08, phaseSun * 1.65, 0.85);
+
+    vec3 sunRad = max(uFrame.sunColor.rgb, vec3(0.0)) * max(uFrame.sunDir.w, 0.0) * sunHorizon;
+    // Cool-tinted distant aerial perspective avoids the beige/grey milk veil over shadows & hills
+    vec3 skyAmb = textureLod(uIrradianceCube, vec3(0.0, 1.0, 0.0), 0.0).rgb * max(uFrame.exposureParams.w, 0.25);
+    vec3 ambientFogCol = skyAmb * vec3(0.76, 0.90, 1.18) * 0.075;
+
+    float heightFalloff = max(pc.heightFalloff, 0.03);
+    float baseDensity = pc.density * 0.44;
+    float scattering = pc.intensity * 1.25;
+
+    vec3 inScatter = vec3(0.0);
+    float transmittance = 1.0;
+
+    uint lightCount = min(uFrame.lightCount, 64u);
+
+    for (uint i = 0u; i < steps; ++i) {
+        float t = (float(i) + jitter) * dt;
+        vec3 p = ro + rd * t;
+
+        // Height-exponential atmospheric haze anchored gently around courtyard floor
+        float h = max(p.y - uFrame.skyTint.w, 0.0);
+        float localDensity = baseDensity * exp(-h * heightFalloff);
+        if (localDensity < 1e-6) {
+            continue;
+        }
+
+        // Direct sunlit god-ray visibility
+        vec3 stepLight = ambientFogCol;
+        if (sunHorizon > 0.005) {
+            float shadow = 1.0;
+            if ((uFrame.flags & HELIOS_FLAG_SHADOWS) != 0u) {
+                float viewDepth = max(-(uFrame.view * vec4(p, 1.0)).z, 0.0);
+                shadow = sampleSunShadowFast(p, viewDepth);
+            }
+            stepLight += sunRad * shadow * sunPhase * scattering;
+        }
+
+        // Warm local scattering halos around glowing braziers & relics
+        for (uint li = 0u; li < lightCount; ++li) {
+            GpuLight lt = uLights[li];
+            int lType = int(round(lt.positionType.w));
+            if (lType != HELIOS_LIGHT_POINT) {
+                continue;
+            }
+            vec3 toL = lt.positionType.xyz - p;
+            float d2 = dot(toL, toL);
+            float range = min(lt.directionRange.w, 12.0);
+            if (d2 < range * range) {
+                float d = sqrt(max(d2, 1e-4));
+                float att = lightDistanceAttenuation(d, range);
+                stepLight += max(lt.colorIntensity.rgb, vec3(0.0)) * lt.colorIntensity.w * att * 0.16;
+            }
+        }
+
+        float stepExtinction = localDensity * dt;
+        float stepTrans = exp(-stepExtinction);
+        inScatter += transmittance * stepLight * (1.0 - stepTrans);
+        transmittance *= stepTrans;
+        if (transmittance < 0.05) {
+            break;
+        }
+    }
+
+    // Subtle crisp blue-shifted horizon perspective for sky pixels (zero milky washout)
+    if (isSky) {
+        float horizonHaze = exp(-max(rd.y, 0.0) * 14.0) * clamp(pc.density * 10.0, 0.0, 0.14);
+        vec3 hazeCol = sunRad * sunPhase * 0.04 + ambientFogCol * 1.15;
+        inScatter += transmittance * hazeCol * horizonHaze;
+        transmittance *= (1.0 - horizonHaze * 0.18);
+    }
+
+    imageStore(uOutFog, gid, vec4(sanitizeColor(inScatter, 12.0), clamp(transmittance, 0.0, 1.0)));
+}

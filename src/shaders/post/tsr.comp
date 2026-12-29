@@ -1,0 +1,180 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine 3.0 - Helios TSR Temporal Super-Resolution Upscaler & CAS
+// True render-res -> output-res upscaling:
+//   mode 0: Native/TAA resolve
+//   mode 1: Helios TSR (Catmull-Rom bicubic history + 3x3 closest-depth velocity
+//           dilation + YCoCg variance clipping + Karis weight + RCAS sharpen)
+//   mode 2: AMD FidelityFX-style CAS spatial upsample + sharpen (zero ghosting)
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/globals.glsl"
+
+layout(set = 3, binding = 0) uniform sampler2D uCurrentHdr; // renderRes
+layout(set = 3, binding = 1) uniform sampler2D uHistoryHdr; // outputRes
+layout(set = 3, binding = 2) uniform sampler2D uMotion;     // renderRes
+layout(set = 3, binding = 3) uniform sampler2D uDepth;      // renderRes
+layout(set = 3, binding = 4, rgba16f) uniform writeonly image2D uOutHdr; // outputRes
+
+layout(push_constant) uniform TsrPush {
+    vec2 renderInvSize;
+    vec2 outputInvSize;
+    uint resetHistory;
+    uint upscalerMode; // 0 = Native/TAA, 1 = Helios TSR, 2 = CAS
+    float sharpness;
+    float blendFactor;
+} pc;
+
+float karisWeight(vec3 c) {
+    float l = dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
+    return 1.0 / (1.0 + l);
+}
+
+vec3 sampleCatmullRom(sampler2D tex, vec2 uv, vec2 texSize, vec2 invSize) {
+    vec2 samplePos = uv * texSize;
+    vec2 tc = floor(samplePos - 0.5) + 0.5;
+    vec2 f = samplePos - tc;
+    vec2 f2 = f * f;
+    vec2 f3 = f2 * f;
+
+    vec2 w0 = f2 - 0.5 * (f3 + f);
+    vec2 w1 = 1.5 * f3 - 2.5 * f2 + 1.0;
+    vec2 w3 = 0.5 * (f3 - f2);
+    vec2 w2 = 1.0 - w0 - w1 - w3;
+
+    vec2 w12 = w1 + w2;
+    vec2 tc0  = (tc - 1.0) * invSize;
+    vec2 tc3  = (tc + 2.0) * invSize;
+    vec2 tc12 = (tc + w2 / max(w12, vec2(1e-5))) * invSize;
+
+    vec3 res = vec3(0.0);
+    res += textureLod(tex, clamp(vec2(tc12.x, tc0.y),  vec2(0.0), vec2(1.0)), 0.0).rgb * (w12.x * w0.y);
+    res += textureLod(tex, clamp(vec2(tc0.x,  tc12.y), vec2(0.0), vec2(1.0)), 0.0).rgb * (w0.x  * w12.y);
+    res += textureLod(tex, clamp(vec2(tc12.x, tc12.y), vec2(0.0), vec2(1.0)), 0.0).rgb * (w12.x * w12.y);
+    res += textureLod(tex, clamp(vec2(tc3.x,  tc12.y), vec2(0.0), vec2(1.0)), 0.0).rgb * (w3.x  * w12.y);
+    res += textureLod(tex, clamp(vec2(tc12.x, tc3.y),  vec2(0.0), vec2(1.0)), 0.0).rgb * (w12.x * w3.y);
+
+    float wSum = (w12.x * w0.y) + (w0.x * w12.y) + (w12.x * w12.y) + (w3.x * w12.y) + (w12.x * w3.y);
+    return max(res / max(wSum, 1e-4), vec3(0.0));
+}
+
+vec3 clipAABB(vec3 boxMin, vec3 boxMax, vec3 history) {
+    vec3 center = 0.5 * (boxMax + boxMin);
+    vec3 extent = 0.5 * (boxMax - boxMin) + vec3(1e-5);
+    vec3 vClip = history - center;
+    float ma = max3(abs(vClip / extent));
+    return (ma > 1.0) ? (center + vClip / ma) : history;
+}
+
+// Contrast-Adaptive Sharpening (CAS) filter operating on HDR cross neighborhood.
+vec3 applyCAS(vec3 c, vec3 n, vec3 s, vec3 w, vec3 e, float sharpness) {
+    vec3 minRGB = min(min(n, s), min(min(w, e), c));
+    vec3 maxRGB = max(max(n, s), max(max(w, e), c));
+    vec3 amp = clamp(min(minRGB, max(2.0 - maxRGB, vec3(0.0))) / max(maxRGB, vec3(1e-4)), vec3(0.0), vec3(1.0));
+    amp = sqrt(amp);
+    float peak = -1.0 / mix(8.0, 5.0, clamp(sharpness, 0.0, 1.0));
+    vec3 wt = amp * peak;
+    vec3 res = (c + (n + s + w + e) * wt) / max(vec3(1.0) + 4.0 * wt, vec3(1e-4));
+    return clamp(res, minRGB * 0.92, maxRGB * 1.08);
+}
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    vec2 outSize = round(1.0 / max(pc.outputInvSize, vec2(1e-6)));
+    ivec2 outDim = ivec2(outSize);
+    if (gid.x >= outDim.x || gid.y >= outDim.y) {
+        return;
+    }
+
+    vec2 renderSize = round(1.0 / max(pc.renderInvSize, vec2(1e-6)));
+    vec2 uv = (vec2(gid) + 0.5) * pc.outputInvSize;
+
+    // Bicubic upsampled current frame sample (un-jittered slightly toward center UV)
+    vec2 jitterUv = (pc.upscalerMode == 1u) ? (uv - uFrame.jitter.xy * 0.5) : uv;
+    jitterUv = clamp(jitterUv, vec2(0.0), vec2(1.0));
+    vec3 curr = sanitizeColor(sampleCatmullRom(uCurrentHdr, jitterUv, renderSize, pc.renderInvSize), 64.0);
+
+    vec3 nTop   = sanitizeColor(textureLod(uCurrentHdr, clamp(uv + vec2(0.0, -pc.renderInvSize.y), vec2(0.0), vec2(1.0)), 0.0).rgb, 64.0);
+    vec3 nBot   = sanitizeColor(textureLod(uCurrentHdr, clamp(uv + vec2(0.0,  pc.renderInvSize.y), vec2(0.0), vec2(1.0)), 0.0).rgb, 64.0);
+    vec3 nLeft  = sanitizeColor(textureLod(uCurrentHdr, clamp(uv + vec2(-pc.renderInvSize.x, 0.0), vec2(0.0), vec2(1.0)), 0.0).rgb, 64.0);
+    vec3 nRight = sanitizeColor(textureLod(uCurrentHdr, clamp(uv + vec2( pc.renderInvSize.x, 0.0), vec2(0.0), vec2(1.0)), 0.0).rgb, 64.0);
+
+    // Spatial-only CAS mode or hard reset
+    if (pc.upscalerMode == 2u) {
+        vec3 cas = applyCAS(curr, nTop, nBot, nLeft, nRight, max(pc.sharpness, 0.45));
+        imageStore(uOutHdr, gid, vec4(sanitizeColor(cas, 64.0), 1.0));
+        return;
+    }
+
+    if (pc.resetHistory != 0u) {
+        imageStore(uOutHdr, gid, vec4(curr, 1.0));
+        return;
+    }
+
+    // 1. 3x3 closest-depth velocity dilation + YCoCg neighborhood moments (renderRes)
+    float closestDepth = 1.0;
+    vec2 closestUv = uv;
+    vec3 m1 = vec3(0.0);
+    vec3 m2 = vec3(0.0);
+    vec3 cMin = vec3(1e9);
+    vec3 cMax = vec3(-1e9);
+
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            vec2 suv = clamp(uv + vec2(float(x), float(y)) * pc.renderInvSize, vec2(0.0), vec2(1.0));
+            float d = textureLod(uDepth, suv, 0.0).r;
+            if (d < closestDepth) {
+                closestDepth = d;
+                closestUv = suv;
+            }
+            vec3 s = sanitizeColor(textureLod(uCurrentHdr, suv, 0.0).rgb, 64.0);
+            vec3 ycc = rgbToYCoCg(s);
+            m1 += ycc;
+            m2 += ycc * ycc;
+            cMin = min(cMin, ycc);
+            cMax = max(cMax, ycc);
+        }
+    }
+
+    vec2 motion = textureLod(uMotion, closestUv, 0.0).rg;
+    vec2 prevUv = uv - motion;
+    if (prevUv.x < 0.0 || prevUv.x > 1.0 || prevUv.y < 0.0 || prevUv.y > 1.0) {
+        imageStore(uOutHdr, gid, vec4(curr, 1.0));
+        return;
+    }
+
+    // 2. Bicubic Catmull-Rom output-res history sample
+    vec3 history = sanitizeColor(sampleCatmullRom(uHistoryHdr, prevUv, outSize, pc.outputInvSize), 64.0);
+
+    // 3. YCoCg variance box clipping (slightly wider in TSR mode to accumulate sub-pixel detail)
+    const float inv9 = 1.0 / 9.0;
+    vec3 mu = m1 * inv9;
+    vec3 sigma = sqrt(max(m2 * inv9 - mu * mu, vec3(0.0)));
+    float speed = length(motion * outSize);
+    float gammaStatic = (pc.upscalerMode == 1u) ? 1.50 : 1.32;
+    float gamma = mix(gammaStatic, 0.90, clamp(speed * 0.14, 0.0, 1.0));
+    vec3 clampedHist = ycocgToRgb(clipAABB(max(cMin, mu - sigma * gamma), min(cMax, mu + sigma * gamma), rgbToYCoCg(history)));
+
+    // 4. Velocity-adaptive Karis-weighted accumulation
+    float baseAlpha = clamp(pc.blendFactor, 0.04, 0.35);
+    float upscaleRatio = clamp(outSize.x / max(renderSize.x, 1.0), 1.0, 2.0);
+    // Lower alpha when upscaling lets jittered sub-pixel samples converge to native-like clarity!
+    if (pc.upscalerMode == 1u && upscaleRatio > 1.05) {
+        baseAlpha = mix(baseAlpha, 0.065, clamp(upscaleRatio - 1.0, 0.0, 1.0));
+    }
+    float alpha = mix(baseAlpha, 0.38, clamp(speed * 0.08, 0.0, 1.0));
+
+    float wc = karisWeight(curr) * alpha;
+    float wh = karisWeight(clampedHist) * (1.0 - alpha);
+    vec3 resolved = (curr * wc + clampedHist * wh) / max(wc + wh, 1e-5);
+
+    // 5. Crisp HDR CAS sharpening tailored for TSR clarity without halos
+    if (pc.sharpness > 0.001) {
+        resolved = applyCAS(resolved, nTop, nBot, nLeft, nRight, pc.sharpness);
+    }
+
+    imageStore(uOutHdr, gid, vec4(sanitizeColor(resolved, 64.0), 1.0));
+}

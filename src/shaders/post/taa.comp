@@ -1,0 +1,173 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - High-Quality Temporal Anti-Aliasing (TAA)
+// Features:
+//   - 3x3 closest-depth velocity dilation
+//   - 5-tap Catmull-Rom bicubic history sampling
+//   - YCoCg mean/stddev variance clipping
+//   - Disocclusion / screen-bounds rejection
+//   - Optional mild RCAS-style sharpening
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/globals.glsl"
+
+layout(set = 3, binding = 0) uniform sampler2D uCurrentHdr;
+layout(set = 3, binding = 1) uniform sampler2D uHistoryHdr;
+layout(set = 3, binding = 2) uniform sampler2D uMotion;
+layout(set = 3, binding = 3) uniform sampler2D uDepth;
+layout(set = 3, binding = 4, rgba16f) uniform writeonly image2D uOutHdr;
+
+layout(push_constant) uniform TaaPush {
+    vec2 invSize;
+    uint resetHistory;
+    uint enabled;
+    float sharpness;
+    float blendFactor;
+    float pad0;
+    float pad1;
+} pc;
+
+// Karis tone-weight compresses HDR spikes so single bright highlights don't flicker.
+float karisWeight(vec3 c) {
+    float l = dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
+    return 1.0 / (1.0 + l);
+}
+
+// 5-tap Catmull-Rom bicubic filter (Filmic SMAA / Jorge Jimenez) for crisp history.
+vec3 sampleHistoryCatmullRom(vec2 uv, vec2 texSize, vec2 invSize) {
+    vec2 samplePos = uv * texSize;
+    vec2 tc = floor(samplePos - 0.5) + 0.5;
+    vec2 f = samplePos - tc;
+    vec2 f2 = f * f;
+    vec2 f3 = f2 * f;
+
+    vec2 w0 = f2 - 0.5 * (f3 + f);
+    vec2 w1 = 1.5 * f3 - 2.5 * f2 + 1.0;
+    vec2 w3 = 0.5 * (f3 - f2);
+    vec2 w2 = 1.0 - w0 - w1 - w3;
+
+    vec2 w12 = w1 + w2;
+    vec2 tc0 = (tc - 1.0) * invSize;
+    vec2 tc3 = (tc + 2.0) * invSize;
+    vec2 tc12 = (tc + w2 / max(w12, vec2(1e-5))) * invSize;
+
+    vec3 result = vec3(0.0);
+    result += textureLod(uHistoryHdr, clamp(vec2(tc12.x, tc0.y),  vec2(0.0), vec2(1.0)), 0.0).rgb * (w12.x * w0.y);
+    result += textureLod(uHistoryHdr, clamp(vec2(tc0.x,  tc12.y), vec2(0.0), vec2(1.0)), 0.0).rgb * (w0.x  * w12.y);
+    result += textureLod(uHistoryHdr, clamp(vec2(tc12.x, tc12.y), vec2(0.0), vec2(1.0)), 0.0).rgb * (w12.x * w12.y);
+    result += textureLod(uHistoryHdr, clamp(vec2(tc3.x,  tc12.y), vec2(0.0), vec2(1.0)), 0.0).rgb * (w3.x  * w12.y);
+    result += textureLod(uHistoryHdr, clamp(vec2(tc12.x, tc3.y),  vec2(0.0), vec2(1.0)), 0.0).rgb * (w12.x * w3.y);
+
+    float wSum = (w12.x * w0.y) + (w0.x * w12.y) + (w12.x * w12.y) + (w3.x * w12.y) + (w12.x * w3.y);
+    return max(result / max(wSum, 1e-4), vec3(0.0));
+}
+
+// Clip history toward center along box segment in YCoCg space (less color-shift than clamp).
+vec3 clipAABB(vec3 boxMin, vec3 boxMax, vec3 history) {
+    vec3 center = 0.5 * (boxMax + boxMin);
+    vec3 extent = 0.5 * (boxMax - boxMin) + vec3(1e-5);
+    vec3 vClip = history - center;
+    vec3 vUnit = vClip / extent;
+    vec3 aUnit = abs(vUnit);
+    float ma = max3(aUnit);
+    if (ma > 1.0) {
+        return center + vClip / ma;
+    }
+    return history;
+}
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    vec2 texSize = round(1.0 / max(pc.invSize, vec2(1e-6)));
+    ivec2 dim = ivec2(texSize);
+    if (gid.x >= dim.x || gid.y >= dim.y) {
+        return;
+    }
+
+    vec2 uv = (vec2(gid) + 0.5) * pc.invSize;
+    vec3 curr = sanitizeColor(textureLod(uCurrentHdr, uv, 0.0).rgb, 64.0);
+
+    if (pc.enabled == 0u || pc.resetHistory != 0u) {
+        imageStore(uOutHdr, gid, vec4(curr, 1.0));
+        return;
+    }
+
+    // 1. 3x3 closest-depth velocity dilation + YCoCg neighborhood moments
+    float closestDepth = 1.0;
+    vec2 closestUv = uv;
+    vec3 m1 = vec3(0.0);
+    vec3 m2 = vec3(0.0);
+    vec3 cMin = vec3(1e9);
+    vec3 cMax = vec3(-1e9);
+
+    vec3 nTop = curr, nBot = curr, nLeft = curr, nRight = curr;
+
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            vec2 suv = clamp(uv + vec2(float(x), float(y)) * pc.invSize, vec2(0.0), vec2(1.0));
+            float d = textureLod(uDepth, suv, 0.0).r;
+            if (d < closestDepth) {
+                closestDepth = d;
+                closestUv = suv;
+            }
+            vec3 s = sanitizeColor(textureLod(uCurrentHdr, suv, 0.0).rgb, 64.0);
+            if (x == 0 && y == -1) nTop = s;
+            if (x == 0 && y ==  1) nBot = s;
+            if (x == -1 && y == 0) nLeft = s;
+            if (x ==  1 && y == 0) nRight = s;
+
+            vec3 ycc = rgbToYCoCg(s);
+            m1 += ycc;
+            m2 += ycc * ycc;
+            cMin = min(cMin, ycc);
+            cMax = max(cMax, ycc);
+        }
+    }
+
+    vec2 motion = textureLod(uMotion, closestUv, 0.0).rg;
+    vec2 prevUv = uv - motion;
+
+    // Out-of-screen disocclusion -> accept current frame cleanly
+    if (prevUv.x < 0.0 || prevUv.x > 1.0 || prevUv.y < 0.0 || prevUv.y > 1.0) {
+        imageStore(uOutHdr, gid, vec4(curr, 1.0));
+        return;
+    }
+
+    // 2. Bicubic Catmull-Rom history sample
+    vec3 history = sanitizeColor(sampleHistoryCatmullRom(prevUv, texSize, pc.invSize), 64.0);
+
+    // 3. YCoCg variance clipping
+    const float inv9 = 1.0 / 9.0;
+    vec3 mu = m1 * inv9;
+    vec3 sigma = sqrt(max(m2 * inv9 - mu * mu, vec3(0.0)));
+    float speed = length(motion * texSize);
+    float gamma = mix(1.35, 0.90, clamp(speed * 0.15, 0.0, 1.0));
+    vec3 boxMin = max(cMin, mu - sigma * gamma);
+    vec3 boxMax = min(cMax, mu + sigma * gamma);
+
+    vec3 histYcc = rgbToYCoCg(history);
+    vec3 clampedHist = ycocgToRgb(clipAABB(boxMin, boxMax, histYcc));
+
+    // 4. Velocity-adaptive Karis-weighted temporal blend
+    float baseAlpha = clamp(pc.blendFactor, 0.04, 0.35);
+    float alpha = mix(baseAlpha, 0.38, clamp(speed * 0.08, 0.0, 1.0));
+
+    float wc = karisWeight(curr) * alpha;
+    float wh = karisWeight(clampedHist) * (1.0 - alpha);
+    vec3 resolved = (curr * wc + clampedHist * wh) / max(wc + wh, 1e-5);
+
+    // 5. Crisp RCAS-inspired adaptive sharpening (suppresses ringing near high-contrast edges)
+    if (pc.sharpness > 0.001) {
+        vec3 neighbors = (nTop + nBot + nLeft + nRight) * 0.25;
+        vec3 lap = resolved - neighbors;
+        vec3 sharp = resolved + lap * clamp(pc.sharpness, 0.0, 0.75);
+        vec3 minN = min(min(nTop, nBot), min(min(nLeft, nRight), curr));
+        vec3 maxN = max(max(nTop, nBot), max(max(nLeft, nRight), curr));
+        resolved = clamp(sharp, minN * 0.94, maxN * 1.06);
+    }
+
+    imageStore(uOutHdr, gid, vec4(sanitizeColor(resolved, 64.0), 1.0));
+}

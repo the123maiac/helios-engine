@@ -1,0 +1,62 @@
+#version 460
+
+// -----------------------------------------------------------------------------
+// Helios Engine - Diffuse Irradiance Cubemap Convolution
+// Cosine-weighted hemisphere integral of sky cubemap for split-sum IBL.
+// -----------------------------------------------------------------------------
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "common/common.glsl"
+
+layout(set = 0, binding = 0) uniform samplerCube uSkyCube;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2DArray uOutIrr;
+
+layout(push_constant) uniform IblPush {
+    vec4 sunDir;
+    vec4 skyTint;
+    uint size;
+    uint mipLevel;
+    uint sampleCount;
+    float timeOfDay;
+} pc;
+
+void main() {
+    uvec3 gid = gl_GlobalInvocationID;
+    if (gid.x >= pc.size || gid.y >= pc.size || gid.z >= 6u) {
+        return;
+    }
+
+    vec2 uv01 = (vec2(gid.xy) + 0.5) / float(pc.size);
+    vec3 N = cubemapFaceDir(gid.z, uv01);
+
+    vec3 up = (abs(N.y) < 0.999) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 right = normalize(cross(up, N));
+    up = cross(N, right);
+
+    vec3 irradiance = vec3(0.0);
+    float totalWeight = 0.0;
+
+    // Uniform spherical Riemann integration weighted by cos(theta)*sin(theta)
+    const float sampleDelta = 0.045;
+    for (float phi = 0.0; phi < HELIOS_TAU; phi += sampleDelta) {
+        float cosPhi = cos(phi);
+        float sinPhi = sin(phi);
+        for (float theta = 0.0; theta < 0.5 * HELIOS_PI; theta += sampleDelta) {
+            float sinT = sin(theta);
+            float cosT = cos(theta);
+            vec3 tangentSample = vec3(sinT * cosPhi, sinT * sinPhi, cosT);
+            vec3 sampleVec = tangentSample.x * right + tangentSample.y * up + tangentSample.z * N;
+
+            // Clamp extreme solar disc spikes so diffuse irradiance stays smooth & firefly-free
+            vec3 rad = min(textureLod(uSkyCube, sampleVec, 1.0).rgb, vec3(18.0));
+            float w = cosT * sinT;
+            irradiance += rad * w;
+            totalWeight += w;
+        }
+    }
+
+    irradiance = HELIOS_PI * irradiance / max(totalWeight, 1e-4);
+    irradiance = sanitizeColor(irradiance, 32.0);
+    imageStore(uOutIrr, ivec3(gid.xyz), vec4(irradiance, 1.0));
+}

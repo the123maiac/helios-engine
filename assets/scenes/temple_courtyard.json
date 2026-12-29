@@ -1,0 +1,7704 @@
+{
+  "engine": "Helios Engine",
+  "entities": [
+    {
+      "id": 1,
+      "light": {
+        "castShadows": true,
+        "color": [
+          1.0,
+          0.8999999761581421,
+          0.7200000286102295
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 12.800000190734863,
+        "outerConeDeg": 35.0,
+        "range": 14.0,
+        "type": 0
+      },
+      "name": "SunLight",
+      "transform": {
+        "position": [
+          0.0,
+          20.0,
+          0.0
+        ],
+        "rotationDeg": [
+          -37.03544998168945,
+          -80.13055419921875,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7256880402565002,
+          -0.24306148290634155,
+          -0.6103346943855286,
+          -0.20442511141300201
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "name": "DayNightCycle",
+      "script": {
+        "enabled": false,
+        "scriptPath": "assets/scripts/sun_cycle.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "MediterraneanTerrain",
+        "meshName": "OuterTerrain",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "OuterTerrain",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "CourtyardDeck",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "CourtyardDeck",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          15.0,
+          0.42500001192092896,
+          6.400000095367432
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 5,
+      "name": "DeckCol_North",
+      "parent": 4,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          -0.42500001192092896,
+          -7.599999904632568
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          15.0,
+          0.42500001192092896,
+          3.200000047683716
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 6,
+      "name": "DeckCol_South",
+      "parent": 4,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          -0.42500001192092896,
+          11.800000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          5.300000190734863,
+          0.42500001192092896,
+          4.900000095367432
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 7,
+      "name": "DeckCol_West",
+      "parent": 4,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -9.699999809265137,
+          -0.42500001192092896,
+          3.700000047683716
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          5.300000190734863,
+          0.42500001192092896,
+          4.900000095367432
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 8,
+      "name": "DeckCol_East",
+      "parent": 4,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          9.699999809265137,
+          -0.42500001192092896,
+          3.700000047683716
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "PoolRimCurb",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PoolRimCurb",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          4.599999904632568,
+          0.10000000149011612,
+          5.099999904632568
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          -0.9200000166893005,
+          3.700000047683716
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 10,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "PoolMosaic",
+        "meshName": "PoolBed",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PoolBed",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "TempleWater",
+        "meshName": "WaterPoolPlane",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "ReflectivePoolWater",
+      "transform": {
+        "position": [
+          0.0,
+          -0.18000000715255737,
+          3.700000047683716
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "name": "SanctuaryPlatform",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          8.5,
+          0.15000000596046448,
+          5.099999904632568
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 13,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "StylobateTier1",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Stylobate_Tier1",
+      "parent": 12,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.15000000596046448,
+          -7.599999904632568
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          8.0,
+          0.15000000596046448,
+          4.599999904632568
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 14,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StylobateTier2",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Stylobate_Tier2",
+      "parent": 12,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.44999998807907104,
+          -7.599999904632568
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          7.5,
+          0.15000000596046448,
+          4.099999904632568
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 15,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "StylobateTier3",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Stylobate_Tier3",
+      "parent": 12,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.75,
+          -7.599999904632568
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.799999952316284,
+          0.15000000596046448,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 16,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FrontStep1",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FrontStep_1",
+      "parent": 12,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.15000000596046448,
+          -2.0999999046325684
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.5999999046325684,
+          0.15000000596046448,
+          0.4749999940395355
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 17,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FrontStep2",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FrontStep_2",
+      "parent": 12,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.44999998807907104,
+          -2.6500000953674316
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.4000000953674316,
+          0.15000000596046448,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 18,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FrontStep3",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FrontStep_3",
+      "parent": 12,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.75,
+          -3.200000047683716
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "name": "SanctuaryPortico",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 20,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_Front_0",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -6.0,
+          0.8999999761581421,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 21,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_Rear_0",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -6.0,
+          0.8999999761581421,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 22,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_Front_1",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -2.200000047683716,
+          0.8999999761581421,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 23,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_Rear_1",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -2.200000047683716,
+          0.8999999761581421,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 24,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_Front_2",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          2.200000047683716,
+          0.8999999761581421,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 25,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_Rear_2",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          2.200000047683716,
+          0.8999999761581421,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 26,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_Front_3",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          6.0,
+          0.8999999761581421,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 27,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_Rear_3",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          6.0,
+          0.8999999761581421,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 28,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_WestMid",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -6.0,
+          0.8999999761581421,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 29,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "PorticoCol_EastMid",
+      "parent": 19,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          6.0,
+          0.8999999761581421,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Entablature_Front_W",
+      "parent": 19,
+      "transform": {
+        "position": [
+          -4.449999809265137,
+          7.900000095367432,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9760869145393372,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 31,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Entablature_Front_C",
+      "parent": 19,
+      "transform": {
+        "position": [
+          0.0,
+          7.900000095367432,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9521739482879639,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Entablature_Front_E",
+      "parent": 19,
+      "transform": {
+        "position": [
+          4.449999809265137,
+          7.900000095367432,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9760869145393372,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 33,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Entablature_Rear_W",
+      "parent": 19,
+      "transform": {
+        "position": [
+          -4.449999809265137,
+          7.900000095367432,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9760869145393372,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 34,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Entablature_Rear_C",
+      "parent": 19,
+      "transform": {
+        "position": [
+          0.0,
+          7.900000095367432,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9521739482879639,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 35,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Entablature_Rear_E",
+      "parent": 19,
+      "transform": {
+        "position": [
+          4.449999809265137,
+          7.900000095367432,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.9760869145393372,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 36,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Entablature_West",
+      "parent": 19,
+      "transform": {
+        "position": [
+          -6.0,
+          7.900000095367432,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          0.9326087236404419,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 37,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Entablature_East",
+      "parent": 19,
+      "transform": {
+        "position": [
+          6.0,
+          7.900000095367432,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          0.9326087236404419,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 38,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "TemplePediment",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "TemplePediment_Front",
+      "parent": 19,
+      "transform": {
+        "position": [
+          0.0,
+          9.050000190734863,
+          -4.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 39,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "TemplePediment",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "TemplePediment_Rear",
+      "parent": 19,
+      "transform": {
+        "position": [
+          0.0,
+          9.050000190734863,
+          -10.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 40,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "RoofBeam_0",
+      "parent": 19,
+      "transform": {
+        "position": [
+          -5.25,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 41,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "RoofBeam_1",
+      "parent": 19,
+      "transform": {
+        "position": [
+          -3.5,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 42,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "RoofBeam_2",
+      "parent": 19,
+      "transform": {
+        "position": [
+          -1.75,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 43,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "RoofBeam_3",
+      "parent": 19,
+      "transform": {
+        "position": [
+          0.0,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 44,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "RoofBeam_4",
+      "parent": 19,
+      "transform": {
+        "position": [
+          1.75,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 45,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "RoofBeam_5",
+      "parent": 19,
+      "transform": {
+        "position": [
+          3.5,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 46,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "SanctuaryRoofBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "RoofBeam_6",
+      "parent": 19,
+      "transform": {
+        "position": [
+          5.25,
+          9.149999618530273,
+          -7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 47,
+      "name": "CourtyardColonnades",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 48,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestCol_0",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          0.0,
+          -1.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 49,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestCol_1",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          0.0,
+          2.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 50,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestCol_2",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          0.0,
+          5.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 51,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestCol_3",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          0.0,
+          9.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 52,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestCol_4",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          0.0,
+          12.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 53,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestBeam_0",
+      "parent": 47,
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          7.0,
+          0.25
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          0.758695662021637,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 54,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestBeam_1",
+      "parent": 47,
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          7.0,
+          3.75
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          0.758695662021637,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 55,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestBeam_2",
+      "parent": 47,
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          7.0,
+          7.25
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          0.758695662021637,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 56,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestBeam_3",
+      "parent": 47,
+      "transform": {
+        "position": [
+          -9.600000381469727,
+          7.0,
+          10.75
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          0.758695662021637,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 57,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "EastCol_0",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          9.600000381469727,
+          0.0,
+          -1.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5799999833106995,
+          3.5,
+          0.5799999833106995
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          3.5,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 58,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "FlutedColumn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "EastCol_1",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          9.600000381469727,
+          0.0,
+          2.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 59,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "EntablatureBeam",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "EastBeam_0",
+      "parent": 47,
+      "transform": {
+        "position": [
+          9.600000381469727,
+          7.0,
+          0.25
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.06521737575531,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.47999998927116394,
+          0.5600000023841858,
+          0.47999998927116394
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 60,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "BrokenColumnDrum",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "EastRuinedStump_1",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          9.600000381469727,
+          0.5600000023841858,
+          5.5
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.47999998927116394,
+          0.5600000023841858,
+          0.47999998927116394
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 61,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "BrokenColumnDrum",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "EastRuinedStump_2",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          9.600000381469727,
+          1.659999966621399,
+          5.5
+        ],
+        "rotationDeg": [
+          0.0,
+          37.999996185302734,
+          0.0
+        ],
+        "rotationQuat": [
+          0.9455185532569885,
+          0.0,
+          0.32556813955307007,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.550000011920929,
+          2.0,
+          0.550000011920929
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          2.299999952316284,
+          2.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 62,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "StoneArchway",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "WestSanctuaryArch",
+      "parent": 47,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -11.399999618530273,
+          0.0,
+          -6.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.949999988079071,
+          0.7799999713897705,
+          0.949999988079071
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.7799999713897705,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 63,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "AltarPedestal",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "AltarPedestal",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.8999999761581421,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 64,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "AstrolabeRing",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "AltarBronzeRim",
+      "transform": {
+        "position": [
+          0.0,
+          2.4600000381469727,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.8199999928474426,
+          0.6499999761581421,
+          0.8199999928474426
+        ]
+      }
+    },
+    {
+      "id": 65,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "AstrolabeRing",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Astrolabe_OuterRing",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          14.000000953674316
+        ],
+        "rotationQuat": [
+          0.9925461411476135,
+          0.0,
+          0.0,
+          0.12186934798955917
+        ],
+        "scale": [
+          1.3200000524520874,
+          1.3200000524520874,
+          1.3200000524520874
+        ]
+      }
+    },
+    {
+      "id": 66,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "GildedBronze",
+        "meshName": "AstrolabeRing",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Astrolabe_MiddleRing",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          28.000001907348633,
+          35.0,
+          1.042265353135008e-06
+        ],
+        "rotationQuat": [
+          0.9253875613212585,
+          0.23072504997253418,
+          0.29177358746528625,
+          -0.07274732738733292
+        ],
+        "scale": [
+          0.9800000190734863,
+          0.9800000190734863,
+          0.9800000190734863
+        ]
+      }
+    },
+    {
+      "id": 67,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "AstrolabeRing",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Astrolabe_InnerRing",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          -18.0,
+          4.2688682810876344e-07,
+          46.000003814697266
+        ],
+        "rotationQuat": [
+          0.9091719388961792,
+          -0.14399869740009308,
+          -0.061123818159103394,
+          0.38592058420181274
+        ],
+        "scale": [
+          0.6600000262260437,
+          0.6600000262260437,
+          0.6600000262260437
+        ]
+      }
+    },
+    {
+      "audioSource": {
+        "clipName": "relic_hum",
+        "loop": true,
+        "maxDist": 18.0,
+        "minDist": 1.5,
+        "playing": true,
+        "spatial": true,
+        "volume": 0.2199999988079071
+      },
+      "id": 68,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "SunCoreEmissive",
+        "meshName": "SunRelicCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "SunRelic_Core",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          20.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.9848078489303589,
+          0.0,
+          0.1736481934785843,
+          0.0
+        ],
+        "scale": [
+          0.5799999833106995,
+          0.5799999833106995,
+          0.5799999833106995
+        ]
+      }
+    },
+    {
+      "id": 69,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.800000011920929,
+          0.36000001430511475
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 14.0,
+        "outerConeDeg": 35.0,
+        "range": 16.0,
+        "type": 1
+      },
+      "name": "SunRelic_Light",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/rotating_relic.luau"
+      },
+      "transform": {
+        "position": [
+          0.0,
+          4.179999828338623,
+          -7.199999809265137
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 70,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "OrbEmissive",
+        "meshName": "Sphere",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "AccentOrb_West",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/floating_orb.luau"
+      },
+      "transform": {
+        "position": [
+          -2.5999999046325684,
+          3.6500000953674316,
+          -5.800000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.25999999046325684,
+          0.25999999046325684,
+          0.25999999046325684
+        ]
+      }
+    },
+    {
+      "id": 71,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "OrbEmissive",
+        "meshName": "Sphere",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "AccentOrb_East",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/floating_orb.luau"
+      },
+      "transform": {
+        "position": [
+          2.5999999046325684,
+          3.6500000953674316,
+          -5.800000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          0.25999999046325684,
+          0.25999999046325684,
+          0.25999999046325684
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.47999998927116394,
+          0.7200000286102295,
+          0.47999998927116394
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.7200000286102295,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 72,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "BronzeBrazier",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Brazier_SanctuaryW",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -3.799999952316284,
+          0.8999999761581421,
+          -3.9000000953674316
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 73,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "GlowingCoals",
+        "meshName": "BrazierCoals",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Brazier_SanctuaryW_Coals",
+      "parent": 72,
+      "transform": {
+        "position": [
+          0.0,
+          1.2999999523162842,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "audioSource": {
+        "clipName": "fire_brazier",
+        "loop": true,
+        "maxDist": 16.0,
+        "minDist": 1.2000000476837158,
+        "playing": true,
+        "spatial": true,
+        "volume": 0.46000000834465027
+      },
+      "id": 74,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.5,
+          0.11999999731779099
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 44.0,
+        "outerConeDeg": 35.0,
+        "range": 17.0,
+        "type": 1
+      },
+      "name": "Brazier_SanctuaryW_Light",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/brazier_flicker.luau"
+      },
+      "transform": {
+        "position": [
+          -3.799999952316284,
+          2.619999885559082,
+          -3.9000000953674316
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.47999998927116394,
+          0.7200000286102295,
+          0.47999998927116394
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.7200000286102295,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 75,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "BronzeBrazier",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Brazier_SanctuaryE",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          3.799999952316284,
+          0.8999999761581421,
+          -3.9000000953674316
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 76,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "GlowingCoals",
+        "meshName": "BrazierCoals",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Brazier_SanctuaryE_Coals",
+      "parent": 75,
+      "transform": {
+        "position": [
+          0.0,
+          1.2999999523162842,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "audioSource": {
+        "clipName": "fire_brazier",
+        "loop": true,
+        "maxDist": 16.0,
+        "minDist": 1.2000000476837158,
+        "playing": true,
+        "spatial": true,
+        "volume": 0.46000000834465027
+      },
+      "id": 77,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.5,
+          0.11999999731779099
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 44.0,
+        "outerConeDeg": 35.0,
+        "range": 17.0,
+        "type": 1
+      },
+      "name": "Brazier_SanctuaryE_Light",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/brazier_flicker.luau"
+      },
+      "transform": {
+        "position": [
+          3.799999952316284,
+          2.619999885559082,
+          -3.9000000953674316
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.47999998927116394,
+          0.7200000286102295,
+          0.47999998927116394
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.7200000286102295,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 78,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "BronzeBrazier",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Brazier_CourtyardW",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.599999904632568,
+          0.0,
+          8.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 79,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "GlowingCoals",
+        "meshName": "BrazierCoals",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Brazier_CourtyardW_Coals",
+      "parent": 78,
+      "transform": {
+        "position": [
+          0.0,
+          1.2999999523162842,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "audioSource": {
+        "clipName": "fire_brazier",
+        "loop": true,
+        "maxDist": 16.0,
+        "minDist": 1.2000000476837158,
+        "playing": true,
+        "spatial": true,
+        "volume": 0.46000000834465027
+      },
+      "id": 80,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.5,
+          0.11999999731779099
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 44.0,
+        "outerConeDeg": 35.0,
+        "range": 17.0,
+        "type": 1
+      },
+      "name": "Brazier_CourtyardW_Light",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/brazier_flicker.luau"
+      },
+      "transform": {
+        "position": [
+          -5.599999904632568,
+          1.7200000286102295,
+          8.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.47999998927116394,
+          0.7200000286102295,
+          0.47999998927116394
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.7200000286102295,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 81,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "AgedBronze",
+        "meshName": "BronzeBrazier",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Brazier_CourtyardE",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.599999904632568,
+          0.0,
+          8.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 82,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "GlowingCoals",
+        "meshName": "BrazierCoals",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Brazier_CourtyardE_Coals",
+      "parent": 81,
+      "transform": {
+        "position": [
+          0.0,
+          1.2999999523162842,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "audioSource": {
+        "clipName": "fire_brazier",
+        "loop": true,
+        "maxDist": 16.0,
+        "minDist": 1.2000000476837158,
+        "playing": true,
+        "spatial": true,
+        "volume": 0.46000000834465027
+      },
+      "id": 83,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.5,
+          0.11999999731779099
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 44.0,
+        "outerConeDeg": 35.0,
+        "range": 17.0,
+        "type": 1
+      },
+      "name": "Brazier_CourtyardE_Light",
+      "script": {
+        "enabled": true,
+        "scriptPath": "assets/scripts/brazier_flicker.luau"
+      },
+      "transform": {
+        "position": [
+          5.599999904632568,
+          1.7200000286102295,
+          8.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 84,
+      "name": "CourtyardPerimeter",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 85,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_SouthW_-11",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -11.0,
+          0.0,
+          14.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 86,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_SouthW_-6",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.0,
+          14.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 87,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_SouthE_4",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          4.5,
+          0.0,
+          14.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 88,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_SouthE_8",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          8.699999809265137,
+          0.0,
+          14.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 89,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_West_-8",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -14.199999809265137,
+          0.0,
+          -8.0
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 90,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_West_-3",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -14.199999809265137,
+          0.0,
+          -3.5999999046325684
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 91,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_West_0",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -14.199999809265137,
+          0.0,
+          0.8000001907348633
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 92,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_West_5",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -14.199999809265137,
+          0.0,
+          5.200000286102295
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 93,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_West_9",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -14.199999809265137,
+          0.0,
+          9.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 94,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_East_-8",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          14.199999809265137,
+          0.0,
+          -8.0
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 95,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_East_-3",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          14.199999809265137,
+          0.0,
+          -3.5999999046325684
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          2.0,
+          0.5199999809265137,
+          0.30000001192092896
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.5199999809265137,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 96,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "BalustradeWall",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Wall_East_0",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          14.199999809265137,
+          0.0,
+          0.8000001907348633
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.6499999761581421,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.6499999761581421,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 97,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StonePillarPost",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Post_SW",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -14.199999809265137,
+          0.0,
+          14.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.6499999761581421,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.6499999761581421,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 98,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StonePillarPost",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Post_SE",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          14.199999809265137,
+          0.0,
+          14.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.6499999761581421,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.6499999761581421,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 99,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StonePillarPost",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Post_NW",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -14.199999809265137,
+          0.0,
+          -12.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.6499999761581421,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.6499999761581421,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 100,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StonePillarPost",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Post_NE",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          14.199999809265137,
+          0.0,
+          -12.600000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.6499999761581421,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.6499999761581421,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 101,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StonePillarPost",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Post_GateW",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -3.0,
+          0.0,
+          14.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.6499999761581421,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.6499999761581421,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 102,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StonePillarPost",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Post_GateE",
+      "parent": 84,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          3.0,
+          0.0,
+          14.300000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.3799999952316284,
+          0.6499999761581421,
+          0.3799999952316284
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.6499999761581421,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 103,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "MarbleUrn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "MarbleUrn_West",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -3.549999952316284,
+          0.0,
+          -1.600000023841858
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.3799999952316284,
+          0.6499999761581421,
+          0.3799999952316284
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.6499999761581421,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 104,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedMarble",
+        "meshName": "MarbleUrn",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "MarbleUrn_East",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          3.549999952316284,
+          0.0,
+          -1.600000023841858
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.5600000023841858,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 105,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "BrokenColumnDrum",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FallenDrum_East1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 45.0,
+        "restitution": 0.07999999821186066,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          7.599999904632568,
+          0.46000000834465027,
+          6.800000190734863
+        ],
+        "rotationDeg": [
+          90.0,
+          22.0000057220459,
+          0.0
+        ],
+        "rotationQuat": [
+          0.6941152811050415,
+          0.6941152811050415,
+          0.1349223554134369,
+          -0.1349223554134369
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.5600000023841858,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 106,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "BrokenColumnDrum",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FallenDrum_East2",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 45.0,
+        "restitution": 0.07999999821186066,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          10.899999618530273,
+          0.5600000023841858,
+          7.599999904632568
+        ],
+        "rotationDeg": [
+          0.0,
+          15.000001907348633,
+          0.0
+        ],
+        "rotationQuat": [
+          0.9914448857307434,
+          0.0,
+          0.13052619993686676,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.5600000023841858,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 107,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "BrokenColumnDrum",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FallenDrum_West1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 45.0,
+        "restitution": 0.07999999821186066,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -11.600000381469727,
+          0.46000000834465027,
+          10.199999809265137
+        ],
+        "rotationDeg": [
+          90.0,
+          -40.000003814697266,
+          0.0
+        ],
+        "rotationQuat": [
+          0.6644630432128906,
+          0.6644630432128906,
+          -0.2418447732925415,
+          0.2418447732925415
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.4399999976158142,
+          0.5600000023841858,
+          0.4399999976158142
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 108,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "BrokenColumnDrum",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "FallenDrum_NW",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 45.0,
+        "restitution": 0.07999999821186066,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -8.800000190734863,
+          0.5600000023841858,
+          -3.4000000953674316
+        ],
+        "rotationDeg": [
+          0.0,
+          70.00001525878906,
+          0.0
+        ],
+        "rotationQuat": [
+          0.8191520571708679,
+          0.0,
+          0.5735764503479004,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 109,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "WeatheredBoulder",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "MossyBoulder_0",
+      "transform": {
+        "position": [
+          -13.0,
+          -0.05000000074505806,
+          1.2000000476837158
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.350000023841858,
+          1.350000023841858,
+          1.350000023841858
+        ]
+      }
+    },
+    {
+      "id": 110,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "WeatheredBoulder",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "MossyBoulder_1",
+      "transform": {
+        "position": [
+          -12.800000190734863,
+          -0.07999999821186066,
+          7.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          62.99999237060547,
+          0.0
+        ],
+        "rotationQuat": [
+          0.8526401519775391,
+          0.0,
+          0.5224985480308533,
+          0.0
+        ],
+        "scale": [
+          1.600000023841858,
+          1.600000023841858,
+          1.600000023841858
+        ]
+      }
+    },
+    {
+      "id": 111,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "WeatheredBoulder",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "MossyBoulder_2",
+      "transform": {
+        "position": [
+          12.600000381469727,
+          -0.07999999821186066,
+          9.199999809265137
+        ],
+        "rotationDeg": [
+          180.0,
+          54.00000762939453,
+          180.0
+        ],
+        "rotationQuat": [
+          0.45399051904678345,
+          0.0,
+          0.8910065293312073,
+          0.0
+        ],
+        "scale": [
+          1.4500000476837158,
+          1.4500000476837158,
+          1.4500000476837158
+        ]
+      }
+    },
+    {
+      "id": 112,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "WeatheredBoulder",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "MossyBoulder_3",
+      "transform": {
+        "position": [
+          13.399999618530273,
+          -0.05999999865889549,
+          -1.7999999523162842
+        ],
+        "rotationDeg": [
+          180.0,
+          -8.99999713897705,
+          180.0
+        ],
+        "rotationQuat": [
+          -0.07845906168222427,
+          -0.0,
+          0.9969174265861511,
+          -0.0
+        ],
+        "scale": [
+          1.850000023841858,
+          1.850000023841858,
+          1.850000023841858
+        ]
+      }
+    },
+    {
+      "id": 113,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "WeatheredBoulder",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "MossyBoulder_4",
+      "transform": {
+        "position": [
+          -12.399999618530273,
+          -0.03999999910593033,
+          -11.0
+        ],
+        "rotationDeg": [
+          180.0,
+          -71.99998474121094,
+          180.0
+        ],
+        "rotationQuat": [
+          -0.5877852439880371,
+          -0.0,
+          0.8090171217918396,
+          -0.0
+        ],
+        "scale": [
+          2.0,
+          2.0,
+          2.0
+        ]
+      }
+    },
+    {
+      "id": 114,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "MossyStone",
+        "meshName": "WeatheredBoulder",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "MossyBoulder_5",
+      "transform": {
+        "position": [
+          12.199999809265137,
+          -0.05999999865889549,
+          -10.399999618530273
+        ],
+        "rotationDeg": [
+          0.0,
+          -45.000003814697266,
+          0.0
+        ],
+        "rotationQuat": [
+          -0.9238795042037964,
+          -0.0,
+          0.38268348574638367,
+          -0.0
+        ],
+        "scale": [
+          1.75,
+          1.75,
+          1.75
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 115,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "CrateStack_1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.44999998807907104,
+          3.4800000190734863
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 116,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "CrateStack_2",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.44999998807907104,
+          4.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 117,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "CrateStack_3",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          0.44999998807907104,
+          5.320000171661377
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 118,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "CrateStack_4",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          1.3539999723434448,
+          3.940000057220459
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 119,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "CrateStack_5",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          1.3539999723434448,
+          4.860000133514404
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.44999998807907104,
+          0.44999998807907104,
+          0.44999998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 120,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CedarWood",
+        "meshName": "WoodenCrate",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "CrateStack_6",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6200000047683716,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 11.0,
+        "restitution": 0.14000000059604645,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          -6.800000190734863,
+          2.257999897003174,
+          4.400000095367432
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5,
+          0.32499998807907104,
+          0.32499998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 121,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "CarvedStoneBlock",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneBlockStack_1",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 26.0,
+        "restitution": 0.07999999821186066,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.32499998807907104,
+          1.1800000667572021
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5,
+          0.32499998807907104,
+          0.32499998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 122,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "CarvedStoneBlock",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneBlockStack_2",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 26.0,
+        "restitution": 0.07999999821186066,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.32499998807907104,
+          2.200000047683716
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5,
+          0.32499998807907104,
+          0.32499998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 123,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "CarvedStoneBlock",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneBlockStack_3",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 26.0,
+        "restitution": 0.07999999821186066,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.32499998807907104,
+          3.2200000286102295
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5,
+          0.32499998807907104,
+          0.32499998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 124,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "CarvedStoneBlock",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneBlockStack_4",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 26.0,
+        "restitution": 0.07999999821186066,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.9789999723434448,
+          1.690000057220459
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5,
+          0.32499998807907104,
+          0.32499998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 125,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "CarvedStoneBlock",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneBlockStack_5",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 26.0,
+        "restitution": 0.07999999821186066,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          6.800000190734863,
+          0.9789999723434448,
+          2.7100000381469727
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5,
+          0.32499998807907104,
+          0.32499998807907104
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 126,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "CarvedStoneBlock",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneBlockStack_6",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.7200000286102295,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 26.0,
+        "restitution": 0.07999999821186066,
+        "type": 1
+      },
+      "transform": {
+        "position": [
+          6.800000190734863,
+          1.6329998970031738,
+          2.200000047683716
+        ],
+        "rotationDeg": [
+          0.0,
+          90.0,
+          0.0
+        ],
+        "rotationQuat": [
+          0.7071068286895752,
+          0.0,
+          0.7071068286895752,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "audioSource": {
+        "clipName": "wind_ambience",
+        "loop": true,
+        "maxDist": 28.0,
+        "minDist": 1.5,
+        "playing": true,
+        "spatial": false,
+        "volume": 0.3199999928474426
+      },
+      "camera": {
+        "farPlane": 450.0,
+        "fovDeg": 58.0,
+        "nearPlane": 0.10000000149011612,
+        "primary": true
+      },
+      "id": 127,
+      "name": "Player",
+      "playerController": {
+        "eyeHeight": 1.6200000047683716,
+        "height": 1.7999999523162842,
+        "jumpSpeed": 5.800000190734863,
+        "moveSpeed": 5.5,
+        "radius": 0.3499999940395355,
+        "sprintMultiplier": 1.75
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.03999999910593033,
+          11.399999618530273
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  ],
+  "renderSettings": {
+    "autoExposure": true,
+    "bloomIntensity": 0.1599999964237213,
+    "dustEnabled": true,
+    "dynamicRes": false,
+    "exposureBias": 0.0,
+    "fogDensity": 0.006800000090152025,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.18000000715255737,
+    "gtaoStrength": 1.0,
+    "iblEnabled": true,
+    "renderScale": 1.0,
+    "shadowsEnabled": true,
+    "showDebugBounds": false,
+    "skyTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "ssgiStrength": 0.6800000071525574,
+    "ssrStrength": 0.8799999952316284,
+    "sunAzimuth": 248.0,
+    "sunIntensity": 12.800000190734863,
+    "taaEnabled": true,
+    "targetFps": 60.0,
+    "timeOfDay": 8.199999809265137,
+    "tonemapMode": 0,
+    "volumetricIntensity": 0.7799999713897705,
+    "vsync": false,
+    "waterLevel": -0.18000000715255737,
+    "wireframe": false
+  },
+  "version": 1
+}

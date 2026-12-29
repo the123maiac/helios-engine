@@ -1,0 +1,152 @@
+{
+  "engine": "Helios Engine",
+  "entities": [
+    {
+      "id": 1,
+      "light": {
+        "castShadows": true,
+        "color": [
+          1.0,
+          0.9599999785423279,
+          0.8999999761581421
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 9.5,
+        "outerConeDeg": 35.0,
+        "range": 14.0,
+        "type": 0
+      },
+      "name": "SunLight",
+      "transform": {
+        "position": [
+          0.0,
+          20.0,
+          0.0
+        ],
+        "rotationDeg": [
+          116.51652526855469,
+          -48.61797332763672,
+          -180.0
+        ],
+        "rotationQuat": [
+          -0.35008496046066284,
+          0.21656927466392517,
+          0.7750281095504761,
+          0.47944730520248413
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 2,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "EditorGrid",
+        "meshName": "Cube",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "Ground",
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          0.0,
+          -0.10000000149011612,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          120.0,
+          0.20000000298023224,
+          120.0
+        ]
+      }
+    }
+  ],
+  "renderSettings": {
+    "autoExposure": true,
+    "bloomIntensity": 0.10000000149011612,
+    "dustEnabled": false,
+    "dynamicRes": false,
+    "exposureBias": 0.0,
+    "fogDensity": 0.0012000000569969416,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.18000000715255737,
+    "gtaoStrength": 0.8999999761581421,
+    "iblEnabled": true,
+    "renderScale": 1.0,
+    "shadowsEnabled": true,
+    "showDebugBounds": false,
+    "skyTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "ssgiStrength": 0.41999998688697815,
+    "ssrStrength": 0.44999998807907104,
+    "sunAzimuth": 215.0,
+    "sunIntensity": 9.5,
+    "taaEnabled": true,
+    "targetFps": 60.0,
+    "timeOfDay": 10.600000381469727,
+    "tonemapMode": 0,
+    "volumetricIntensity": 0.07999999821186066,
+    "vsync": false,
+    "waterLevel": -100.0,
+    "wireframe": false
+  },
+  "version": 1
+}
