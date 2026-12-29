@@ -1,0 +1,105 @@
+# Helios Engine
+
+A from-scratch 3D game engine written in **C++20** on **Vulkan 1.3**, with hardware ray tracing, a docked editor, a tiny standalone runtime, and first-class tooling for AI coding agents.
+
+Developed and tested on an Intel Arc B580 (Windows 11, Ryzen 5 5600X). It uses only vendor-neutral Vulkan extensions, with a raster fallback when ray tracing is unavailable.
+
+> **Status:** active hobby project. Windows + MSVC only for now. Expect rough edges.
+
+## Features
+
+**Rendering**
+- Bindless deferred PBR with a 5-target G-Buffer and GPU-driven culling (frustum + Hi-Z occlusion + meshlet clusters)
+- Hardware ray tracing via `VK_KHR_ray_query`: soft sun shadows, reflections, 1-bounce diffuse GI with a spatial-temporal denoiser (raster fallback included)
+- Clustered many-light shading (16x9x24 froxels, up to 512 dynamic lights)
+- 4-cascade 4096² soft shadows (PCSS), GTAO, SSGI, SSR, volumetric fog and god-rays
+- Procedural Rayleigh/Mie sky with volumetric clouds and baked IBL (1024² sky, GGX prefilter)
+- Temporal anti-aliasing plus a temporal super-resolution upscaler (Native / TSR / CAS)
+- Auto-exposure, bloom, AgX / ACES tonemapping
+- Compute vertex skinning and GPU-instanced, wind-animated foliage
+
+**Engine and gameplay**
+- Custom sparse-set ECS with hierarchy, JSON scene serialization, undo/redo and `.prefab.json` prefabs
+- Jolt Physics: rigid bodies, character controller, heightfield terrain, joints, buoyancy, raycasts
+- miniaudio with procedural clips, spatial audio, reverb zones and occlusion
+- Luau scripting with hot reload (`engine.*` API: entities, physics, raycast, prefabs, HUD, camera shake, animation)
+- Procedural terrain, foliage scattering and a skeletal animation system
+
+**Editor** (Dear ImGui docking + ImGuizmo)
+- Viewport with gizmos and picking, Outliner, Inspector, Content Browser
+- Environment and post-FX panel, material editor, sequencer, GPU profiler, console
+
+**Tiny footprint**
+- Editor executable is about 5 MB. The exported standalone game folder is about 5.4 MB.
+- Everything is generated procedurally at startup. There are no large asset downloads.
+
+## Build
+
+Requirements (Windows x64): Visual Studio 2022 Build Tools (C++ workload + Windows SDK), CMake, Ninja, and the [Vulkan SDK](https://vulkan.lunarg.com/). A GPU with Vulkan 1.3 support is required, and ray-query support is needed for the ray-tracing path.
+
+```powershell
+.\scripts\build.ps1                 # builds helios_engine (editor) and helios_runtime
+.\scripts\build.ps1 -Config Debug
+.\scripts\build.ps1 -ShadersOnly
+```
+
+Dependencies (GLFW, GLM, volk, VMA, nlohmann_json, stb, tinygltf, Dear ImGui, ImGuizmo, JoltPhysics, miniaudio, Luau) are fetched shallowly by CMake on first configure.
+
+## Run
+
+```powershell
+.\build\Release\helios_engine.exe            # blank scene (default)
+.\build\Release\helios_engine.exe --demo     # Temple Courtyard showcase
+.\build\Release\helios_engine.exe --valley   # open-world Sunlit Valley (terrain, foliage, animated guardian)
+.\build\Release\helios_engine.exe --scene assets\scenes\blank_starter.json
+```
+
+**Controls:** hold `RMB` + `WASD/Q/E` to fly, `W/E/R` gizmos, `F5` Play/Stop, `Ctrl+S` save, `Ctrl+Z`/`Ctrl+Y` undo/redo, `F11` fullscreen. In Play mode: `WASD`, `Shift`, `Space`, and left-click launches a physics sphere.
+
+Useful flags: `--screenshot <png> --frames N`, `--res WxH`, `--time-of-day <0-24>`, `--camera x,y,z,yawDeg,pitchDeg`, `--play`, `--validation`, `--json-report <path>`.
+
+## Export a standalone game
+
+```powershell
+.\scripts\export_game.ps1 -Scene assets\scenes\valley_demo.json -OutDir dist\MyGame -Title "My Game"
+```
+
+This produces a small folder with `helios_runtime.exe` (no editor UI), the compiled shaders and only the assets the scene needs.
+
+## Working with AI agents
+
+Helios is designed to be driven by agents such as Antigravity, Claude Code, Codex, OpenCode, Hermes and Muse. No `pip install` is needed.
+
+- `tools/helios_cli.py`: JSON-first CLI (`doctor`, `build`, `assets`, `scene`, `script`, `capture`, `world`, `prefab`, `live`, `playtest`, `export-game`)
+- `tools/helios_mcp.py`: stdio MCP server exposing about 29 tools
+- Live IPC: a file mailbox (`.helios/ipc/cmd.json` to `result.json` and `state.json`) for controlling a running editor, with no sockets
+- Headless flags: `--list-assets`, `--validate-scene`, `--export-blank`, `--export-demo`, `--batch-commands`
+- Scene format: JSON with a schema in `docs/scene.schema.json`
+
+See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) and [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md). Ready-made configs are in `.mcp.json`, `opencode.json`, `CLAUDE.md` and `tools_configs/`.
+
+```powershell
+python tools\helios_cli.py doctor --pretty
+```
+
+## Project layout
+
+```
+src/core/       application, ECS, scene I/O, undo, prefabs, agent bridge
+src/renderer/   Vulkan context, render passes, ray tracing, mesh/texture management
+src/shaders/    GLSL 460 (compute, graphics, ray query)
+src/systems/    physics, audio, scripting, procedural assets, terrain, animation
+src/editor/     ImGui editor
+assets/         scenes, prefabs, Luau scripts
+tools/          CLI and MCP server
+scripts/        build, disk check, game export
+docs/           agent guide, scene schema
+```
+
+## Performance
+
+Measured on an Intel Arc B580 at 1920x1080 with ray tracing on: roughly 120-230 FPS across the demo scenes (about 1.6-4.5 ms GPU). Details are in `tests/v3_verification_report.md`.
+
+## License
+
+No license has been chosen yet, so all rights are reserved by default. Third-party libraries keep their own licenses.

@@ -2,7 +2,7 @@
 
 Connect **Helios Engine** to any major AI coding agent using either the zero-dependency **MCP stdio server** (`tools/helios_mcp.py`, Python 3 stdlib only — no `pip install`) or the **JSON-first CLI** (`tools/helios_cli.py`).
 
-All project paths below are relative to `c:\Users\zecha\Downloads\breach thing\engine`.
+All project paths below are relative to `<path-to-helios-engine>`.
 
 > **Safety / Scope:** Keep all Helios files strictly inside `engine/`. All configs in this repository are self-contained inside `engine/`; copy templates from `tools_configs/` only if you want global user-level integration.
 
@@ -29,7 +29,7 @@ python tools/helios_cli.py status --pretty
        "helios": {
          "command": "python",
          "args": ["tools/helios_mcp.py"],
-         "cwd": "c:\\Users\\zecha\\Downloads\\breach thing\\engine"
+         "cwd": "<path-to-helios-engine>"
        }
      }
    }
@@ -40,7 +40,7 @@ python tools/helios_cli.py status --pretty
 
 ## 2. Claude Code
 
-1. Open Claude Code inside `c:\Users\zecha\Downloads\breach thing\engine\`.
+1. Open Claude Code inside `<path-to-helios-engine>\`.
 2. **`CLAUDE.md`** (references `AGENTS.md`) and **`.mcp.json`** are auto-discovered inside `engine/`.
 3. Approve the project `helios` MCP server when prompted (or run `claude mcp list` to verify).
 4. **CLI fallback:** `python tools/helios_cli.py ...` works with zero MCP approval.
@@ -48,20 +48,20 @@ python tools/helios_cli.py status --pretty
 To register manually instead of using `.mcp.json`:
 
 ```powershell
-claude mcp add helios -- python "c:\Users\zecha\Downloads\breach thing\engine\tools\helios_mcp.py"
+claude mcp add helios -- python "<path-to-helios-engine>\tools\helios_mcp.py"
 ```
 
 ---
 
 ## 3. OpenAI Codex CLI
 
-1. Open Codex CLI inside `c:\Users\zecha\Downloads\breach thing\engine\`. **`AGENTS.md`** is auto-loaded.
+1. Open Codex CLI inside `<path-to-helios-engine>\`. **`AGENTS.md`** is auto-loaded.
 2. **MCP Server:** Copy the `[mcp_servers.helios]` block from `tools_configs/codex_config.toml` into `~/.codex/config.toml`:
    ```toml
    [mcp_servers.helios]
    command = "python"
-   args = ["c:\\Users\\zecha\\Downloads\\breach thing\\engine\\tools\\helios_mcp.py"]
-   cwd = "c:\\Users\\zecha\\Downloads\\breach thing\\engine"
+   args = ["<path-to-helios-engine>\\tools\\helios_mcp.py"]
+   cwd = "<path-to-helios-engine>"
    ```
 3. **CLI fallback:** Invoke `python tools/helios_cli.py <cmd>` directly in Codex shell commands.
 
@@ -69,7 +69,7 @@ claude mcp add helios -- python "c:\Users\zecha\Downloads\breach thing\engine\to
 
 ## 4. OpenCode
 
-1. Open OpenCode inside `c:\Users\zecha\Downloads\breach thing\engine\`.
+1. Open OpenCode inside `<path-to-helios-engine>\`.
 2. **`opencode.json`** is auto-loaded, registering both `"instructions": ["AGENTS.md"]` and the local stdio `helios` MCP server (`python tools/helios_mcp.py`).
 3. **CLI fallback:** Run `python tools/helios_cli.py <cmd>` in OpenCode's bash/powershell tool.
 
@@ -77,15 +77,15 @@ claude mcp add helios -- python "c:\Users\zecha\Downloads\breach thing\engine\to
 
 ## 5. Hermes Agent
 
-1. Open Hermes Agent with working directory `c:\Users\zecha\Downloads\breach thing\engine\`. **`AGENTS.md`** provides automatic workspace instructions.
+1. Open Hermes Agent with working directory `<path-to-helios-engine>\`. **`AGENTS.md`** provides automatic workspace instructions.
 2. **MCP Server:** Merge `tools_configs/hermes_mcp.json` into your Hermes MCP config (stdlib stdio JSON-RPC 2.0, negotiates protocol `2024-11-05` / `2025-03-26`, logs strictly to `stderr`):
    ```json
    {
      "mcpServers": {
        "helios": {
          "command": "python",
-         "args": ["c:\\Users\\zecha\\Downloads\\breach thing\\engine\\tools\\helios_mcp.py"],
-         "cwd": "c:\\Users\\zecha\\Downloads\\breach thing\\engine"
+         "args": ["<path-to-helios-engine>\\tools\\helios_mcp.py"],
+         "cwd": "<path-to-helios-engine>"
        }
      }
    }
@@ -96,8 +96,8 @@ claude mcp add helios -- python "c:\Users\zecha\Downloads\breach thing\engine\to
 
 ## 6. Muse
 
-1. Load **`tools_configs/muse_agent.md`** (or `AGENTS.md`) as Muse's workspace instruction file with cwd `c:\Users\zecha\Downloads\breach thing\engine\`.
-2. **MCP Server:** Add `python tools/helios_mcp.py` as a local stdio MCP server with `cwd` set to `c:\Users\zecha\Downloads\breach thing\engine`.
+1. Load **`tools_configs/muse_agent.md`** (or `AGENTS.md`) as Muse's workspace instruction file with cwd `<path-to-helios-engine>\`.
+2. **MCP Server:** Add `python tools/helios_mcp.py` as a local stdio MCP server with `cwd` set to `<path-to-helios-engine>`.
 3. **CLI fallback:** Use `python tools/helios_cli.py <cmd>` — returns machine-readable JSON on stdout with exit code `0` on success and non-zero on failure.
 
 ---
