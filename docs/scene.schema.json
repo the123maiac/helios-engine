@@ -201,7 +201,18 @@
           "$ref": "#/$defs/vec3",
           "default": [1.0, 1.0, 1.0],
           "description": "Linear RGB sky multiplier."
-        }
+        }        ,
+        "rayTracingEnabled": {"type": "boolean", "default": true},
+        "rtShadows": {"type": "boolean", "default": true},
+        "rtReflections": {"type": "boolean", "default": true},
+        "rtGi": {"type": "boolean", "default": true},
+        "upscalerMode": {"type": "integer", "enum": [0, 1, 2], "default": 1, "description": "0 = Native, 1 = Helios TSR, 2 = CAS."},
+        "qualityPreset": {"type": "integer", "enum": [0, 1, 2, 3], "default": 2, "description": "0 = Perf, 1 = Balanced, 2 = Quality, 3 = Ultra RT."},
+        "clusteredLighting": {"type": "boolean", "default": true},
+        "meshletCulling": {"type": "boolean", "default": true},
+        "foliageEnabled": {"type": "boolean", "default": true},
+        "windSpeed": {"type": "number", "minimum": 0, "default": 1.0},
+        "windDirectionDeg": {"type": "number", "default": 35.0}
       }
     },
     "transform": {
@@ -343,7 +354,13 @@
         "audioSource": { "$ref": "#/$defs/audioSource" },
         "script": { "$ref": "#/$defs/script" },
         "camera": { "$ref": "#/$defs/camera" },
-        "playerController": { "$ref": "#/$defs/playerController" }
+        "playerController": { "$ref": "#/$defs/playerController" },
+        "animator": {"type": "object", "description": "Skeletal animator component (src/systems/animation.*)."},
+        "audioReverbZone": {"type": "object", "description": "Reverb zone component (src/systems/audio.*)."},
+        "foliage": {"type": "object", "description": "Instanced foliage component (src/systems/terrain_foliage.*)."},
+        "joint": {"type": "object", "description": "Physics joint component (src/systems/physics.*)."},
+        "skeleton": {"type": "object", "description": "Skeleton component (src/systems/animation.*)."},
+        "terrain": {"type": "object", "description": "Procedural terrain component (src/systems/terrain_foliage.*)."}
       }
     }
   }

@@ -322,6 +322,44 @@ def test_docs_and_configs() -> None:
         record(f"doc updated {rel}", not missing, f"missing={missing}" if missing else "ok")
 
 
+def test_offline_scene_validation(tmp: Path) -> None:
+    # Shipped scenes validate with no compiled binary (structural mode).
+    for rel in ("assets/scenes/blank_starter.json", "assets/scenes/valley_demo.json"):
+        p, d = run_cli("scene", "validate", rel)
+        val = (d or {}).get("validation", {}) if isinstance(d, dict) else {}
+        record(f"offline validate shipped {Path(rel).name}",
+               p.returncode == 0 and val.get("valid") is True and val.get("errors") == [],
+               f"rc={p.returncode}, mode={(d or {}).get('mode') if isinstance(d, dict) else None}")
+
+    broken = tmp / "broken.json"
+    broken.write_text(json.dumps({
+        "version": 1,
+        "renderSettings": {"timeOfDay": 25, "renderScale": 2.0},
+        "entities": [
+            {"id": 1, "name": "A", "parent": 2, "transform": {"scale": [1, 0, 1]}},
+            {"id": 3, "name": "B", "parent": 99},
+            {"id": 2, "name": "C", "parent": 1},
+            {"id": 2, "name": "D"},
+        ],
+    }), encoding="utf-8")
+    p, d = run_cli("scene", "validate", str(broken))
+    errs = " | ".join((d or {}).get("validation", {}).get("errors", [])) if isinstance(d, dict) else ""
+    record("offline validate catches dup id/parent/cycle/settings",
+           p.returncode != 0 and all(k in errs for k in ("duplicate entity id", "missing parent", "cycle", "timeOfDay", "scale")),
+           errs[:160])
+
+    # NaN/Infinity must never reach scene JSON (invalid for the C++ loader).
+    scene = tmp / "finite.json"
+    run_cli("scene", "create", str(scene), "--template", "blank")
+    before = scene.read_text(encoding="utf-8")
+    p, d = run_cli("scene", "add-entity", str(scene), "--name", "Bad", "--pos", "nan,0,0")
+    record("cli rejects non-finite position, scene unchanged",
+           p.returncode != 0 and scene.read_text(encoding="utf-8") == before, f"rc={p.returncode}")
+    p, d = run_cli("scene", "set-settings", str(scene), "--key", "timeOfDay", "--value", "inf")
+    record("cli rejects non-finite setting, scene unchanged",
+           p.returncode != 0 and scene.read_text(encoding="utf-8") == before, f"rc={p.returncode}")
+
+
 def main() -> int:
     test_cli_global_flags()
     with tempfile.TemporaryDirectory(prefix="helios_agent_offline_") as td:
@@ -331,6 +369,7 @@ def main() -> int:
         test_cli_scene_workflow(tmp / "scene")
         test_cli_script_content_and_attach(tmp / "scripts")
         test_mcp_offline(tmp / "mcp")
+        test_offline_scene_validation(tmp / "scene")
     test_docs_and_configs()
 
     out_path = ENGINE_DIR / "tests" / "agent_offline_results.json"
