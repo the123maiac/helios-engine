@@ -24,6 +24,7 @@ Developed and tested on an Intel Arc B580 (Windows 11, Ryzen 5 5600X). It uses o
 - miniaudio with procedural clips, spatial audio, reverb zones and occlusion
 - Luau scripting with hot reload (`engine.*` API: entities, physics, raycast, prefabs, HUD, camera shake, animation)
 - Procedural terrain, foliage scattering and a skeletal animation system
+- Open-world voxel core (`src/systems/open_world.*`): customizable block types, biomes, deterministic chunk generation (hills/mountains/caves/ores/trees), chunk streaming with LOD rings, greedy meshing with baked AO/face shading, draw-pass grouping, a dirty-only mesh cache and frustum culling — configured from `assets/world/default_open_world.json`, previewed with `world voxel` (renderer/editor integration is the next slice; see `docs/OPEN_WORLD.md`)
 
 **Editor** (Dear ImGui docking + ImGuizmo)
 - Viewport with gizmos and picking, Outliner, Inspector, Content Browser

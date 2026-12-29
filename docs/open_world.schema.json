@@ -1,0 +1,425 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Helios Open World Config",
+    "description": "Customizable voxel open-world: blocks, biomes, generation, streaming, LOD and rendering. See docs/OPEN_WORLD.md.",
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string"
+        },
+        "seed": {
+            "type": "integer",
+            "minimum": 0
+        },
+        "chunk": {
+            "type": "object",
+            "properties": {
+                "width": {
+                    "type": "integer",
+                    "minimum": 4,
+                    "maximum": 64
+                },
+                "depth": {
+                    "type": "integer",
+                    "minimum": 4,
+                    "maximum": 64
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 512
+                },
+                "blockSizeMeters": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                }
+            }
+        },
+        "streaming": {
+            "type": "object",
+            "properties": {
+                "renderDistanceChunks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 64
+                },
+                "simulationDistanceChunks": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "unloadHysteresisChunks": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "maxChunksLoadedPerFrame": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "maxChunksMeshedPerFrame": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "lodRings": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "maxDistanceChunks",
+                            "lod",
+                            "meshStride"
+                        ],
+                        "properties": {
+                            "maxDistanceChunks": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "lod": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "meshStride": {
+                                "type": "integer",
+                                "enum": [
+                                    1,
+                                    2,
+                                    4,
+                                    8,
+                                    16
+                                ]
+                            },
+                            "generateFeatures": {
+                                "type": "boolean"
+                            },
+                            "simulate": {
+                                "type": "boolean"
+                            }
+                        }
+                    }
+                },
+                "lodHysteresisChunks": {
+                    "type": "number",
+                    "minimum": 0
+                }
+            }
+        },
+        "generation": {
+            "type": "object",
+            "properties": {
+                "seaLevel": {
+                    "type": "integer"
+                },
+                "baseHeight": {
+                    "type": "number"
+                },
+                "heightAmplitude": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "terrainFrequency": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "terrainOctaves": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                },
+                "terrainPersistence": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                },
+                "terrainLacunarity": {
+                    "type": "number",
+                    "minimum": 1
+                },
+                "mountainAmplitude": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "mountainFrequency": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "subsurfaceDepth": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "bedrockDepth": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "beachHeightAboveSea": {
+                    "type": "integer"
+                },
+                "snowHeightAboveSea": {
+                    "type": "integer"
+                },
+                "caveThreshold": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "caveFrequency": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "caveMinDepthBelowSurface": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "oreDensity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "treeDensityMultiplier": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "blocks": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "climate": {
+            "type": "object",
+            "properties": {
+                "biomeFrequency": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "temperatureFrequency": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "moistureFrequency": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                }
+            }
+        },
+        "atlas": {
+            "type": "object",
+            "properties": {
+                "columns": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "rows": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
+        "blocks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 65535
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "materialName": {
+                        "type": "string"
+                    },
+                    "solid": {
+                        "type": "boolean"
+                    },
+                    "opaque": {
+                        "type": "boolean"
+                    },
+                    "collidable": {
+                        "type": "boolean"
+                    },
+                    "liquid": {
+                        "type": "boolean"
+                    },
+                    "hardness": {
+                        "type": "number"
+                    },
+                    "friction": {
+                        "type": "number"
+                    },
+                    "lightEmission": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 15
+                    },
+                    "tiles": {
+                        "type": "object",
+                        "properties": {
+                            "top": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "side": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "bottom": {
+                                "type": "integer",
+                                "minimum": 0
+                            }
+                        }
+                    },
+                    "renderPass": {
+                        "type": "string",
+                        "enum": [
+                            "auto",
+                            "opaque",
+                            "transparent",
+                            "liquid"
+                        ]
+                    }
+                }
+            },
+            "biomes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "required": [
+                        "id",
+                        "surfaceBlock",
+                        "subsurfaceBlock",
+                        "underwaterBlock"
+                    ],
+                    "properties": {
+                        "id": {
+                            "type": "string"
+                        },
+                        "displayName": {
+                            "type": "string"
+                        },
+                        "temperature": {
+                            "$ref": "#/$defs/range"
+                        },
+                        "moisture": {
+                            "$ref": "#/$defs/range"
+                        },
+                        "elevation": {
+                            "$ref": "#/$defs/range"
+                        },
+                        "heightOffset": {
+                            "type": "number"
+                        },
+                        "heightScale": {
+                            "type": "number"
+                        },
+                        "surfaceBlock": {
+                            "type": "string"
+                        },
+                        "subsurfaceBlock": {
+                            "type": "string"
+                        },
+                        "underwaterBlock": {
+                            "type": "string"
+                        },
+                        "treeDensity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                        },
+                        "foliageDensity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                        }
+                    }
+                }
+            }
+        },
+        "$defs": {
+            "range": {
+                "type": "array",
+                "items": {
+                    "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+            }
+        },
+        "rendering": {
+            "type": "object",
+            "description": "Chunk meshing/shading/culling knobs (RenderConfig).",
+            "properties": {
+                "meshing": {
+                    "type": "string",
+                    "enum": [
+                        "greedy",
+                        "naive"
+                    ]
+                },
+                "ambientOcclusion": {
+                    "type": "boolean"
+                },
+                "aoStrength": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "faceShading": {
+                    "type": "boolean"
+                },
+                "topShade": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                },
+                "bottomShade": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                },
+                "xShade": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                },
+                "zShade": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                },
+                "separateTransparentPass": {
+                    "type": "boolean"
+                },
+                "cullBottomFaces": {
+                    "type": "boolean"
+                },
+                "treatUnloadedAsAir": {
+                    "type": "boolean"
+                },
+                "uvPadding": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.25
+                },
+                "maxCachedChunkMeshes": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "frustumCulling": {
+                    "type": "boolean"
+                }
+            }
+        }
+    }
+}
