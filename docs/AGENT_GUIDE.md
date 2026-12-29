@@ -38,7 +38,7 @@ High-signal reference for AI coding agents building scenes, scripts, assets, sta
 
 1. **Preflight:** `python tools/helios_cli.py doctor --pretty`
 2. **Discover assets:** `python tools/helios_cli.py assets` (or `helios_engine.exe --list-assets out.json`)
-3. **Create / edit scene & scripts:** Use `helios_cli.py scene ...` / `script ...` (or edit JSON matching `docs/scene.schema.json` and `.luau` files under `assets/scripts/`).
+3. **Create / edit scene & scripts:** Use `helios_cli.py scene ...` / `script ...` (or edit JSON matching `docs/scene.schema.json` and `.luau` files under `assets/scripts/`). Create scripts from verified templates (`script create <path> --template spin`), inline source (`--content "..."`), or a file (`--content-file src.luau`), then attach with `script attach <scene> --entity <name-or-id> --script <path>` (or MCP `helios_script_create` / `helios_script_attach`).
 4. **Validate headlessly (no GPU window, `< 1s`):** `helios_engine.exe --validate-scene assets/scenes/my_scene.json`
 5. **Rebuild (if C++/GLSL changed):** `python tools/helios_cli.py build --config Release` (or `engine\scripts\build.ps1`)
 6. **Render & benchmark on GPU:** `helios_engine.exe --scene assets/scenes/my_scene.json --frames 90 --res 1920x1080 --screenshot tests/out.png --json-report tests/out.json`
@@ -198,6 +198,16 @@ All fields match `src/core/types.hpp` and `src/core/scene.cpp`:
 ## 9. Luau Scripting API (`src/systems/scripting.cpp`)
 
 Each entity with a `ScriptComponent` runs in an isolated sandboxed Luau thread (`luaL_sandbox` + `luaL_sandboxthread`) and hot-reloads automatically when the `.luau` file's modification timestamp changes (~0.35s poll). Compile/runtime errors are captured per entity in `ScriptComponent::errorState` / `lastError` and logged to `Log` without crashing the engine.
+
+**CLI / MCP script helpers:**
+```powershell
+python tools/helios_cli.py script create assets/scripts/my_script.luau --template spin
+python tools/helios_cli.py script create assets/scripts/custom.luau --content "function onStart(entity) end"
+python tools/helios_cli.py script create assets/scripts/from_file.luau --content-file path/to/source.luau
+python tools/helios_cli.py script attach assets/scenes/my_scene.json --entity HeroRelic --script assets/scripts/custom.luau
+python tools/helios_cli.py script list
+```
+`helios_script_create` (with optional `content`) and `helios_script_attach` provide the same behavior through MCP.
 
 **Lifecycle callbacks:**
 ```lua

@@ -71,7 +71,7 @@ This produces a small folder with `helios_runtime.exe` (no editor UI), the compi
 Helios is designed to be driven by agents such as Antigravity, Claude Code, Codex, OpenCode, Hermes and Muse. No `pip install` is needed.
 
 - `tools/helios_cli.py`: JSON-first CLI (`doctor`, `build`, `assets`, `scene`, `script`, `capture`, `world`, `prefab`, `live`, `playtest`, `export-game`)
-- `tools/helios_mcp.py`: stdio MCP server exposing about 29 tools
+- `tools/helios_mcp.py`: stdio MCP server exposing 30 tools
 - Live IPC: a file mailbox (`.helios/ipc/cmd.json` to `result.json` and `state.json`) for controlling a running editor, with no sockets
 - Headless flags: `--list-assets`, `--validate-scene`, `--export-blank`, `--export-demo`, `--batch-commands`
 - Scene format: JSON with a schema in `docs/scene.schema.json`

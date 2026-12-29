@@ -1,6 +1,6 @@
 import json, pathlib, subprocess, sys, time
 
-td = pathlib.Path(r"c:\Users\zecha\Downloads\breach thing\engine\tests")
+td = pathlib.Path(__file__).resolve().parent
 eng = td.parent
 exe = eng / "build" / "Release" / "helios_engine.exe"
 cli = eng / "tools" / "helios_cli.py"

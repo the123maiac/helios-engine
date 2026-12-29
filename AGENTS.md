@@ -21,7 +21,7 @@
 | `assets/scenes/` | Scene JSON files (`blank_starter.json`, `temple_courtyard.json`, etc.) |
 | `assets/prefabs/` | Reusable `.prefab.json` hierarchies (`brazier`, `lantern_post`, `crate_stack`, `sentinel_npc`) |
 | `assets/scripts/` | Hot-reloaded Luau scripts (`.luau`) |
-| `tools/` | Zero-dependency Python 3 stdlib CLI (`helios_cli.py`) & MCP stdio server (`helios_mcp.py`, 29 tools) |
+| `tools/` | Zero-dependency Python 3 stdlib CLI (`helios_cli.py`) & MCP stdio server (`helios_mcp.py`, 30 tools) |
 | `scripts/` | PowerShell scripts (`setup_env.ps1`, `build.ps1`, `export_game.ps1`, `check_disk.ps1`) |
 | `docs/` | `AGENT_GUIDE.md`, `AGENT_SETUP.md`, `scene.schema.json` |
 | `tests/` | Automated verification (`verify.ps1`), screenshots, logs, reports |
@@ -41,6 +41,8 @@ python tools/helios_cli.py world architecture --scene assets/scenes/my.json --st
 python tools/helios_cli.py prefab list
 python tools/helios_cli.py prefab spawn assets/prefabs/lantern_post.prefab.json --scene assets/scenes/my.json --pos 3,0,-4
 python tools/helios_cli.py script create assets/scripts/my_script.luau --template spin
+python tools/helios_cli.py script create assets/scripts/custom.luau --content "function onStart(e) end"
+python tools/helios_cli.py script attach assets/scenes/my.json --entity HeroRelic --script assets/scripts/my_script.luau
 python tools/helios_cli.py scene validate assets/scenes/my.json
 python tools/helios_cli.py capture --valley --screenshot tests/out_valley.png --frames 90 --res 1920x1080
 python tools/helios_cli.py playtest --valley --frames 60 --res 1280x720 --screenshot tests/out_playtest.png
@@ -64,13 +66,13 @@ python tools/helios_cli.py live quit
 ```
 Key native flags: `--valley`, `--demo`/`--temple`, `--scene <path>`, `--res <WxH>`, `--time-of-day <0..24>`, `--camera <x,y,z,yawDeg,pitchDeg>`, `--play`, `--no-ui`, `--validation`, `--screenshot <path> --frames <N>`, `--json-report <path>`, `--list-assets [path|-]`, `--validate-scene <path>`, `--export-blank <path>`, `--export-demo <path>`, `--export-valley <path>`, `--export-game <outDir> --title <Name>`, `--batch-commands <path>`, `--agent-ipc [dir]` / `--no-ipc`.
 
-## MCP Server (`tools/helios_mcp.py` — 29 tools)
+## MCP Server (`tools/helios_mcp.py` — 30 tools)
 
 Pre-configured in `.mcp.json` and `opencode.json` (pure Python 3 stdlib stdio JSON-RPC 2.0):
 - Environment & Build: `helios_doctor`, `helios_status`, `helios_build`, `helios_validate`
 - Assets & Scenes: `helios_assets_list`, `helios_scene_list`, `helios_scene_info`, `helios_scene_create`, `helios_scene_validate`, `helios_scene_add_entity`, `helios_scene_update_entity`, `helios_scene_delete_entity`, `helios_scene_set_settings`
 - AI World-Builder & Prefabs: `helios_generate_terrain`, `helios_scatter_foliage`, `helios_build_architecture`, `helios_list_prefabs`, `helios_save_prefab`, `helios_spawn_prefab`
-- Scripting & History: `helios_script_list`, `helios_script_create`, `helios_undo`, `helios_redo`
+- Scripting & History: `helios_script_list`, `helios_script_create`, `helios_script_attach`, `helios_undo`, `helios_redo`
 - Rendering, QA, Live IPC & Ship: `helios_render_capture`, `helios_playtest_audit`, `helios_export_game`, `helios_launch_editor`, `helios_live_state`, `helios_live_command`
 
 ## Standard Agent Loop

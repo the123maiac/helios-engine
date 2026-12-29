@@ -23,7 +23,7 @@ if str(_TOOLS_DIR) not in sys.path:
 import helios_cli as cli  # noqa: E402
 
 SERVER_NAME = "helios-engine"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 SUPPORTED_PROTOCOLS = ("2025-03-26", "2024-11-05")
 
 
@@ -383,6 +383,41 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
             template=a.get("template", "blank"),
             content=a.get("content"),
             overwrite=bool(a.get("overwrite", False)),
+        ),
+    ),
+    (
+        {
+            "name": "helios_script_attach",
+            "description": "Attach a Luau script to an entity in a scene JSON by id or name (creates or replaces its script component).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scene": {"type": "string", "description": "Scene JSON path."},
+                    "entity": {
+                        "anyOf": [{"type": "integer"}, {"type": "string"}],
+                        "description": "Entity ID (int) or name (string).",
+                    },
+                    "script": {"type": "string", "description": "Script path, e.g. assets/scripts/my_script.luau."},
+                    "enabled": {"type": "boolean", "default": True},
+                },
+                "required": ["scene", "entity", "script"],
+            },
+        },
+        lambda a: cli.op_script_attach(
+            a["scene"],
+            a["script"],
+            entity_id=(
+                int(a["entity"])
+                if isinstance(a["entity"], int)
+                or (isinstance(a["entity"], str) and a["entity"].isdigit())
+                else None
+            ),
+            name=(
+                a["entity"]
+                if isinstance(a["entity"], str) and not a["entity"].isdigit()
+                else None
+            ),
+            enabled=bool(a.get("enabled", True)),
         ),
     ),
     (

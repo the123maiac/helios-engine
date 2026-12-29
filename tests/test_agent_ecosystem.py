@@ -277,14 +277,22 @@ def test_mcp_stdio() -> None:
         record("mcp stdio JSON-RPC", False, f"stray non-JSON stdout: {e}")
         return
 
-    tool_count = len(msgs[3]["result"]["tools"])
+    tool_names = {t["name"] for t in msgs[3]["result"]["tools"]}
+    tool_count = len(tool_names)
+    required_tools = {
+        "helios_script_attach",
+        "helios_scene_create",
+        "helios_generate_terrain",
+        "helios_playtest_audit",
+        "helios_export_game",
+    }
     call_ok = all(
         not msgs[i]["result"].get("isError", False)
         for i in (4, 5, 6)
     )
     record(
         "mcp stdio JSON-RPC",
-        p.returncode == 0 and tool_count == 19 and call_ok,
+        p.returncode == 0 and tool_count == 30 and required_tools <= tool_names and call_ok,
         f"lines={len(lines)}, tools={tool_count}, proto={msgs[1]['result']['protocolVersion']}, calls_ok={call_ok}, stderr_len={len(p.stderr)}",
     )
 
