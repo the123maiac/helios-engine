@@ -18,6 +18,8 @@ param(
     [int]$Height = 900,
     [switch]$Fullscreen,
     [switch]$Vsync,
+    [switch]$Voxel,
+    [string]$WorldConfig = '',
     [switch]$SkipBuild,
     [switch]$Json
 )
@@ -209,7 +211,7 @@ while ($queue.Count -gt 0) {
         if ($assetExts -notcontains $ext) { continue }
         $fallback = switch ($ext) {
             '.luau' { 'assets\scripts' }
-            '.json' { 'assets\prefabs' }
+            '.json' { if ($s -match '(?i)world') { 'assets\world' } else { 'assets\prefabs' } }
             default { 'assets' }
         }
         $copiedSrc = Copy-AssetIfPresent -RefPath $s -EngineDir $EngineDir -OutAssetsDir $OutAssets -FallbackSubDir $fallback -CopiedSet $copiedAssets
@@ -228,6 +230,36 @@ while ($queue.Count -gt 0) {
     }
 }
 
+# 3b. Copy voxel world config if requested or referenced in assets/world/
+$voxelConfigRel = $null
+if ($WorldConfig) {
+    $wcCopied = Copy-AssetIfPresent -RefPath $WorldConfig -EngineDir $EngineDir -OutAssetsDir $OutAssets -FallbackSubDir 'assets\world' -CopiedSet $copiedAssets
+    if ($wcCopied) {
+        $assetsRoot = [System.IO.Path]::GetFullPath((Join-Path $EngineDir 'assets')).TrimEnd('\') + '\'
+        if ($wcCopied.StartsWith($assetsRoot, [StringComparison]::OrdinalIgnoreCase)) {
+            $voxelConfigRel = 'assets/' + $wcCopied.Substring($assetsRoot.Length).Replace('\', '/')
+        } else {
+            $voxelConfigRel = 'assets/world/' + [System.IO.Path]::GetFileName($wcCopied)
+        }
+    }
+} elseif ($Voxel) {
+    $defaultWorldSrc = Join-Path $EngineDir 'assets\world\default_open_world.json'
+    if (Test-Path -LiteralPath $defaultWorldSrc -PathType Leaf) {
+        $null = Copy-AssetIfPresent -RefPath $defaultWorldSrc -EngineDir $EngineDir -OutAssetsDir $OutAssets -FallbackSubDir 'assets\world' -CopiedSet $copiedAssets
+        $voxelConfigRel = 'assets/world/default_open_world.json'
+    }
+} else {
+    foreach ($dstKey in @($copiedAssets.Keys)) {
+        if ($dstKey -match '(?i)\\assets\\world\\.*\.json$') {
+            $outAssetsRoot = [System.IO.Path]::GetFullPath($OutAssets).TrimEnd('\') + '\'
+            if ($dstKey.StartsWith($outAssetsRoot, [StringComparison]::OrdinalIgnoreCase)) {
+                $voxelConfigRel = 'assets/' + $dstKey.Substring($outAssetsRoot.Length).Replace('\', '/')
+                break
+            }
+        }
+    }
+}
+
 # 4. Write game.json manifest (UTF-8 without BOM)
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $gameManifest = [ordered]@{
@@ -238,6 +270,9 @@ $gameManifest = [ordered]@{
     height     = $Height
     fullscreen = [bool]$Fullscreen
     vsync      = [bool]$Vsync
+}
+if ($voxelConfigRel) {
+    $gameManifest['voxelWorldConfig'] = $voxelConfigRel
 }
 $ManifestPath = Join-Path $OutPath 'game.json'
 [System.IO.File]::WriteAllText($ManifestPath, ($gameManifest | ConvertTo-Json -Depth 4) + "`n", $utf8NoBom)

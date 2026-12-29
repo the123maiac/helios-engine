@@ -13,6 +13,7 @@
 #include "systems/procedural_assets.hpp"
 #include "systems/scripting.hpp"
 #include "systems/terrain_foliage.hpp"
+#include "systems/voxel_world_runtime.hpp"
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -21,11 +22,13 @@
 #include <stb_image.h>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <numeric>
 #include <sstream>
 #include <thread>
@@ -115,6 +118,11 @@ LaunchOptions parseLaunchOptions(int argc, char** argv) {
             opt.startDemo = true;
         } else if (arg == "--valley") {
             opt.startValley = true;
+        } else if (arg == "--voxel") {
+            opt.startVoxel = true;
+        } else if (arg == "--world-config") {
+            opt.worldConfigPath = nextVal();
+            opt.startVoxel = true;
         } else if (arg == "--no-ui") {
             opt.showEditorUI = false;
         } else if (arg == "--validation") {
@@ -157,7 +165,8 @@ LaunchOptions parseLaunchOptions(int argc, char** argv) {
             opt.disableIpc = true;
         } else if (arg == "--help" || arg == "-h") {
             Log::info("CLI",
-                "Helios Engine flags: --scene <path> --demo --valley --screenshot <path> --frames <N> "
+                "Helios Engine flags: --scene <path> --demo --valley --voxel --world-config <path> "
+                "--screenshot <path> --frames <N> "
                 "--res <WxH> --time-of-day <0..24> --camera <x,y,z,yawDeg,pitchDeg> "
                 "--play --no-ui --validation --headless "
                 "--json-report <path> --list-assets [path|-] --validate-scene <path> "
@@ -205,8 +214,9 @@ bool Application::init(const LaunchOptions& options) {
 
     renderer_  = std::make_unique<Renderer>();
     physics_   = std::make_unique<PhysicsSystem>();
-    audio_     = std::make_unique<AudioSystem>();
-    scripting_ = std::make_unique<ScriptingSystem>();
+    audio_      = std::make_unique<AudioSystem>();
+    scripting_  = std::make_unique<ScriptingSystem>();
+    voxelWorld_ = std::make_unique<VoxelWorldRuntime>();
 #ifndef HELIOS_RUNTIME_ONLY
     if (!options_.runtimeMode) {
         editorUI_ = std::make_unique<EditorUI>();
@@ -363,6 +373,10 @@ bool Application::init(const LaunchOptions& options) {
 }
 
 void Application::loadDefaultOrRequestedScene() {
+    if (voxelWorld_ && voxelWorld_->isActive()) {
+        voxelWorld_->shutdown(registry_, physics_.get());
+    }
+    editor_.voxelWorldActive = false;
     assets_.clear();
     registry_.clear();
 
@@ -378,7 +392,32 @@ void Application::loadDefaultOrRequestedScene() {
     constexpr float kValleyCamYaw = 0.0f;
     constexpr float kValleyCamPitch = -0.14f;
 
-    if (!options_.scenePath.empty()) {
+    if (options_.startVoxel) {
+        generateProceduralAssets(assets_);
+        const std::string resolvedCfg = resolveAssetPath(options_.worldConfigPath);
+        if (voxelWorld_ && voxelWorld_->init(resolvedCfg, registry_, assets_, settings_)) {
+            editor_.voxelWorldActive = true;
+            editor_.voxelConfigPath = resolvedCfg;
+            editor_.activeScenePath = resolvedCfg;
+            const glm::vec3 sp = voxelWorld_->getSpawnPoint();
+            if (!options_.hasCamera) {
+                // Frame an elevated sweeping vista across the voxel terrain & river/trees.
+                editor_.editorCamPos = sp + glm::vec3(14.0f, 12.0f, 22.0f);
+                editor_.editorCamYaw = 0.56f;
+                editor_.editorCamPitch = -0.26f;
+            }
+            voxelWorld_->update(editor_.editorCamPos, registry_, assets_, physics_.get(), editor_);
+        } else {
+            HELIOS_WARN("App", "Failed to initialize Voxel Open World; falling back to blank scene");
+            buildBlankScene(registry_, assets_, settings_);
+            editor_.activeScenePath.clear();
+            if (!options_.hasCamera) {
+                editor_.editorCamPos = kBlankCamPos;
+                editor_.editorCamYaw = kBlankCamYaw;
+                editor_.editorCamPitch = kBlankCamPitch;
+            }
+        }
+    } else if (!options_.scenePath.empty()) {
         generateProceduralAssets(assets_);
         const std::string resolved = resolveAssetPath(options_.scenePath);
         RenderSettings loadedSettings = settings_;
@@ -459,9 +498,14 @@ EntityId Application::ensurePlayerEntity() {
 
     found = registry_.createEntity("Player");
     auto& tf = registry_.get<TransformComponent>(found);
-    tf.position = editor_.editorCamPos - glm::vec3(0.0f, 1.62f, 0.0f);
-    tf.position.y = std::max(tf.position.y, 0.2f);
-    tf.rotation = glm::angleAxis(editor_.editorCamYaw, glm::vec3(0.0f, 1.0f, 0.0f));
+    if (voxelWorld_ && voxelWorld_->isActive()) {
+        tf.position = voxelWorld_->getSpawnPoint();
+        tf.rotation = glm::angleAxis(0.25f, glm::vec3(0.0f, 1.0f, 0.0f));
+    } else {
+        tf.position = editor_.editorCamPos - glm::vec3(0.0f, 1.62f, 0.0f);
+        tf.position.y = std::max(tf.position.y, 0.2f);
+        tf.rotation = glm::angleAxis(editor_.editorCamYaw, glm::vec3(0.0f, 1.0f, 0.0f));
+    }
     tf.dirty = true;
     registry_.add<PlayerControllerComponent>(found);
     auto& cam = registry_.add<CameraComponent>(found);
@@ -507,8 +551,10 @@ void Application::exitPlayMode() {
     editor_.isPaused = false;
     editor_.requestStop = false;
 
-    if (!playSnapshotJson_.empty()) {
+    if (!playSnapshotJson_.empty() && (!voxelWorld_ || !voxelWorld_->isActive())) {
         SceneSerializer::deserializeFromString(playSnapshotJson_, registry_, settings_);
+        playSnapshotJson_.clear();
+    } else {
         playSnapshotJson_.clear();
     }
     if (editor_.selectedEntity != kInvalidEntity && !registry_.isAlive(editor_.selectedEntity)) {
@@ -525,8 +571,12 @@ void Application::exitPlayMode() {
 
 void Application::newEmptyScene() {
     if (editor_.isPlaying) exitPlayMode();
+    if (voxelWorld_ && voxelWorld_->isActive()) voxelWorld_->shutdown(registry_, physics_.get());
+    editor_.voxelWorldActive = false;
     options_.scenePath.clear();
     options_.startDemo = false;
+    options_.startValley = false;
+    options_.startVoxel = false;
     options_.hasCamera = false;
     options_.hasTimeOfDay = false;
 
@@ -561,6 +611,7 @@ void Application::resetScene() {
     options_.scenePath.clear();
     options_.startDemo = true;
     options_.startValley = false;
+    options_.startVoxel = false;
     options_.hasCamera = false;
     options_.hasTimeOfDay = false;
     loadDefaultOrRequestedScene();
@@ -584,6 +635,7 @@ void Application::loadValleyScene() {
     options_.scenePath.clear();
     options_.startDemo = false;
     options_.startValley = true;
+    options_.startVoxel = false;
     options_.hasCamera = false;
     options_.hasTimeOfDay = false;
     loadDefaultOrRequestedScene();
@@ -600,6 +652,114 @@ void Application::loadValleyScene() {
     editor_.requestOpenValley = false;
     editor_.statusMessage = "Loaded Sunlit Valley demo";
     cameraTeleported_ = true;
+}
+
+bool Application::loadVoxelWorld(const std::string& configPath, bool hasSeed, uint32_t seed, bool hasDist, int renderDist) {
+    if (editor_.isPlaying) exitPlayMode();
+    options_.scenePath.clear();
+    options_.startDemo = false;
+    options_.startValley = false;
+    options_.startVoxel = true;
+    if (!configPath.empty()) options_.worldConfigPath = configPath;
+    options_.hasCamera = false;
+    options_.hasTimeOfDay = false;
+    loadDefaultOrRequestedScene();
+    if (!voxelWorld_ || !voxelWorld_->isActive()) {
+        editor_.requestOpenVoxel = false;
+        editor_.statusMessage = "Failed to load Voxel Open World";
+        return false;
+    }
+    if (hasSeed || hasDist) {
+        const uint32_t useSeed = hasSeed ? seed : editor_.voxelSeed;
+        const int useDist = hasDist ? renderDist : editor_.voxelRenderDistance;
+        voxelWorld_->regenerate(useSeed, useDist, editor_.voxelGreedyMeshing, editor_.voxelAoStrength, registry_, assets_, physics_.get());
+    }
+    if (renderer_) {
+        renderer_->uploadAssets(assets_);
+        uploadedAssetVersion_ = assets_.version;
+        lastSunTimeOfDay_ = settings_.timeOfDay;
+        lastSunAzimuth_ = settings_.sunAzimuth;
+        renderer_->rebuildIBL();
+        renderer_->resetTemporalHistory();
+    }
+    if (physics_) physics_->setWaterLevel(settings_.waterLevel);
+    editor_.selectedEntity = kInvalidEntity;
+    editor_.requestOpenVoxel = false;
+    editor_.statusMessage = "Loaded Voxel Open World";
+    cameraTeleported_ = true;
+    return true;
+}
+
+void Application::pushVoxelHud(const CameraState& cam) {
+    if (!voxelWorld_ || !voxelWorld_->isActive()) return;
+    const float topY = editor_.runtimeMode ? 0.018f : 0.095f;
+    // Compact top-left biome/coords badge (positioned clear of Editor viewport badge)
+    {
+        HudItem bg;
+        bg.isText = false;
+        bg.x = 0.015f; bg.y = topY; bg.w = 0.39f; bg.h = 0.072f;
+        bg.color = glm::vec4(0.06f, 0.07f, 0.09f, 0.72f);
+        frameHudItems_.push_back(std::move(bg));
+
+        HudItem title;
+        title.isText = true;
+        title.x = 0.025f; title.y = topY + 0.010f;
+        title.color = glm::vec4(0.95f, 0.72f, 0.25f, 1.0f);
+        title.scale = 1.0f;
+        title.text = "VOXEL WORLD  |  " + (editor_.voxelBiomeName.empty() ? std::string("Meadow") : editor_.voxelBiomeName);
+        frameHudItems_.push_back(std::move(title));
+
+        HudItem info;
+        info.isText = true;
+        info.x = 0.025f; info.y = topY + 0.039f;
+        info.color = glm::vec4(0.86f, 0.89f, 0.94f, 0.95f);
+        info.scale = 0.88f;
+        info.text = std::format("XYZ {:.1f} {:.1f} {:.1f}  |  Chunks {}  |  Greedy {:.0f}%",
+            cam.position.x, cam.position.y, cam.position.z,
+            editor_.voxelLoadedChunks, editor_.voxelGreedyReductionPct);
+        frameHudItems_.push_back(std::move(info));
+    }
+
+    // Bottom hotbar (1-9) positioned cleanly above the Editor Play hint pill
+    const auto hotbar = voxelWorld_->getHotbarNames();
+    const size_t slotCount = std::min<size_t>(hotbar.size(), 9);
+    if (slotCount == 0) return;
+    constexpr float kSlotW = 0.088f;
+    constexpr float kGap = 0.006f;
+    const float totalW = slotCount * kSlotW + (slotCount - 1) * kGap;
+    const float startX = 0.5f - totalW * 0.5f;
+    const float y = editor_.runtimeMode ? 0.895f : 0.810f;
+    const float h = 0.070f;
+    auto friendlySlot = [](const std::string& raw) -> std::string {
+        std::string s = raw;
+        if (s == "oak_log" || s == "wood" || s == "log") return "Log";
+        if (s == "planks" || s == "oak_planks" || s == "plank") return "Plank";
+        if (s == "leaves" || s == "oak_leaves" || s == "leaf") return "Leaf";
+        if (s == "glowstone" || s == "lantern") return "Glow";
+        if (s.size() > 6) s = s.substr(0, 6);
+        if (!s.empty()) s[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(s[0])));
+        return s;
+    };
+    for (size_t i = 0; i < slotCount; ++i) {
+        const bool selected = (static_cast<uint32_t>(i + 1) == editor_.voxelSelectedBlock);
+        HudItem box;
+        box.isText = false;
+        box.x = startX + static_cast<float>(i) * (kSlotW + kGap);
+        box.y = y;
+        box.w = kSlotW;
+        box.h = h;
+        box.color = selected ? glm::vec4(0.90f, 0.66f, 0.23f, 0.90f) : glm::vec4(0.08f, 0.09f, 0.11f, 0.74f);
+        frameHudItems_.push_back(box);
+
+        HudItem lbl;
+        lbl.isText = true;
+        lbl.x = box.x + 0.008f;
+        lbl.y = box.y + 0.020f;
+        lbl.color = selected ? glm::vec4(0.08f, 0.06f, 0.03f, 1.0f) : glm::vec4(0.92f, 0.94f, 0.96f, 0.95f);
+        lbl.scale = 0.85f;
+        lbl.text = std::to_string(i + 1) + " " + friendlySlot(hotbar[i]);
+        frameHudItems_.push_back(std::move(lbl));
+    }
 }
 
 void Application::syncUndoEditorState() {
@@ -823,6 +983,8 @@ void Application::loadScene(const std::string& path) {
         return;
     }
     if (editor_.isPlaying) exitPlayMode();
+    if (voxelWorld_ && voxelWorld_->isActive()) voxelWorld_->shutdown(registry_, physics_.get());
+    editor_.voxelWorldActive = false;
     const std::string resolved = resolveAssetPath(path);
     if (SceneSerializer::loadFromFile(resolved, registry_, settings_)) {
         editor_.activeScenePath = resolved;
@@ -881,6 +1043,19 @@ void Application::handleShortcuts() {
     if (editor_.requestNewEmptyScene) newEmptyScene();
     if (editor_.requestResetScene) resetScene();
     if (editor_.requestOpenValley) loadValleyScene();
+    if (editor_.requestOpenVoxel) {
+        loadVoxelWorld(editor_.voxelConfigPath, false, 0, false, 0);
+    }
+    if (editor_.requestVoxelRegenerate && voxelWorld_ && voxelWorld_->isActive()) {
+        editor_.requestVoxelRegenerate = false;
+        voxelWorld_->regenerate(editor_.voxelSeed, editor_.voxelRenderDistance, editor_.voxelGreedyMeshing, editor_.voxelAoStrength, registry_, assets_, physics_.get());
+        if (renderer_) {
+            renderer_->uploadAssets(assets_);
+            uploadedAssetVersion_ = assets_.version;
+            renderer_->resetTemporalHistory();
+        }
+        editor_.statusMessage = "Regenerated Voxel Open World";
+    }
     if (editor_.requestUndo) { editor_.requestUndo = false; undo(); }
     if (editor_.requestRedo) { editor_.requestRedo = false; redo(); }
     if (editor_.requestBeginUndoEdit) {
@@ -1088,8 +1263,37 @@ void Application::updateCameraAndControls(float dt) {
                 tf->dirty = true;
             }
 
-            // Left-click launches a physical stone/bronze sphere from camera!
-            if (editor_.cursorLocked && window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT) && physics_) {
+            // Voxel Open World interactive controls in Play mode: 1-9 hotbar, LMB break, RMB place, G/MMB launch sphere
+            const bool voxelActive = voxelWorld_ && voxelWorld_->isActive();
+            if (voxelActive && !wantTextInput) {
+                for (int k = 0; k < 9; ++k) {
+                    if (window_.wasKeyPressed(GLFW_KEY_1 + k)) {
+                        editor_.voxelSelectedBlock = static_cast<uint32_t>(k + 1);
+                    }
+                }
+            }
+
+            if (editor_.cursorLocked && voxelActive) {
+                const CameraState cam = buildActiveCameraState();
+                if (window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT)) {
+                    if (voxelWorld_->breakBlock(cam.position, cam.forward, registry_, assets_, physics_.get(), audio_.get())) {
+                        if (audio_) audio_->playOneShot("impact_stone", 0.45f, 1.15f);
+                    }
+                }
+                if (window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_RIGHT)) {
+                    if (auto* ptf = registry_.tryGet<TransformComponent>(activePlayer_)) {
+                        if (voxelWorld_->placeBlock(cam.position, cam.forward, editor_.voxelSelectedBlock, ptf->position, registry_, assets_, physics_.get(), audio_.get())) {
+                            if (audio_) audio_->playOneShot("impact_wood", 0.42f, 0.96f);
+                        }
+                    }
+                }
+                if ((window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_MIDDLE) || (!wantTextInput && window_.wasKeyPressed(GLFW_KEY_G))) && physics_) {
+                    const glm::vec3 spawnPos = cam.position + cam.forward * 1.1f;
+                    physics_->launchSphere(registry_, assets_, spawnPos, cam.forward, 22.0f, 0.32f);
+                    if (audio_) audio_->playSpatialOneShot("whoosh", spawnPos, 0.7f, 1.0f);
+                }
+            } else if (editor_.cursorLocked && window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT) && physics_) {
+                // Non-voxel scenes: Left-click launches a physical stone/bronze sphere from camera!
                 const CameraState cam = buildActiveCameraState();
                 const glm::vec3 spawnPos = cam.position + cam.forward * 1.1f;
                 physics_->launchSphere(registry_, assets_, spawnPos, cam.forward, 22.0f, 0.32f);
@@ -1216,6 +1420,7 @@ void Application::logBenchmarkSummary() const {
 
 std::string Application::activeModeName() const {
     if (editor_.runtimeMode) return "runtime";
+    if (voxelWorld_ && voxelWorld_->isActive()) return editor_.isPlaying ? "voxel_play" : "voxel";
     if (editor_.isPlaying) return "play";
     if (!options_.scenePath.empty()) return "scene";
     if (options_.startValley) return "valley";
@@ -1282,6 +1487,22 @@ AgentContext Application::makeAgentContext() {
     };
     ctx.cb.playtestAuditJson = [this]() {
         return runPlaytestAuditJson();
+    };
+    ctx.cb.loadVoxel = [this](const std::string& cfg, bool hasSeed, uint32_t seed, bool hasDist, int dist) {
+        return loadVoxelWorld(cfg, hasSeed, seed, hasDist, dist);
+    };
+    ctx.cb.voxelSetBlock = [this](int32_t x, int32_t y, int32_t z, const std::string& blockName) {
+        if (!voxelWorld_ || !voxelWorld_->isActive()) return false;
+        const bool ok = voxelWorld_->setBlock(x, y, z, blockName, registry_, assets_, physics_.get());
+        return ok;
+    };
+    ctx.cb.voxelGetBlock = [this](int32_t x, int32_t y, int32_t z) -> std::string {
+        if (!voxelWorld_ || !voxelWorld_->isActive()) return "inactive";
+        return voxelWorld_->getBlockName(x, y, z);
+    };
+    ctx.cb.voxelStatsJson = [this]() -> std::string {
+        if (!voxelWorld_ || !voxelWorld_->isActive()) return "{\"active\":false}";
+        return voxelWorld_->getStatsJson();
     };
     ctx.cb.requestScreenshot = [this](const std::string& path) {
         if (renderer_) {
@@ -1392,6 +1613,15 @@ int Application::run() {
         if (scripting_ && (!editor_.isPlaying || !editor_.isPaused)) {
             scripting_->update(registry_, settings_, audio_.get(), dt, totalTime_);
         }
+
+        if (voxelWorld_ && voxelWorld_->isActive()) {
+            const CameraState vcam = buildActiveCameraState();
+            voxelWorld_->update(vcam.position, registry_, assets_, physics_.get(), editor_);
+            if (editor_.isPlaying || editor_.runtimeMode) {
+                pushVoxelHud(vcam);
+            }
+        }
+
         editor_.hudItems = frameHudItems_;
         if (renderer_) {
             renderer_->setHudItems(frameHudItems_);
@@ -1524,10 +1754,14 @@ void Application::shutdown() {
         audio_.reset();
     }
     if (physics_) {
+        if (voxelWorld_ && voxelWorld_->isActive()) {
+            voxelWorld_->shutdown(registry_, physics_.get());
+        }
         physics_->endPlay();
         physics_->shutdown();
         physics_.reset();
     }
+    voxelWorld_.reset();
     if (renderer_) {
         renderer_->shutdown();
         renderer_.reset();

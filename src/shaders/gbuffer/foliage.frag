@@ -30,9 +30,11 @@ void main() {
     vec4 albedoTex = texture(uTextures[nonuniformEXT(mat.albedoTex)], vUv);
     float alpha = albedoTex.a * mat.baseColorFactor.a;
 
-    // Distance-compensated alpha coverage so distant mipmapped olive/cypress canopies
-    // retain full feathery volume instead of thinning out to skeletons!
+    // Distance-compensated alpha cutout BEFORE any TBN/normal/tint/AO work to slash overdraw!
     if ((mat.flags & HELIOS_MAT_ALPHA_CUTOUT) != 0u) {
+        if (alpha < 0.12) {
+            discard;
+        }
         float mipBoost = clamp(max(length(dFdx(vUv)), length(dFdy(vUv))) * 16.0, 0.0, 0.20);
         float cutoff = max(mat.pbrParams.z > 0.01 ? mat.pbrParams.z : 0.38, 0.30);
         if (alpha + mipBoost < cutoff) {

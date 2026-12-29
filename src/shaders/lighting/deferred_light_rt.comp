@@ -182,14 +182,31 @@ vec3 shadeRtHit(
         hitN = -hitN;
     }
 
-    vec2 uv = (v0.v1.zw * bary.x + v1.v1.zw * bary.y + v2.v1.zw * bary.z) * vec2(mat.uvScaleX, mat.uvScaleY);
-    vec3 albedo = textureLod(uTextures[nonuniformEXT(mat.albedoTex)], uv, 1.5).rgb
-                * mat.baseColorFactor.rgb * inst.albedoTint.rgb;
-    albedo = max(albedo, vec3(0.0));
-
-    vec3 emissive = mat.emissiveFactor.rgb * mat.emissiveFactor.w * inst.emissiveMul;
-    if ((mat.flags & HELIOS_MAT_HAS_EMISSIVE) != 0u) {
-        emissive *= textureLod(uTextures[nonuniformEXT(mat.emissiveTex)], uv, 1.5).rgb;
+    vec2 uv;
+    vec3 albedo;
+    vec3 emissive;
+    if ((mat.flags & HELIOS_MAT_IS_VOXEL_ATLAS) != 0u) {
+        vec2 rawUv = v0.v1.zw * bary.x + v1.v1.zw * bary.y + v2.v1.zw * bary.z;
+        uint tile = uint(clamp(round(v0.v2.w), 0.0, 255.0));
+        uint tx = tile & 15u;
+        uint ty = (tile >> 4u) & 15u;
+        uv = (vec2(float(tx), float(ty)) + mix(vec2(0.02), vec2(0.98), fract(rawUv))) * (1.0 / 16.0);
+        vec3 bakedCol = clamp(v0.v2.xyz * bary.x + v1.v2.xyz * bary.y + v2.v2.xyz * bary.z, vec3(0.0), vec3(1.5));
+        albedo = max(textureLod(uTextures[nonuniformEXT(mat.albedoTex)], uv, 1.0).rgb
+                     * mat.baseColorFactor.rgb * inst.albedoTint.rgb * bakedCol, vec3(0.0));
+        emissive = vec3(0.0);
+        if ((mat.flags & HELIOS_MAT_HAS_EMISSIVE) != 0u) {
+            emissive = textureLod(uTextures[nonuniformEXT(mat.emissiveTex)], uv, 1.0).rgb
+                     * max(mat.emissiveFactor.w, 1.0) * inst.emissiveMul;
+        }
+    } else {
+        uv = (v0.v1.zw * bary.x + v1.v1.zw * bary.y + v2.v1.zw * bary.z) * vec2(mat.uvScaleX, mat.uvScaleY);
+        albedo = max(textureLod(uTextures[nonuniformEXT(mat.albedoTex)], uv, 1.5).rgb
+                     * mat.baseColorFactor.rgb * inst.albedoTint.rgb, vec3(0.0));
+        emissive = mat.emissiveFactor.rgb * mat.emissiveFactor.w * inst.emissiveMul;
+        if ((mat.flags & HELIOS_MAT_HAS_EMISSIVE) != 0u) {
+            emissive *= textureLod(uTextures[nonuniformEXT(mat.emissiveTex)], uv, 1.5).rgb;
+        }
     }
 
     // Direct sun + fast shadow map check at hit point + sky irradiance fill
@@ -297,12 +314,18 @@ void main() {
     vec2 uv = (vec2(gid) + 0.5) * uFrame.renderSize.zw;
     float depth = textureLod(uDepth, uv, 0.0).r;
 
+    ivec2 halfDim = imageSize(uOutRtGi);
+    ivec2 hc = gid >> 1;
+    bool canWriteHalf = ((gid.x & 1) == 0) && ((gid.y & 1) == 0) && (hc.x < halfDim.x) && (hc.y < halfDim.y);
+
     if (depth >= 0.99995) {
         vec3 farWorld = worldPosFromDepth(uv, 1.0, uFrame.invViewProj);
         vec3 skyDir = safeNormalize(farWorld - uFrame.cameraPos.xyz, vec3(0.0, 0.3, -1.0));
         imageStore(uOutHdrLit, gid, vec4(sanitizeColor(textureLod(uSkyCube, skyDir, 0.0).rgb, 72.0), 1.0));
-        imageStore(uOutRtGi, gid, vec4(0.0));
-        imageStore(uOutRtRefl, gid, vec4(0.0));
+        if (canWriteHalf) {
+            imageStore(uOutRtGi, hc, vec4(0.0));
+            imageStore(uOutRtRefl, hc, vec4(0.0));
+        }
         return;
     }
 
@@ -363,22 +386,26 @@ void main() {
     vec4 outRtGi   = vec4(0.0);
     vec4 outRtRefl = vec4(0.0);
 
-    // 1. Direct Sun + Hardware RT Soft Shadows (fallback: cascade shadow map)
-    if (max3(sunRadiance) > 0.0005 && (dot(N, sunL) > 0.0 || isFoliage)) {
+    // 1. Direct Sun + Hardware RT Soft Shadows (skip shadow ray whenever NdotL <= 0.0!)
+    float sunNdotL = dot(N, sunL);
+    if (max3(sunRadiance) > 0.0005 && (sunNdotL > 0.0 || isFoliage)) {
         float shadow = 1.0;
-        if ((uFrame.flags & HELIOS_FLAG_SHADOWS) != 0u) {
+        if (sunNdotL > 0.0 && (uFrame.flags & HELIOS_FLAG_SHADOWS) != 0u) {
             if (pc.rtShadows != 0u) {
                 shadow = traceRtSoftShadow(worldPos, N, sunL, vec2(gid), pc.frameIndex);
-                // Composite dappled alpha-cutout olive/cypress leaf shadows from CSM cascades 0..2
-                if (shadow > 0.02 && uFrame.foliageCount > 0u) {
+                // Composite dappled alpha-cutout olive/cypress leaf shadows only where solid ray hit sky
+                if (shadow > 0.01 && uFrame.foliageCount > 0u) {
                     float folNoise = interleavedGradientNoise(vec2(gid) + vec2(13.1, 29.3), float(pc.frameIndex & 15u));
                     shadow = min(shadow, sampleFoliageShadowPCF(worldPos, N, sunL, folNoise));
                 }
             } else {
                 shadow = sampleFastCascadeShadow(worldPos, N, sunL);
             }
+        } else if (isFoliage && sunNdotL <= 0.0) {
+            // Backlit leaves skip redundant sun ray (modulated softly for translucent glow)
+            shadow = 0.65;
         }
-        if (dot(N, sunL) > 0.0) {
+        if (sunNdotL > 0.0) {
             lighting += pbrEvaluateDirect(N, V, sunL, sunRadiance, albedo, metallic, roughness, brdf) * shadow;
             if (!isGrid && !isFoliage) {
                 lighting += evaluateClearcoat(N, V, sunL, sunRadiance, roughness) * shadow;
@@ -418,13 +445,20 @@ void main() {
     vec3 specWeight = FssEss * specAO;
     float rtReflBlend = 0.0;
 
+    // Compute rtReflBlend consistently on ALL full-res pixels (zero checkerboard mismatch!)
     vec3 R = reflect(-V, N);
-    if (!isGrid && !isFoliage && pc.rtReflections != 0u && roughness < 0.65) {
-        float roughFade = 1.0 - smoothstep(0.32, 0.65, roughness);
+    bool useRtRefl = (!isGrid && !isFoliage && pc.rtReflections != 0u && roughness <= 0.72);
+    if (useRtRefl) {
+        float roughFade = 1.0 - smoothstep(0.36, 0.72, roughness);
         rtReflBlend = clamp(roughFade * 0.92, 0.0, 0.92);
+        if (max3(specWeight) * rtReflBlend <= 0.001) {
+            rtReflBlend = 0.0;
+        }
+    }
 
-        // Micro-jitter proportional to roughness^2 for glossy hammered bronze & wet stone
-        float rn1 = interleavedGradientNoise(vec2(gid) + vec2(37.1, 11.3), float(pc.frameIndex & 31u));
+    // Half-res RT Specular Reflection trace (even-even pixels only -> 4x fewer rays!)
+    if (canWriteHalf && useRtRefl && rtReflBlend > 0.001) {
+        float rn1 = interleavedGradientNoise(vec2(hc) + vec2(37.1, 11.3), float(pc.frameIndex & 31u));
         float rn2 = fract(rn1 * 17.31);
         vec3 rT, rB;
         buildBasis(R, rT, rB);
@@ -448,21 +482,16 @@ void main() {
             reflCol = textureLod(uPrefilterCube, rayDir, mip * 0.5).rgb * (iblScale * 0.95);
         }
 
-        // Pack luminance-weighted RGB + alpha weight so rt_denoise composites cleanly
-        float lumW = clamp(max3(specWeight) * rtReflBlend, 0.0, 1.0);
-        outRtRefl = vec4(sanitizeColor(reflCol * specWeight, 24.0), rtReflBlend);
-        // Keep residual IBL fallback for rough transition (1 - rtReflBlend)
-        if (lumW <= 0.001) {
-            rtReflBlend = 0.0;
-        }
+        // Firefly clamp (12.0) keeps half-res denoised reflections razor-clean
+        outRtRefl = vec4(sanitizeColor(reflCol * specWeight, 12.0), rtReflBlend);
     }
 
-    // 4. Hardware RT 1-Bounce Diffuse GI (demodulated irradiance -> denoised in rt_denoise.comp)
+    // 4. Half-res Hardware RT 1-Bounce Diffuse GI (even-even pixels only -> 4x fewer rays!)
     bool useRtGi = (!isGrid && pc.rtGi != 0u);
-    if (useRtGi) {
+    if (canWriteHalf && useRtGi) {
         vec3 gT, gB;
         buildBasis(N, gT, gB);
-        float u1 = interleavedGradientNoise(vec2(gid) + vec2(5.1, 23.7), float(pc.frameIndex & 31u));
+        float u1 = interleavedGradientNoise(vec2(hc) + vec2(5.1, 23.7), float(pc.frameIndex & 31u));
         float u2 = fract(u1 * 11.73 + float(pc.frameIndex & 15u) * 0.6180339);
         float sinTheta = sqrt(clamp(u1, 0.0, 1.0));
         float cosTheta = sqrt(clamp(1.0 - u1, 0.0, 1.0));
@@ -480,13 +509,11 @@ void main() {
             uint primId  = uint(rayQueryGetIntersectionPrimitiveIndexEXT(rq, true));
             vec2 bary    = rayQueryGetIntersectionBarycentricsEXT(rq, true);
             vec3 hitRad = shadeRtHit(instIdx, primId, bary, hitPos, giDir, sunL, sunRadiance, iblScale);
-            // Distance softening keeps nearby colored bounce vivid without far noise spikes
-            outRtGi = vec4(sanitizeColor(hitRad * 1.15, 16.0), 1.0);
+            outRtGi = vec4(sanitizeColor(hitRad * 1.15, 12.0), 1.0);
         } else {
-            // Sky miss -> smooth luminous sky irradiance with cool-sky / warm-bounce artistic tint
             vec3 skyIrr = textureLod(uIrradianceCube, N, 0.0).rgb * (iblScale * 0.56);
             skyIrr *= mix(vec3(1.08, 0.94, 0.78), vec3(0.78, 0.92, 1.16), smoothstep(-0.25, 0.85, N.y));
-            outRtGi = vec4(sanitizeColor(skyIrr, 16.0), 1.0);
+            outRtGi = vec4(sanitizeColor(skyIrr, 12.0), 1.0);
         }
     }
 
@@ -521,6 +548,8 @@ void main() {
     }
 
     imageStore(uOutHdrLit, gid, vec4(sanitizeColor(lighting, 72.0), 1.0));
-    imageStore(uOutRtGi, gid, outRtGi);
-    imageStore(uOutRtRefl, gid, outRtRefl);
+    if (canWriteHalf) {
+        imageStore(uOutRtGi, hc, outRtGi);
+        imageStore(uOutRtRefl, hc, outRtRefl);
+    }
 }

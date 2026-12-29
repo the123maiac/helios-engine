@@ -36,6 +36,10 @@ struct AgentCallbacks {
     std::function<bool(EntityId entity)> scatterFoliage;
     std::function<bool(EntityId entity)> regenerateTerrain;
     std::function<std::string()> playtestAuditJson;
+    std::function<bool(const std::string& configPath, bool hasSeed, uint32_t seed, bool hasDist, int renderDist)> loadVoxel;
+    std::function<bool(int32_t x, int32_t y, int32_t z, const std::string& blockName)> voxelSetBlock;
+    std::function<std::string(int32_t x, int32_t y, int32_t z)> voxelGetBlock;
+    std::function<std::string()> voxelStatsJson;
     std::function<void(const std::string& path)> requestScreenshot;
     std::function<bool()> isScreenshotPending;
     std::function<void()> reloadShaders;

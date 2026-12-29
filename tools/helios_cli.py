@@ -931,6 +931,8 @@ def op_validate(
     scene: str | None = None,
     demo: bool = False,
     valley: bool = False,
+    voxel: bool = False,
+    world_config: str | None = None,
     frames: int = 20,
     skip_shaders: bool = False,
     skip_vulkan: bool = False,
@@ -952,6 +954,8 @@ def op_validate(
                 scene=scene,
                 demo=demo,
                 valley=valley,
+                voxel=voxel,
+                world_config=world_config,
                 frames=frames,
                 res="1280x720",
                 validation=True,
@@ -1330,13 +1334,38 @@ def op_scene_validate(path_str: str, config: str = "Release") -> dict[str, Any]:
                 parsed = json.loads(res.stdout.strip())
             except Exception:
                 parsed = None
+        if parsed is not None and isinstance(parsed, dict):
+            def _merge_unique(a: list[Any], b: list[Any]) -> list[Any]:
+                out: list[Any] = []
+                for item in list(a) + list(b):
+                    if item not in out:
+                        out.append(item)
+                return out
+
+            merged = dict(parsed)
+            merged["errors"] = _merge_unique(structural.get("errors", []), parsed.get("errors", []))
+            merged["warnings"] = _merge_unique(structural.get("warnings", []), parsed.get("warnings", []))
+            merged_valid = bool(parsed.get("valid", res.returncode == 0)) and bool(structural["valid"]) and len(merged["errors"]) == 0
+            merged["valid"] = merged_valid
+            merged["ok"] = merged_valid
+            validation_out: Any = merged
+            ok_out = (res.returncode == 0) and merged_valid
+        else:
+            validation_out = {
+                "valid": False,
+                "errors": list(structural.get("errors", [])) + ([res.stderr.strip()] if res.stderr.strip() else []),
+                "warnings": list(structural.get("warnings", [])),
+                "stdout": res.stdout[-2000:],
+                "stderr": res.stderr[-2000:],
+            }
+            ok_out = False
         return {
-            "ok": res.returncode == 0 and structural["valid"],
+            "ok": ok_out,
             "exitCode": res.returncode,
             "path": str(p),
             "mode": "engine",
             "structural": structural,
-            "validation": parsed if parsed is not None else {"stdout": res.stdout[-2000:], "stderr": res.stderr[-2000:]},
+            "validation": validation_out,
         }
     finally:
         try:
@@ -2528,6 +2557,8 @@ def op_capture(
     scene: str | None = None,
     demo: bool = False,
     valley: bool = False,
+    voxel: bool = False,
+    world_config: str | None = None,
     screenshot: str | None = None,
     frames: int = 90,
     res: str = "1920x1080",
@@ -2556,10 +2587,14 @@ def op_capture(
     cmd = [str(exe), "--frames", str(frames), "--res", res, "--json-report", str(rep_path)]
     if scene:
         cmd.extend(["--scene", str(resolve_engine_path(scene, SCENES_DIR))])
+    elif voxel:
+        cmd.append("--voxel")
     elif valley:
         cmd.append("--valley")
     elif demo:
         cmd.append("--demo")
+    if world_config:
+        cmd.extend(["--world-config", str(resolve_engine_path(world_config, ASSETS_DIR / "world"))])
     if screenshot:
         shot_path = resolve_engine_path(screenshot)
         shot_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2612,6 +2647,8 @@ def op_launch_editor(
     scene: str | None = None,
     demo: bool = False,
     valley: bool = False,
+    voxel: bool = False,
+    world_config: str | None = None,
     res: str = "1600x900",
     ipc_dir: str | None = None,
     wait_sec: float = 15.0,
@@ -2631,10 +2668,14 @@ def op_launch_editor(
     cmd = [str(exe), "--res", res, "--agent-ipc", str(ipc_path)]
     if scene:
         cmd.extend(["--scene", str(resolve_engine_path(scene, SCENES_DIR))])
+    elif voxel:
+        cmd.append("--voxel")
     elif valley:
         cmd.append("--valley")
     elif demo:
         cmd.append("--demo")
+    if world_config:
+        cmd.extend(["--world-config", str(resolve_engine_path(world_config, ASSETS_DIR / "world"))])
 
     creationflags = 0
     if os.name == "nt":
@@ -2700,6 +2741,8 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--scene", default=None)
     pv.add_argument("--demo", action="store_true")
     pv.add_argument("--valley", action="store_true")
+    pv.add_argument("--voxel", action="store_true")
+    pv.add_argument("--world-config", default=None)
     pv.add_argument("--frames", type=int, default=20)
     pv.add_argument("--skip-shaders", action="store_true")
     pv.add_argument("--skip-vulkan", action="store_true")
@@ -2811,6 +2854,8 @@ def build_parser() -> argparse.ArgumentParser:
     pcap.add_argument("--scene", default=None)
     pcap.add_argument("--demo", action="store_true")
     pcap.add_argument("--valley", action="store_true")
+    pcap.add_argument("--voxel", action="store_true")
+    pcap.add_argument("--world-config", default=None)
     pcap.add_argument("--screenshot", default=None)
     pcap.add_argument("--frames", type=int, default=90)
     pcap.add_argument("--res", default="1920x1080")
@@ -2828,6 +2873,8 @@ def build_parser() -> argparse.ArgumentParser:
     pln.add_argument("--scene", default=None)
     pln.add_argument("--demo", action="store_true")
     pln.add_argument("--valley", action="store_true")
+    pln.add_argument("--voxel", action="store_true")
+    pln.add_argument("--world-config", default=None)
     pln.add_argument("--res", default="1600x900")
     pln.add_argument("--ipc-dir", default=None)
     pln.add_argument("--wait-sec", type=float, default=15.0)
@@ -3034,6 +3081,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             scene=args.scene,
             demo=args.demo,
             valley=args.valley,
+            voxel=args.voxel,
+            world_config=args.world_config,
             frames=args.frames,
             skip_shaders=args.skip_shaders,
             skip_vulkan=args.skip_vulkan,
@@ -3130,6 +3179,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             scene=args.scene,
             demo=args.demo,
             valley=args.valley,
+            voxel=args.voxel,
+            world_config=args.world_config,
             screenshot=args.screenshot,
             frames=args.frames,
             res=args.res,
@@ -3149,6 +3200,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             scene=args.scene,
             demo=args.demo,
             valley=args.valley,
+            voxel=args.voxel,
+            world_config=args.world_config,
             res=args.res,
             ipc_dir=args.ipc_dir,
             wait_sec=args.wait_sec,

@@ -764,6 +764,9 @@ void EditorUI::drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderS
         if (ImGui::MenuItem("Open Temple Courtyard Demo")) {
             editor.requestResetScene = true;
         }
+        if (ImGui::MenuItem("Open Voxel Open World")) {
+            editor.requestOpenVoxel = true;
+        }
         if (ImGui::MenuItem("Open Scene...")) {
             refreshContentEntries(true);
             openSceneModal_ = true;
@@ -1316,6 +1319,18 @@ void EditorUI::drawViewport(
         dl->AddRectFilled(bMin, bMax, toU32(kBgDeepest, 0.72f), 5.0f);
         dl->AddRect(bMin, bMax, toU32(kBorderSubtle, 0.55f), 5.0f);
         dl->AddText(ImVec2(bMin.x + 7.0f, bMin.y + 3.5f), toU32(kTextPrimary, 0.92f), badge);
+        if (editor.voxelWorldActive && !editor.isPlaying) {
+            char voxBadge[128];
+            const char* biome = editor.voxelBiomeName.empty() ? "Unknown" : editor.voxelBiomeName.c_str();
+            std::snprintf(voxBadge, sizeof(voxBadge), "VOXEL  |  %s  |  %u chunks  |  -%.0f%% greedy",
+                biome, editor.voxelLoadedChunks, editor.voxelGreedyReductionPct);
+            const ImVec2 vts = ImGui::CalcTextSize(voxBadge);
+            const ImVec2 vMin(bMin.x, bMax.y + 6.0f);
+            const ImVec2 vMax(vMin.x + vts.x + 14.0f, vMin.y + vts.y + 7.0f);
+            dl->AddRectFilled(vMin, vMax, toU32(ImVec4(0.06f, 0.12f, 0.08f, 0.78f)), 5.0f);
+            dl->AddRect(vMin, vMax, toU32(kColorGreen, 0.65f), 5.0f);
+            dl->AddText(ImVec2(vMin.x + 7.0f, vMin.y + 3.5f), toU32(kColorGreen, 0.96f), voxBadge);
+        }
     }
 
     // Top-right badge: Telemetry micro-pill
@@ -1335,7 +1350,9 @@ void EditorUI::drawViewport(
         const char* hint = editor.isPlaying
             ? (editor.isPaused
                 ? "PAUSED - Click Resume or F5 to Stop"
-                : "PLAYING - Esc to release cursor, LMB launch sphere")
+                : (editor.voxelWorldActive
+                    ? "PLAYING VOXEL - LMB break | RMB place | 1-9 block | G sphere | Esc cursor"
+                    : "PLAYING - Esc to release cursor, LMB launch sphere"))
             : "RMB+WASD Fly  |  Q/W/E/R Gizmo  |  F Focus  |  F5 Play";
         const ImVec2 ts = ImGui::CalcTextSize(hint);
         const ImVec2 bMin(imgMin.x + pad, imgMax.y - pad - ts.y - 7.0f);
@@ -2580,6 +2597,40 @@ void EditorUI::drawEnvironmentPanel(RenderSettings& settings, EditorState& edito
         }
 
         ImGui::EndTable();
+    }
+
+    if (editor.voxelWorldActive) {
+        drawSectionHeader("VOXEL OPEN WORLD");
+        const char* biome = editor.voxelBiomeName.empty() ? "Unknown" : editor.voxelBiomeName.c_str();
+        drawPillBadge(biome, ImVec4(0.24f, 0.77f, 0.49f, 0.20f), kColorGreen, ImVec2(8.0f, 3.0f));
+        ImGui::SameLine();
+        char vStat[96];
+        std::snprintf(vStat, sizeof(vStat), "Loaded: %u  |  Cached: %u  |  Greedy Savings: %.1f%%",
+            editor.voxelLoadedChunks, editor.voxelCachedMeshes, editor.voxelGreedyReductionPct);
+        ImGui::TextColored(kTextMuted, "%s", vStat);
+
+        if (ImGui::BeginTable("##VoxelControls", 3, ImGuiTableFlags_SizingStretchSame)) {
+            ImGui::TableNextColumn();
+            int seedInt = static_cast<int>(editor.voxelSeed);
+            if (ImGui::InputInt("Seed##Vox", &seedInt)) {
+                editor.voxelSeed = static_cast<uint32_t>(std::max(0, seedInt));
+            }
+            ImGui::SliderInt("Render Dist##Vox", &editor.voxelRenderDistance, 2, 10, "%d chunks");
+
+            ImGui::TableNextColumn();
+            ImGui::Checkbox("Greedy Meshing##Vox", &editor.voxelGreedyMeshing);
+            ImGui::SliderFloat("AO Strength##Vox", &editor.voxelAoStrength, 0.0f, 1.0f, "%.2f");
+
+            ImGui::TableNextColumn();
+            int blk = static_cast<int>(editor.voxelSelectedBlock);
+            if (ImGui::SliderInt("Play Block##Vox", &blk, 1, 9, "Slot %d")) {
+                editor.voxelSelectedBlock = static_cast<uint32_t>(std::clamp(blk, 1, 9));
+            }
+            if (ImGui::Button("Regenerate World", ImVec2(150.0f, 0.0f))) {
+                editor.requestVoxelRegenerate = true;
+            }
+            ImGui::EndTable();
+        }
     }
 
     ImGui::End();

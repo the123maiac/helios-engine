@@ -485,6 +485,11 @@ json buildStateJson(const AgentContext& ctx, bool running) {
         j["undoLabel"] = ctx.editor->undoLabel;
         j["redoLabel"] = ctx.editor->redoLabel;
         j["hudItemCount"] = ctx.editor->hudItems.size();
+        j["voxelWorldActive"] = ctx.editor->voxelWorldActive;
+        j["voxelBiomeName"] = ctx.editor->voxelBiomeName;
+        j["voxelLoadedChunks"] = ctx.editor->voxelLoadedChunks;
+        j["voxelCachedMeshes"] = ctx.editor->voxelCachedMeshes;
+        j["voxelGreedyReductionPct"] = ctx.editor->voxelGreedyReductionPct;
     }
     if (ctx.registry) {
         j["entityCount"] = ctx.registry->entityCount();
@@ -744,7 +749,8 @@ int runValidateSceneHeadless(const std::string& scenePath, const std::string& js
                             const auto& mr = e["meshRenderer"];
                             const std::string meshName = mr.value("meshName", "");
                             const std::string matName = mr.value("materialName", "");
-                            if (!meshName.empty() && assets.findMeshIndex(meshName) < 0) {
+                            const bool hasProceduralTerrain = e.contains("terrain") && e["terrain"].is_object();
+                            if (!meshName.empty() && !hasProceduralTerrain && assets.findMeshIndex(meshName) < 0) {
                                 errors.push_back(label + ": missing mesh '" + meshName + "'");
                                 missingMeshes.push_back(meshName);
                             }
@@ -1595,6 +1601,60 @@ BatchCommandResult AgentBridge::executeJsonCommand(
         res.ok = true;
         res.message = "ok";
         res.dataJson = arr.dump();
+        return res;
+    }
+
+    if (cmd == "load_voxel") {
+        if (!ctx.cb.loadVoxel) { res.message = "load_voxel unavailable"; return res; }
+        const std::string cfg = j.value("worldConfig", "assets/world/default_open_world.json");
+        const bool hasSeed = j.contains("seed") && j["seed"].is_number_integer();
+        const uint32_t seed = hasSeed ? j["seed"].get<uint32_t>() : 1337u;
+        const bool hasDist = j.contains("renderDistance") && j["renderDistance"].is_number_integer();
+        const int dist = hasDist ? std::clamp(j["renderDistance"].get<int>(), 2, 12) : 6;
+        res.ok = ctx.cb.loadVoxel(cfg, hasSeed, seed, hasDist, dist);
+        res.message = res.ok ? "Loaded Voxel Open World" : "Failed to load Voxel Open World";
+        if (res.ok && ctx.cb.voxelStatsJson) res.dataJson = ctx.cb.voxelStatsJson();
+        return res;
+    }
+
+    if (cmd == "voxel_set_block") {
+        if (!ctx.cb.voxelSetBlock) { res.message = "voxel_set_block unavailable"; return res; }
+        if (!j.contains("x") || !j.contains("y") || !j.contains("z") || !j.contains("block")) {
+            res.message = "Provide integer x, y, z and string block";
+            return res;
+        }
+        const int32_t x = j["x"].get<int32_t>();
+        const int32_t y = j["y"].get<int32_t>();
+        const int32_t z = j["z"].get<int32_t>();
+        const std::string block = j["block"].get<std::string>();
+        res.ok = ctx.cb.voxelSetBlock(x, y, z, block);
+        res.message = res.ok ? ("Set block (" + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z) + ") = " + block)
+                             : "voxel_set_block failed (voxel world inactive or unknown block)";
+        res.dataJson = json{{"x", x}, {"y", y}, {"z", z}, {"block", block}}.dump();
+        return res;
+    }
+
+    if (cmd == "voxel_get_block") {
+        if (!ctx.cb.voxelGetBlock) { res.message = "voxel_get_block unavailable"; return res; }
+        if (!j.contains("x") || !j.contains("y") || !j.contains("z")) {
+            res.message = "Provide integer x, y, z";
+            return res;
+        }
+        const int32_t x = j["x"].get<int32_t>();
+        const int32_t y = j["y"].get<int32_t>();
+        const int32_t z = j["z"].get<int32_t>();
+        const std::string block = ctx.cb.voxelGetBlock(x, y, z);
+        res.ok = true;
+        res.message = "ok";
+        res.dataJson = json{{"x", x}, {"y", y}, {"z", z}, {"block", block}}.dump();
+        return res;
+    }
+
+    if (cmd == "voxel_stats") {
+        if (!ctx.cb.voxelStatsJson) { res.message = "voxel_stats unavailable"; return res; }
+        res.ok = true;
+        res.message = "ok";
+        res.dataJson = ctx.cb.voxelStatsJson();
         return res;
     }
 

@@ -29,7 +29,12 @@ bool applyGameManifest(const std::filesystem::path& manifestPath, helios::Launch
         options.scenePath = manifestPath.string();
         return true;
     }
-    if (doc.contains("scene") && doc["scene"].is_string()) {
+    if (doc.contains("voxelWorldConfig") && doc["voxelWorldConfig"].is_string()) {
+        const std::filesystem::path baseDir = manifestPath.parent_path();
+        const std::filesystem::path cfgRel = doc["voxelWorldConfig"].get<std::string>();
+        options.startVoxel = true;
+        options.worldConfigPath = baseDir.empty() ? cfgRel.string() : (baseDir / cfgRel).string();
+    } else if (doc.contains("scene") && doc["scene"].is_string()) {
         const std::filesystem::path baseDir = manifestPath.parent_path();
         const std::filesystem::path sceneRel = doc["scene"].get<std::string>();
         options.scenePath = baseDir.empty() ? sceneRel.string() : (baseDir / sceneRel).string();
@@ -59,7 +64,7 @@ int main(int argc, char** argv) {
 
         // If no scene/demo/valley flag was explicitly given, load game.json
         // manifest beside the executable (or in cwd) for standalone exported games.
-        if (options.scenePath.empty() && !options.startDemo && !options.startValley) {
+        if (options.scenePath.empty() && !options.startDemo && !options.startValley && !options.startVoxel) {
             namespace fs = std::filesystem;
             std::error_code ec;
             const fs::path exeDir = fs::path(argv[0]).parent_path();

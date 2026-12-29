@@ -1,8 +1,10 @@
 #version 460
 
 // -----------------------------------------------------------------------------
-// Helios Engine - Deferred G-Buffer Pass (Vertex)
+// Helios Engine 3.0 - Deferred G-Buffer Pass (Vertex)
 // Indirect instanced rendering via uInstances[gl_InstanceIndex].
+// Supports standard PBR meshes AND VoxelAtlas greedy-meshed chunks (preserving
+// baked AO/shade/tint in tangent.xyz and tileIndex in tangent.w unmodified!).
 // -----------------------------------------------------------------------------
 
 #include "common/globals.glsl"
@@ -36,9 +38,16 @@ void main() {
     mat3 normalMat = (abs(det) > 1e-8) ? transpose(inverse(model3)) : model3;
 
     vWorldNormal = safeNormalize(normalMat * inNormal, vec3(0.0, 1.0, 0.0));
-    vec3 wTan = safeNormalize(model3 * inTangent.xyz, vec3(1.0, 0.0, 0.0));
-    vWorldTangent = vec4(wTan, inTangent.w);
 
-    vUv = inUv * vec2(mat.uvScaleX, mat.uvScaleY);
+    if ((mat.flags & HELIOS_MAT_IS_VOXEL_ATLAS) != 0u) {
+        // Preserve baked color/AO/face-shade (rgb) and 16x16 atlas tile index (w)!
+        vWorldTangent = inTangent;
+        vUv = inUv;
+    } else {
+        vec3 wTan = safeNormalize(model3 * inTangent.xyz, vec3(1.0, 0.0, 0.0));
+        vWorldTangent = vec4(wTan, inTangent.w);
+        vUv = inUv * vec2(mat.uvScaleX, mat.uvScaleY);
+    }
+
     vInstanceIndex = instIdx;
 }

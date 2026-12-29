@@ -1,10 +1,13 @@
 #version 460
 
 // -----------------------------------------------------------------------------
-// Helios Engine 3.0 - Edge-Aware À-Trous Wavelet Denoiser for RT GI & Reflections
-// Preserves crisp stone/marble edges via depth + normal + luminance stopping.
-// When applyToLit == 1, composites demodulated diffuse RT GI * albedo * AO and
-// denoised RT reflections additively into uHdrLit.
+// Helios Engine 3.0 - Half-Res À-Trous Wavelet RT Denoiser + Joint-Bilateral
+// Upsample (Round 3):
+//   - applyToLit == 0 (half-res dispatch): 5x5 depth/normal edge-aware À-trous
+//     filter on half-res uSrcGi/uSrcRefl -> writes half-res uDstGi/uDstRefl.
+//   - applyToLit == 1 (full-res dispatch): NEVER writes uDstGi/uDstRefl! Runs
+//     depth/normal joint-bilateral upsample of half-res uSrcGi/uSrcRefl with
+//     Lagarde specular occlusion and composites additively into full-res uHdrLit.
 // -----------------------------------------------------------------------------
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
@@ -34,8 +37,111 @@ layout(push_constant) uniform RtDenoisePush {
 
 void main() {
     ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dim = ivec2(round(1.0 / max(pc.invSize, vec2(1e-6))));
-    if (gid.x >= dim.x || gid.y >= dim.y) return;
+
+    // -------------------------------------------------------------------------
+    // PASS 2: Full-res joint-bilateral upsample + composite into uHdrLit
+    // (MUST NOT write half-res uDstGi / uDstRefl!)
+    // -------------------------------------------------------------------------
+    if (pc.applyToLit != 0u) {
+        ivec2 fullDim = imageSize(uHdrLit);
+        if (gid.x >= fullDim.x || gid.y >= fullDim.y) return;
+
+        vec2 uv = (vec2(gid) + 0.5) * pc.invSize;
+        float centerDepth = textureLod(uDepth, uv, 0.0).r;
+        if (centerDepth >= 0.99995) return;
+
+        vec4 rt1 = textureLod(uNormalRough, uv, 0.0);
+        uint matFlags = uint(round(max(rt1.w, 0.0)));
+        if ((matFlags & HELIOS_MAT_IS_GRID) != 0u) return;
+
+        bool isFoliage = (matFlags & HELIOS_MAT_IS_FOLIAGE) != 0u;
+        float centerLin = linearizeDepth(centerDepth, uFrame.cameraPos.w, uFrame.cameraDir.w);
+        vec3 centerN = octDecode(rt1.xy);
+        float roughness = clamp(rt1.z, 0.045, 1.0);
+        float depthPhi = max(centerLin * 0.055, 0.06);
+        float reflNExp = mix(96.0, 14.0, roughness);
+
+        ivec2 halfSize = max(textureSize(uSrcGi, 0), ivec2(1));
+        vec2 halfInv = 1.0 / vec2(halfSize);
+        vec2 halfCoord = uv * vec2(halfSize) - 0.5;
+        ivec2 basePx = ivec2(floor(halfCoord));
+
+        // 3x3 joint-bilateral upsample over half-res denoised RT GI & RT Reflections
+        vec3 sumGi = vec3(0.0);
+        float wSumGi = 0.0;
+        vec3 sumRefl = vec3(0.0);
+        float sumReflA = 0.0;
+        float wSumRefl = 0.0;
+
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                ivec2 hp = clamp(basePx + ivec2(dx, dy), ivec2(0), halfSize - ivec2(1));
+                vec2 suv = clamp((vec2(hp) + 0.5) * halfInv, vec2(0.0), vec2(1.0));
+                float sd = textureLod(uDepth, suv, 0.0).r;
+                if (sd >= 0.99995) continue;
+
+                // Spatial Gaussian closeness to full-res pixel in half-res space
+                vec2 diff = vec2(hp) - halfCoord;
+                float ws = exp(-dot(diff, diff) * 0.95);
+
+                float sLin = linearizeDepth(sd, uFrame.cameraPos.w, uFrame.cameraDir.w);
+                vec3 sN = octDecode(textureLod(uNormalRough, suv, 0.0).xy);
+                float wd = exp(-abs(sLin - centerLin) / depthPhi);
+                float nd = max(dot(centerN, sN), 0.0);
+
+                if (pc.rtGi != 0u) {
+                    vec4 sg = texelFetch(uSrcGi, hp, 0);
+                    float wGi = ws * wd * pow(nd, 18.0);
+                    if (sg.a > 0.001 && wGi > 1e-5) {
+                        sumGi += sg.rgb * wGi;
+                        wSumGi += wGi;
+                    }
+                }
+
+                if (!isFoliage && pc.rtReflections != 0u && roughness <= 0.72) {
+                    vec4 sr = texelFetch(uSrcRefl, hp, 0);
+                    float wR = ws * wd * pow(nd, reflNExp);
+                    if (sr.a > 0.001 && wR > 1e-5) {
+                        sumRefl += sr.rgb * wR;
+                        sumReflA += sr.a * wR;
+                        wSumRefl += wR;
+                    }
+                }
+            }
+        }
+
+        // Safe fallback if edge pixel had zero matching neighbors in 3x3 window
+        vec4 rt0 = textureLod(uAlbedoMetal, uv, 0.0);
+        float matAo = clamp(textureLod(uEmissiveAo, uv, 0.0).a, 0.0, 1.0);
+        vec3 add = vec3(0.0);
+
+        if (pc.rtGi != 0u) {
+            vec3 giIrr = (wSumGi > 1e-4) ? (sumGi / wSumGi) : textureLod(uSrcGi, uv, 0.0).rgb;
+            vec3 diffuseTint = max(rt0.rgb, vec3(0.0)) * (1.0 - clamp(rt0.a, 0.0, 1.0));
+            add += diffuseTint * min(giIrr, vec3(12.0)) * mix(0.45, 1.0, matAo);
+        }
+
+        if (!isFoliage && pc.rtReflections != 0u && roughness <= 0.72 && wSumRefl > 1e-4) {
+            vec3 reflRad = sumRefl / wSumRefl;
+            float reflA = clamp(sumReflA / wSumRefl, 0.0, 1.0);
+            // Lagarde crevice specular occlusion keeps corners & flutes grounded
+            vec3 wp = worldPosFromDepth(uv, centerDepth, uFrame.invViewProj);
+            vec3 V = safeNormalize(uFrame.cameraPos.xyz - wp, vec3(0.0, 0.0, 1.0));
+            float NdotV = max(dot(centerN, V), 1e-4);
+            float specOcc = clamp(pow(max(NdotV + matAo, 1e-4), exp2(-16.0 * roughness - 1.0)) - 1.0 + matAo, 0.0, 1.0);
+            add += min(reflRad, vec3(12.0)) * reflA * mix(0.68, 1.0, specOcc);
+        }
+
+        vec4 hdr = imageLoad(uHdrLit, gid);
+        imageStore(uHdrLit, gid, vec4(sanitizeColor(hdr.rgb + add, 72.0), hdr.a));
+        return;
+    }
+
+    // -------------------------------------------------------------------------
+    // PASSES 0 & 1: Half-res 5x5 edge-aware À-trous wavelet denoise
+    // -------------------------------------------------------------------------
+    ivec2 halfDim = imageSize(uDstGi);
+    if (gid.x >= halfDim.x || gid.y >= halfDim.y) return;
 
     vec2 uv = (vec2(gid) + 0.5) * pc.invSize;
     float centerDepth = textureLod(uDepth, uv, 0.0).r;
@@ -46,9 +152,7 @@ void main() {
     }
 
     vec4 rt1 = textureLod(uNormalRough, uv, 0.0);
-    uint matFlags = uint(round(max(rt1.w, 0.0)));
-    bool isGrid = (matFlags & HELIOS_MAT_IS_GRID) != 0u;
-    if (isGrid) {
+    if ((uint(round(max(rt1.w, 0.0))) & HELIOS_MAT_IS_GRID) != 0u) {
         imageStore(uDstGi, gid, vec4(0.0));
         imageStore(uDstRefl, gid, vec4(0.0));
         return;
@@ -58,15 +162,13 @@ void main() {
     vec3 centerN = octDecode(rt1.xy);
     float roughness = clamp(rt1.z, 0.045, 1.0);
 
-    vec4 centerGi   = textureLod(uSrcGi, uv, 0.0);
-    vec4 centerRefl = textureLod(uSrcRefl, uv, 0.0);
+    vec4 centerGi   = texelFetch(uSrcGi, gid, 0);
+    vec4 centerRefl = texelFetch(uSrcRefl, gid, 0);
 
-    // 5x5 À-trous separable B-spline kernel weights
     const float k[5] = float[5](1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0);
     int stepPx = max(int(pc.stepSize), 1);
 
     float depthPhi = max(centerLin * 0.06, 0.08) * float(min(stepPx, 4));
-    // Tighten reflection spatial blur for mirror-like bronze/marble so reflections stay razor-crisp!
     float reflNormalExp = mix(128.0, 16.0, roughness);
     float reflFilterScale = smoothstep(0.06, 0.45, roughness);
 
@@ -77,13 +179,13 @@ void main() {
 
     for (int dy = -2; dy <= 2; ++dy) {
         for (int dx = -2; dx <= 2; ++dx) {
-            vec2 suv = clamp(uv + vec2(float(dx * stepPx), float(dy * stepPx)) * pc.invSize, vec2(0.0), vec2(1.0));
+            ivec2 hp = clamp(gid + ivec2(dx * stepPx, dy * stepPx), ivec2(0), halfDim - ivec2(1));
+            vec2 suv = clamp((vec2(hp) + 0.5) * pc.invSize, vec2(0.0), vec2(1.0));
             float sd = textureLod(uDepth, suv, 0.0).r;
             if (sd >= 0.99995) continue;
 
             float sLin = linearizeDepth(sd, uFrame.cameraPos.w, uFrame.cameraDir.w);
-            vec4 snr = textureLod(uNormalRough, suv, 0.0);
-            vec3 sN = octDecode(snr.xy);
+            vec3 sN = octDecode(textureLod(uNormalRough, suv, 0.0).xy);
             float kw = k[dx + 2] * k[dy + 2];
 
             float wd = exp(-abs(sLin - centerLin) / depthPhi);
@@ -91,7 +193,7 @@ void main() {
 
             if (pc.rtGi != 0u) {
                 float wGi = kw * wd * pow(nd, 24.0);
-                vec4 sg = textureLod(uSrcGi, suv, 0.0);
+                vec4 sg = texelFetch(uSrcGi, hp, 0);
                 if (sg.a > 0.001 && wGi > 1e-5) {
                     sumGi += sg.rgb * wGi;
                     wSumGi += wGi;
@@ -101,7 +203,7 @@ void main() {
             if (pc.rtReflections != 0u && centerRefl.a > 0.001) {
                 float isCenter = (dx == 0 && dy == 0) ? 1.0 : reflFilterScale;
                 float wR = kw * wd * pow(nd, reflNormalExp) * isCenter;
-                vec4 sr = textureLod(uSrcRefl, suv, 0.0);
+                vec4 sr = texelFetch(uSrcRefl, hp, 0);
                 if (sr.a > 0.001 && wR > 1e-5) {
                     sumRefl += sr.rgb * wR;
                     wSumRefl += wR;
@@ -113,25 +215,6 @@ void main() {
     vec3 outGi = (wSumGi > 1e-4) ? (sumGi / wSumGi) : centerGi.rgb;
     vec3 outRefl = (wSumRefl > 1e-4) ? (sumRefl / wSumRefl) : centerRefl.rgb;
 
-    imageStore(uDstGi, gid, vec4(sanitizeColor(outGi, 16.0), centerGi.a));
-    imageStore(uDstRefl, gid, vec4(sanitizeColor(outRefl, 24.0), centerRefl.a));
-
-    if (pc.applyToLit != 0u) {
-        vec4 hdr = imageLoad(uHdrLit, gid);
-        vec3 add = vec3(0.0);
-
-        if (pc.rtGi != 0u && centerGi.a > 0.001) {
-            vec4 rt0 = textureLod(uAlbedoMetal, uv, 0.0);
-            float matAo = clamp(textureLod(uEmissiveAo, uv, 0.0).a, 0.0, 1.0);
-            vec3 diffuseTint = max(rt0.rgb, vec3(0.0)) * (1.0 - clamp(rt0.a, 0.0, 1.0));
-            // Remodulate denoised 1-bounce irradiance by crisp albedo & crevice AO
-            add += diffuseTint * outGi * mix(0.45, 1.0, matAo);
-        }
-
-        if (pc.rtReflections != 0u && centerRefl.a > 0.001) {
-            add += outRefl * clamp(centerRefl.a, 0.0, 1.0);
-        }
-
-        imageStore(uHdrLit, gid, vec4(sanitizeColor(hdr.rgb + add, 72.0), hdr.a));
-    }
+    imageStore(uDstGi, gid, vec4(sanitizeColor(outGi, 12.0), centerGi.a));
+    imageStore(uDstRefl, gid, vec4(sanitizeColor(outRefl, 12.0), centerRefl.a));
 }

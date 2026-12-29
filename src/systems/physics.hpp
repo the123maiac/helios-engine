@@ -51,6 +51,8 @@ public:
     void setLinearVelocity(EntityId entity, const glm::vec3& velocity) override;
     glm::vec3 getLinearVelocity(EntityId entity) const override;
     void setWaterLevel(float waterLevel) override { waterLevel_ = waterLevel; }
+    void updateChunkCollider(EntityId entity, const MeshData& mesh) override;
+    void removeChunkCollider(EntityId entity) override;
 
 private:
     struct PendingContact {
