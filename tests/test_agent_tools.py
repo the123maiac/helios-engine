@@ -513,6 +513,13 @@ def test_docs_and_configs() -> None:
         text = (ENGINE_DIR / rel).read_text(encoding="utf-8")
         record(f"ROADMAP.md linked from {rel}", "ROADMAP.md" in text, "linked")
 
+    for rel in ("docs/EDITOR_ASSISTANT_PLAN.md", "docs/BEGINNERS_GUIDE_PLAN.md"):
+        path = ENGINE_DIR / rel
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        record(f"plan doc exists {rel}", len(text) > 400, f"{len(text)} chars")
+        readme = (ENGINE_DIR / "README.md").read_text(encoding="utf-8")
+        record(f"README links {rel}", rel in readme, "linked")
+
     doc_expectations = {
         "AGENTS.md": ["31 tools", "helios_scene_lint", "scene lint", "helios_script_attach", "--content", "install.ps1", "install_agents.ps1", "ROADMAP.md"],
         "CLAUDE.md": ["31 tools", "helios_scene_lint", "scene lint", "helios_script_attach", "install.ps1", "install_agents.ps1", "ROADMAP.md"],

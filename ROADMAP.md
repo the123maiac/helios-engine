@@ -59,6 +59,9 @@ checkbox is a concrete deliverable. Nothing here is a promise of a date.
 - [x] Zero-dependency `tools/helios_cli.py` and stdio MCP server
       `tools/helios_mcp.py` (31 tools)
 - [x] Offline agent tooling test suite (`tests/test_agent_tools.py`)
+- [x] Script Debugger in the editor: Luau debug hooks with breakpoints, call
+      stack, frame locals/upvalues, runtime errors, step into/over/out,
+      pause/continue, toolbar/menu controls, and `debug_*` batch/IPC commands
 
 ## v3.1 - Agent Tooling Hardening and Onboarding
 
@@ -75,7 +78,15 @@ valid scene, script, build, and packaged game without guessing.
       (Claude/Antigravity, OpenCode, Codex, Hermes, Muse) under
       `.helios/agent-configs/` and self-tests CLI + MCP
 - [x] Portable workspace configs and docs with no machine-specific paths
-- [x] `--content` / `--content-file` script creation and `script attach` /
+- [x] Script Debugger UI and runtime integration with deterministic debugger
+      batch test (`tests/test_debugger.py`)
+- [x] Editor Assistant and Beginners Guide design plans:
+      `docs/EDITOR_ASSISTANT_PLAN.md` and `docs/BEGINNERS_GUIDE_PLAN.md`
+- [ ] Implement the Editor Assistant per `docs/EDITOR_ASSISTANT_PLAN.md`
+      (offline recipes, proposal-only edits, undo integration, optional provider)
+- [ ] Write `docs/BEGINNERS_GUIDE.md` and add the in-editor checklist per
+      `docs/BEGINNERS_GUIDE_PLAN.md`
+- [ ] `--content` / `--content-file` script creation and `script attach` /
       `helios_script_attach` parity across CLI and MCP
 - [ ] Keep C++ `--validate-scene` and offline `scene lint` error categories in
       lockstep with a shared fixture corpus in `tests/`
@@ -182,12 +193,14 @@ track is prioritized inside each milestone whenever it unblocks the core loop
 | World/prefabs | `world terrain/foliage/architecture`, `prefab list/save/spawn` | `helios_generate_terrain`, `helios_scatter_foliage`, `helios_build_architecture`, `helios_*_prefab` | deterministic seeds |
 | Capture/QA/export | `capture`, `playtest`, `export-game` | `helios_render_capture`, `helios_playtest_audit`, `helios_export_game` | JSON reports |
 | Live editor | `launch`, `live ...` | `helios_launch_editor`, `helios_live_*`, `helios_undo`, `helios_redo` | file mailbox IPC, no sockets |
+| Script debugger | `--batch-commands`, `live` | `debug_state`, `debug_set_breakpoints`, `debug_step`, `debug_continue`, `debug_abort` | Luau debug hooks, deterministic fixtures |
 
 ### Next Agent Tooling Deliverables
 
 - [x] Offline scene lint + MCP exposure
 - [x] One-shot prerequisite installer (`scripts/install.ps1`)
 - [x] Local agent config generator (`scripts/install_agents.ps1`)
+- [x] Editor script debugger with batch/IPC control flow and runtime test
 - [ ] Shared validation fixtures between C++ and Python
 - [ ] `scene diff` / patch workflow
 - [ ] Luau static diagnostics

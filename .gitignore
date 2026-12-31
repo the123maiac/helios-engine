@@ -39,3 +39,4 @@ tests/cli_*
 .DS_Store
 Thumbs.db
 desktop.ini
+tests/debugger_results.json

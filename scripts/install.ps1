@@ -164,6 +164,9 @@ foreach ($item in $items) {
 
 if ($needInstall.Count -eq 0) {
     Write-Info 'All prerequisites are present.'
+    if ($DryRun) {
+        Write-Info 'Dry run complete; no packages were installed.'
+    }
     Write-Info 'Next: . .\scripts\setup_env.ps1  then  .\scripts\build.ps1'
     exit 0
 }
@@ -174,6 +177,7 @@ if (-not $winget) {
             Write-Info ("DRY-RUN would run: {0}" -f $item.Manual)
         }
         Write-Info 'winget.exe not found; install commands above are for manual use.'
+        Write-Info 'Dry run complete; no packages were installed.'
         exit 0
     }
     Write-Info 'winget.exe not found (App Installer). Install it, or run these commands manually:'

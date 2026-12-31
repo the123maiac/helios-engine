@@ -292,7 +292,7 @@ def test_mcp_stdio() -> None:
     )
     record(
         "mcp stdio JSON-RPC",
-        p.returncode == 0 and tool_count == 30 and required_tools <= tool_names and call_ok,
+        p.returncode == 0 and tool_count == 31 and required_tools <= tool_names and call_ok,
         f"lines={len(lines)}, tools={tool_count}, proto={msgs[1]['result']['protocolVersion']}, calls_ok={call_ok}, stderr_len={len(p.stderr)}",
     )
 

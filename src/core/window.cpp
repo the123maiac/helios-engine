@@ -42,6 +42,11 @@ int mapKeyName(const std::string& raw) {
     if (k == "f3") return GLFW_KEY_F3;
     if (k == "f4") return GLFW_KEY_F4;
     if (k == "f5") return GLFW_KEY_F5;
+    if (k == "f6") return GLFW_KEY_F6;
+    if (k == "f7") return GLFW_KEY_F7;
+    if (k == "f8") return GLFW_KEY_F8;
+    if (k == "f9") return GLFW_KEY_F9;
+    if (k == "f10") return GLFW_KEY_F10;
     if (k == "f11") return GLFW_KEY_F11;
     return GLFW_KEY_UNKNOWN;
 }

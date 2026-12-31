@@ -705,6 +705,70 @@ struct FrameStats {
 };
 
 // -----------------------------------------------------------------------------
+// Script Debugger State (shared between ScriptingSystem and Editor UI)
+// -----------------------------------------------------------------------------
+struct ScriptBreakpoint {
+    std::string script{};
+    int line = 1;
+    bool enabled = true;
+    bool verified = false;
+
+    bool operator==(const ScriptBreakpoint&) const = default;
+};
+
+struct ScriptDebugValue {
+    std::string name{};
+    std::string type{};
+    std::string value{};
+    bool isArgument = false;
+};
+
+struct ScriptDebugFrame {
+    int level = 0;
+    std::string script{};
+    std::string function{};
+    int line = 0;
+    bool isNative = false;
+    std::vector<ScriptDebugValue> locals{};
+    std::vector<ScriptDebugValue> upvalues{};
+};
+
+struct ScriptDebugError {
+    std::string script{};
+    std::string function{};
+    EntityId entity = kInvalidEntity;
+    int line = 0;
+    std::string message{};
+};
+
+struct ScriptDebuggerState {
+    // Runtime state populated by ScriptingSystem each frame.
+    bool active = false;
+    bool paused = false;
+    EntityId pausedEntity = kInvalidEntity;
+    std::string pausedScript{};
+    std::string pausedFunction{};
+    int pausedLine = 0;
+    uint32_t breakpointHits = 0;
+    std::string statusText{};
+    std::vector<ScriptDebugFrame> callStack{};
+    std::vector<ScriptDebugError> errors{};
+    std::vector<std::string> loadedScripts{};
+
+    // Breakpoints are edited in the UI and synced into the scripting system.
+    std::vector<ScriptBreakpoint> breakpoints{};
+
+    // UI requests consumed by Application each frame.
+    bool requestPause = false;
+    bool requestContinue = false;
+    bool requestStepInto = false;
+    bool requestStepOver = false;
+    bool requestStepOut = false;
+    bool requestAbort = false;
+    bool requestClearErrors = false;
+};
+
+// -----------------------------------------------------------------------------
 // Editor State (shared between Core Application, Renderer, and Editor UI)
 // -----------------------------------------------------------------------------
 struct EditorState {
@@ -773,6 +837,7 @@ struct EditorState {
     std::string gpuName{};
     bool viewportPickRequested = false;
     glm::vec2 viewportPickCoords{0.0f}; // Local to viewport image rect
+    ScriptDebuggerState scriptDebugger{};
 };
 
 } // namespace helios

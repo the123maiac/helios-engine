@@ -163,6 +163,18 @@ public:
     virtual void setKeyQueryCallback(KeyQueryCallback cb) = 0;
     virtual void setBridgeCallbacks(const ScriptBridgeCallbacks& /*cb*/) {}
     virtual void notifyCollision(EntityId /*a*/, EntityId /*b*/, const glm::vec3& /*contactPos*/, float /*impactSpeed*/) {}
+
+    // Script debugger controls (Luau breakpoints + stepping).
+    virtual void debugSyncBreakpoints(const std::vector<ScriptBreakpoint>& /*breakpoints*/) {}
+    virtual void debugPause() {}
+    virtual void debugContinue() {}
+    virtual void debugStepInto() {}
+    virtual void debugStepOver() {}
+    virtual void debugStepOut() {}
+    virtual void debugAbort() {}
+    virtual void debugClearErrors() {}
+    virtual bool debugIsPaused() const { return false; }
+    virtual void debugCopyState(ScriptDebuggerState& /*io*/) const {}
 };
 
 // -----------------------------------------------------------------------------

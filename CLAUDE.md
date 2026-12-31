@@ -1,7 +1,7 @@
 # CLAUDE.md — Helios Engine 3.0
 
 Read [`AGENTS.md`](AGENTS.md) first for architecture, directory ownership, invariants, and the full agent workflow.
-For deep API specs see [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) and [`docs/scene.schema.json`](docs/scene.schema.json). Planned work is tracked in [`ROADMAP.md`](ROADMAP.md).
+For deep API specs see [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) and [`docs/scene.schema.json`](docs/scene.schema.json). Planned work is tracked in [`ROADMAP.md`](ROADMAP.md), with editor assistant and beginners guide designs in [`docs/EDITOR_ASSISTANT_PLAN.md`](docs/EDITOR_ASSISTANT_PLAN.md) and [`docs/BEGINNERS_GUIDE_PLAN.md`](docs/BEGINNERS_GUIDE_PLAN.md).
 
 ## Quick Command Sheet (run from `engine/`)
 

@@ -110,7 +110,14 @@ Supported commands (`--batch-commands` JSON array items or `cmd.json`):
 | `set_terrain` | `id`/`name` + terrain params (`resolution`, `worldSize`, `maxHeight`, `seed`, `uvTiling`) |
 | `playtest_audit` | Runs floating-prop/NaN/missing-asset/clipping/perf checks -> `{passed, issues[]}` |
 | `get_hud_items` | Returns current Luau `HudItem[]` drawlist |
-| `quit` | — |
+| `debug_state` | Returns script debugger snapshot: `active`, `paused`, paused script/function/line, `breakpoints`, `callStack` (frames with `locals`/`upvalues`), `errors`, `breakpointHits`, `statusText` |
+| `debug_set_breakpoints` | `breakpoints: [{script, line, enabled?}]` (replaces list; `script` matches basename or relative path) |
+| `debug_add_breakpoint` | `script`, `line`, optional `enabled` |
+| `debug_clear_breakpoints` | - |
+| `debug_pause` / `debug_continue` / `debug_abort` | Pause running scripts at the next instruction, continue until next breakpoint, or abort the paused debugger frame work |
+| `debug_step` | `mode: "into" \| "over" \| "out"` (alias `stepMode`) |
+| `debug_clear_errors` | Clear captured debugger runtime errors |
+| `quit` | - |
 
 ---
 
@@ -214,6 +221,8 @@ python tools/helios_cli.py script list
 python tools/helios_cli.py scene lint assets/scenes/my_scene.json
 ```
 Returns `{ok, valid, offline, path, entityCount, errors[], warnings[], missingScripts[]}`. Use `scene validate` when the compiled binary is available for full asset-table validation; use `scene lint` in offline environments or as a fast pre-check. MCP: `helios_scene_lint`.
+
+**Script debugger:** The editor's `Script Debugger` panel (`View -> Script Debugger`) and `debug_*` batch/IPC commands use Luau debug hooks to pause scripts at breakpoints or on request. While paused, the engine freezes play-mode physics/script stepping, reports the paused entity/script/function/line, call stack, and per-frame locals/upvalues, and lets you step into/over/out, continue, abort, or toggle a breakpoint at the paused line. Shortcuts: `F6` Pause/Continue, `F7` Step Into, `F8` Step Over, `Shift+F8` Step Out, `F9` toggle breakpoint at paused line. See `tests/test_debugger.py` for a deterministic runtime example.
 
 **Lifecycle callbacks:**
 ```lua

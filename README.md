@@ -28,6 +28,8 @@ Developed and tested on an Intel Arc B580 (Windows 11, Ryzen 5 5600X). It uses o
 **Editor** (Dear ImGui docking + ImGuizmo)
 - Viewport with gizmos and picking, Outliner, Inspector, Content Browser
 - Environment and post-FX panel, material editor, sequencer, GPU profiler, console
+- Script Debugger panel: breakpoints, call stack, frame locals/upvalues, runtime errors, step into/over/out and pause/continue over Luau's built-in debug hooks
+- Compact status bar with mode/undo-readiness and debug pause location, plus debugger transport controls in the toolbar and View/Tools menus
 
 **Tiny footprint**
 - Editor executable is about 5 MB. The exported standalone game folder is about 5.4 MB.
@@ -58,7 +60,7 @@ Dependencies (GLFW, GLM, volk, VMA, nlohmann_json, stb, tinygltf, Dear ImGui, Im
 .\build\Release\helios_engine.exe --scene assets\scenes\blank_starter.json
 ```
 
-**Controls:** hold `RMB` + `WASD/Q/E` to fly, `W/E/R` gizmos, `F5` Play/Stop, `Ctrl+S` save, `Ctrl+Z`/`Ctrl+Y` undo/redo, `F11` fullscreen. In Play mode: `WASD`, `Shift`, `Space`, and left-click launches a physics sphere.
+**Controls:** hold `RMB` + `WASD/Q/E` to fly, `W/E/R` gizmos, `F5` Play/Stop, `F6` Pause/Continue scripts, `F7` Step Into, `F8` Step Over, `Shift+F8` Step Out, `F9` toggle breakpoint at the paused line, `Ctrl+S` save, `Ctrl+Z`/`Ctrl+Y` undo/redo, `F11` fullscreen. In Play mode: `WASD`, `Shift`, `Space`, and left-click launches a physics sphere.
 
 Useful flags: `--screenshot <png> --frames N`, `--res WxH`, `--time-of-day <0-24>`, `--camera x,y,z,yawDeg,pitchDeg`, `--play`, `--validation`, `--json-report <path>`.
 
@@ -80,9 +82,12 @@ Helios is designed to be driven by agents such as Antigravity, Claude Code, Code
 - Installers: `scripts/install.ps1` (toolchain via winget) and `scripts/install_agents.ps1` (local agent configs under `.helios/agent-configs/`)
 - Live IPC: a file mailbox (`.helios/ipc/cmd.json` to `result.json` and `state.json`) for controlling a running editor, with no sockets
 - Headless flags: `--list-assets`, `--validate-scene`, `--export-blank`, `--export-demo`, `--batch-commands`
+- Debugger automation: `--batch-commands` and live IPC expose `debug_state`, `debug_set_breakpoints`, `debug_add_breakpoint`, `debug_clear_breakpoints`, `debug_pause`, `debug_continue`, `debug_step`, `debug_abort` and `debug_clear_errors` for deterministic script debugging
 - Scene format: JSON with a schema in `docs/scene.schema.json`
 
 See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md), [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md) and [`ROADMAP.md`](ROADMAP.md). Ready-made configs are in `.mcp.json`, `opencode.json`, `CLAUDE.md` and `tools_configs/`.
+
+Planned editor features are designed in [`docs/EDITOR_ASSISTANT_PLAN.md`](docs/EDITOR_ASSISTANT_PLAN.md) and [`docs/BEGINNERS_GUIDE_PLAN.md`](docs/BEGINNERS_GUIDE_PLAN.md).
 
 ```powershell
 python tools\helios_cli.py doctor --pretty

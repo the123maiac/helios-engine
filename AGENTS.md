@@ -86,4 +86,4 @@ Pre-configured in `.mcp.json` and `opencode.json` (pure Python 3 stdlib stdio JS
 4. Run `capture` / `playtest` (inspect PNG + JSON report: `passed`, `avgFps`, `gpuMs`, `rtEnabled`, `vramUsedMB`).
 5. Package standalone builds with `export-game` (`< 50 MB`) and always send `live quit` after interactive IPC sessions.
 
-See `docs/AGENT_GUIDE.md` for full ECS/RT/TSR/Luau/IPC reference, `docs/AGENT_SETUP.md` for per-agent setup, and `ROADMAP.md` for planned tools, installers, and engine milestones.
+See `docs/AGENT_GUIDE.md` for full ECS/RT/TSR/Luau/IPC reference (including `debug_*` script debugger batch/IPC commands), `docs/AGENT_SETUP.md` for per-agent setup, `docs/EDITOR_ASSISTANT_PLAN.md` and `docs/BEGINNERS_GUIDE_PLAN.md` for planned editor features, and `ROADMAP.md` for planned tools, installers, and engine milestones.
