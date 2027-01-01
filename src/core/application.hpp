@@ -128,6 +128,7 @@ private:
     bool captureCompleted_ = false;
     bool initialized_ = false;
     bool shuttingDown_ = false;
+    bool wasDebugPaused_ = false;
 
     std::vector<float> frameTimesMs_;
 };

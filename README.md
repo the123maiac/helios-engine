@@ -29,6 +29,8 @@ Developed and tested on an Intel Arc B580 (Windows 11, Ryzen 5 5600X). It uses o
 **Editor** (Dear ImGui docking + ImGuizmo)
 - Viewport with gizmos and picking, Outliner, Inspector, Content Browser
 - Environment and post-FX panel, material editor, sequencer, GPU profiler, console
+- Script Debugger panel: breakpoints, call stack, frame locals/upvalues, runtime errors, step into/over/out and pause/continue over Luau's built-in debug hooks
+- Compact status bar with mode/undo-readiness and debug pause location, plus debugger transport controls in the toolbar and View/Tools menus
 
 **Tiny footprint**
 - Editor executable is about 5 MB. The exported standalone game folder is about 5.4 MB.
@@ -39,10 +41,14 @@ Developed and tested on an Intel Arc B580 (Windows 11, Ryzen 5 5600X). It uses o
 Requirements (Windows x64): Visual Studio 2022 Build Tools (C++ workload + Windows SDK), CMake, Ninja, and the [Vulkan SDK](https://vulkan.lunarg.com/). A GPU with Vulkan 1.3 support is required, and ray-query support is needed for the ray-tracing path.
 
 ```powershell
-.\scripts\build.ps1                 # builds helios_engine (editor) and helios_runtime
+.\scripts\install.ps1 -DryRun      # preview missing prerequisites (winget)
+.\scripts\install.ps1 -Yes         # install VS Build Tools, CMake, Ninja, Vulkan SDK, Python 3
+.\scripts\build.ps1                # builds helios_engine (editor) and helios_runtime
 .\scripts\build.ps1 -Config Debug
 .\scripts\build.ps1 -ShadersOnly
 ```
+
+`scripts/install.ps1` is idempotent, detects what is already present, and never edits the repository. `scripts/install_agents.ps1` writes ready-to-use local agent configs (Claude/Antigravity, OpenCode, Codex, Hermes, Muse) into `.helios/agent-configs/` with absolute paths and self-tests the CLI and MCP server.
 
 Dependencies (GLFW, GLM, volk, VMA, nlohmann_json, stb, tinygltf, Dear ImGui, ImGuizmo, JoltPhysics, miniaudio, Luau) are fetched shallowly by CMake on first configure.
 
@@ -55,7 +61,7 @@ Dependencies (GLFW, GLM, volk, VMA, nlohmann_json, stb, tinygltf, Dear ImGui, Im
 .\build\Release\helios_engine.exe --scene assets\scenes\blank_starter.json
 ```
 
-**Controls:** hold `RMB` + `WASD/Q/E` to fly, `W/E/R` gizmos, `F5` Play/Stop, `Ctrl+S` save, `Ctrl+Z`/`Ctrl+Y` undo/redo, `F11` fullscreen. In Play mode: `WASD`, `Shift`, `Space`, and left-click launches a physics sphere.
+**Controls:** hold `RMB` + `WASD/Q/E` to fly, `W/E/R` gizmos, `F5` Play/Stop, `F6` Pause/Continue scripts, `F7` Step Into, `F8` Step Over, `Shift+F8` Step Out, `F9` toggle breakpoint at the paused line, `Ctrl+S` save, `Ctrl+Z`/`Ctrl+Y` undo/redo, `F11` fullscreen. In Play mode: `WASD`, `Shift`, `Space`, and left-click launches a physics sphere.
 
 Useful flags: `--screenshot <png> --frames N`, `--res WxH`, `--time-of-day <0-24>`, `--camera x,y,z,yawDeg,pitchDeg`, `--play`, `--validation`, `--json-report <path>`.
 
@@ -72,17 +78,24 @@ This produces a small folder with `helios_runtime.exe` (no editor UI), the compi
 Helios is designed to be driven by agents such as Antigravity, Claude Code, Codex, OpenCode, Hermes and Muse. No `pip install` is needed.
 
 - `tools/helios_cli.py`: JSON-first CLI (`doctor`, `build`, `assets`, `scene`, `script`, `capture`, `world`, `prefab`, `live`, `playtest`, `export-game`)
-- `tools/helios_mcp.py`: stdio MCP server exposing 30 tools
+- `tools/helios_mcp.py`: stdio MCP server exposing 31 tools, including `helios_scene_lint` for offline scene checks
+- Offline workflow: `scene lint` validates scene JSON structure without a compiled binary or GPU; `script create --content` / `--content-file` and `script attach` author and wire Luau scripts
+- Installers: `scripts/install.ps1` (toolchain via winget) and `scripts/install_agents.ps1` (local agent configs under `.helios/agent-configs/`)
 - Live IPC: a file mailbox (`.helios/ipc/cmd.json` to `result.json` and `state.json`) for controlling a running editor, with no sockets
 - Headless flags: `--list-assets`, `--validate-scene`, `--export-blank`, `--export-demo`, `--batch-commands`
+- Debugger automation: `--batch-commands` and live IPC expose `debug_state`, `debug_set_breakpoints`, `debug_add_breakpoint`, `debug_clear_breakpoints`, `debug_pause`, `debug_continue`, `debug_step`, `debug_abort` and `debug_clear_errors` for deterministic script debugging
 - Scene format: JSON with a schema in `docs/scene.schema.json`
 
 `scene validate` also works without a compiled binary: it structurally checks ids, parents, transforms, and render settings on any OS (asset names are only verified by the engine check).
 
-See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md) and [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md). Ready-made configs are in `.mcp.json`, `opencode.json`, `CLAUDE.md` and `tools_configs/`.
+See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md), [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md) and [`ROADMAP.md`](ROADMAP.md). Ready-made configs are in `.mcp.json`, `opencode.json`, `CLAUDE.md` and `tools_configs/`.
+
+Planned editor features are designed in [`docs/EDITOR_ASSISTANT_PLAN.md`](docs/EDITOR_ASSISTANT_PLAN.md) and [`docs/BEGINNERS_GUIDE_PLAN.md`](docs/BEGINNERS_GUIDE_PLAN.md).
 
 ```powershell
 python tools\helios_cli.py doctor --pretty
+python tools\helios_cli.py scene lint assets\scenes\blank_starter.json
+.\scripts\install_agents.ps1
 ```
 
 ## Project layout
@@ -95,9 +108,13 @@ src/systems/    physics, audio, scripting, procedural assets, terrain, animation
 src/editor/     ImGui editor
 assets/         scenes, prefabs, Luau scripts
 tools/          CLI and MCP server
-scripts/        build, disk check, game export
-docs/           agent guide, scene schema
+scripts/        installers, build, disk check, game export
+docs/           agent guide, agent setup, scene schema
 ```
+
+## Roadmap
+
+See [`ROADMAP.md`](ROADMAP.md) for shipped v3.0 capabilities and planned work across agent tooling, content validation, rendering, scripting, editor workflow, and distribution.
 
 ## Performance
 

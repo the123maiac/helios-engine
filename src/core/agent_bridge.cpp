@@ -485,6 +485,18 @@ json buildStateJson(const AgentContext& ctx, bool running) {
         j["undoLabel"] = ctx.editor->undoLabel;
         j["redoLabel"] = ctx.editor->redoLabel;
         j["hudItemCount"] = ctx.editor->hudItems.size();
+        const auto& dbg = ctx.editor->scriptDebugger;
+        j["scriptDebugger"] = {
+            {"active", dbg.active},
+            {"paused", dbg.paused},
+            {"pausedScript", dbg.pausedScript},
+            {"pausedFunction", dbg.pausedFunction},
+            {"pausedLine", dbg.pausedLine},
+            {"breakpointHits", dbg.breakpointHits},
+            {"statusText", dbg.statusText},
+            {"breakpointCount", dbg.breakpoints.size()},
+            {"errorCount", dbg.errors.size()}
+        };
         j["voxelWorldActive"] = ctx.editor->voxelWorldActive;
         j["voxelBiomeName"] = ctx.editor->voxelBiomeName;
         j["voxelLoadedChunks"] = ctx.editor->voxelLoadedChunks;
@@ -1605,6 +1617,125 @@ BatchCommandResult AgentBridge::executeJsonCommand(
         res.ok = true;
         res.message = "ok";
         res.dataJson = arr.dump();
+        return res;
+    }
+
+    if (cmd == "debug_state") {
+        if (!ctx.editor) { res.message = "EditorState unavailable"; return res; }
+        const auto& dbg = ctx.editor->scriptDebugger;
+        auto valuesToJson = [](const std::vector<ScriptDebugValue>& vals) {
+            json arr = json::array();
+            for (const auto& v : vals) {
+                arr.push_back(json{{"name", v.name}, {"type", v.type}, {"value", v.value}, {"isArgument", v.isArgument}});
+            }
+            return arr;
+        };
+        json bpArr = json::array();
+        for (const auto& bp : dbg.breakpoints) {
+            bpArr.push_back(json{{"script", bp.script}, {"line", bp.line}, {"enabled", bp.enabled}, {"verified", bp.verified}});
+        }
+        json stackArr = json::array();
+        for (const auto& f : dbg.callStack) {
+            stackArr.push_back(json{
+                {"level", f.level}, {"script", f.script}, {"function", f.function}, {"line", f.line},
+                {"isNative", f.isNative}, {"locals", valuesToJson(f.locals)}, {"upvalues", valuesToJson(f.upvalues)}
+            });
+        }
+        json errs = json::array();
+        for (const auto& e : dbg.errors) {
+            errs.push_back(json{
+                {"script", e.script}, {"function", e.function}, {"line", e.line},
+                {"entity", e.entity}, {"message", e.message}
+            });
+        }
+        res.ok = true;
+        res.message = "ok";
+        res.dataJson = json{
+            {"active", dbg.active}, {"paused", dbg.paused}, {"pausedEntity", dbg.pausedEntity},
+            {"pausedScript", dbg.pausedScript}, {"pausedFunction", dbg.pausedFunction}, {"pausedLine", dbg.pausedLine},
+            {"breakpointHits", dbg.breakpointHits}, {"statusText", dbg.statusText},
+            {"breakpoints", bpArr}, {"callStack", stackArr}, {"errors", errs}, {"loadedScripts", dbg.loadedScripts}
+        }.dump();
+        return res;
+    }
+
+    if (cmd == "debug_set_breakpoints") {
+        if (!ctx.editor) { res.message = "EditorState unavailable"; return res; }
+        auto& list = ctx.editor->scriptDebugger.breakpoints;
+        list.clear();
+        if (j.contains("breakpoints") && j["breakpoints"].is_array()) {
+            for (const auto& item : j["breakpoints"]) {
+                if (!item.is_object()) continue;
+                ScriptBreakpoint bp;
+                bp.script = item.value("script", "");
+                bp.line = std::max(1, item.value("line", 1));
+                bp.enabled = item.value("enabled", true);
+                if (bp.script.empty()) continue;
+                list.push_back(std::move(bp));
+            }
+        }
+        res.ok = true;
+        res.message = "Breakpoints set (" + std::to_string(list.size()) + ")";
+        res.dataJson = json{{"count", list.size()}}.dump();
+        return res;
+    }
+
+    if (cmd == "debug_add_breakpoint" || cmd == "debug_clear_breakpoints") {
+        if (!ctx.editor) { res.message = "EditorState unavailable"; return res; }
+        auto& list = ctx.editor->scriptDebugger.breakpoints;
+        if (cmd == "debug_clear_breakpoints") {
+            list.clear();
+            res.ok = true;
+            res.message = "Breakpoints cleared";
+            res.dataJson = json{{"count", 0}}.dump();
+            return res;
+        }
+        const std::string script = j.value("script", "");
+        const int line = std::max(1, j.value("line", 1));
+        const bool enabled = j.value("enabled", true);
+        if (script.empty()) { res.message = "Provide 'script' and 'line'"; return res; }
+        bool exists = false;
+        for (auto& bp : list) {
+            if (bp.script == script && bp.line == line) {
+                bp.enabled = enabled;
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) list.push_back(ScriptBreakpoint{script, line, enabled, false});
+        res.ok = true;
+        res.message = exists ? "Breakpoint updated" : "Breakpoint added";
+        res.dataJson = json{{"script", script}, {"line", line}, {"enabled", enabled}}.dump();
+        return res;
+    }
+
+    if (cmd == "debug_pause" || cmd == "debug_continue" || cmd == "debug_step" || cmd == "debug_abort" || cmd == "debug_clear_errors") {
+        if (!ctx.editor) { res.message = "EditorState unavailable"; return res; }
+        auto& dbg = ctx.editor->scriptDebugger;
+        if (cmd == "debug_pause") {
+            if (!ctx.editor->isPlaying) { res.message = "Enter play mode before pausing scripts"; return res; }
+            dbg.requestPause = true;
+            res.message = "Pause requested";
+        } else if (cmd == "debug_continue") {
+            if (!dbg.paused) { res.message = "Script debugger is not paused"; return res; }
+            dbg.requestContinue = true;
+            res.message = "Continue requested";
+        } else if (cmd == "debug_step") {
+            if (!dbg.paused) { res.message = "Script debugger is not paused"; return res; }
+            const std::string mode = j.value("mode", "into");
+            if (mode == "over") dbg.requestStepOver = true;
+            else if (mode == "out") dbg.requestStepOut = true;
+            else dbg.requestStepInto = true;
+            res.message = "Step requested (" + mode + ")";
+        } else if (cmd == "debug_abort") {
+            if (!dbg.paused) { res.message = "Script debugger is not paused"; return res; }
+            dbg.requestAbort = true;
+            res.message = "Abort requested";
+        } else {
+            dbg.requestClearErrors = true;
+            res.message = "Errors cleared";
+        }
+        res.ok = true;
         return res;
     }
 

@@ -21,9 +21,9 @@
 | `assets/scenes/` | Scene JSON files (`blank_starter.json`, `temple_courtyard.json`, etc.) |
 | `assets/prefabs/` | Reusable `.prefab.json` hierarchies (`brazier`, `lantern_post`, `crate_stack`, `sentinel_npc`) |
 | `assets/scripts/` | Hot-reloaded Luau scripts (`.luau`) |
-| `tools/` | Zero-dependency Python 3 stdlib CLI (`helios_cli.py`) & MCP stdio server (`helios_mcp.py`, 30 tools) |
-| `scripts/` | PowerShell scripts (`setup_env.ps1`, `build.ps1`, `export_game.ps1`, `check_disk.ps1`) |
-| `docs/` | `AGENT_GUIDE.md`, `AGENT_SETUP.md`, `scene.schema.json` |
+| `tools/` | Zero-dependency Python 3 stdlib CLI (`helios_cli.py`) & MCP stdio server (`helios_mcp.py`, 31 tools) |
+| `scripts/` | PowerShell scripts (`install.ps1`, `install_agents.ps1`, `setup_env.ps1`, `build.ps1`, `export_game.ps1`, `check_disk.ps1`) |
+| `docs/` | `AGENT_GUIDE.md`, `AGENT_SETUP.md`, `scene.schema.json`; roadmap in root `ROADMAP.md` |
 | `tests/` | Automated verification (`verify.ps1`), screenshots, logs, reports |
 
 ## Quick Commands (run from `engine/`)
@@ -45,6 +45,8 @@ python tools/helios_cli.py script create assets/scripts/my_script.luau --templat
 python tools/helios_cli.py script create assets/scripts/custom.luau --content "function onStart(e) end"
 python tools/helios_cli.py script attach assets/scenes/my.json --entity HeroRelic --script assets/scripts/my_script.luau
 python tools/helios_cli.py scene validate assets/scenes/my.json   # structural check runs offline (no exe/GPU); engine check added when binary exists
+python tools/helios_cli.py scene lint assets/scenes/my.json
+
 python tools/helios_cli.py capture --valley --screenshot tests/out_valley.png --frames 90 --res 1920x1080
 python tools/helios_cli.py playtest --valley --frames 60 --res 1280x720 --screenshot tests/out_playtest.png
 python tools/helios_cli.py export-game --scene assets/scenes/my.json --out-dir dist/MyGame --title "MyGame"
@@ -60,6 +62,9 @@ python tools/helios_cli.py live quit
 
 ### Direct Scripts & Engine Flags
 ```powershell
+./scripts/install.ps1 -DryRun                                             # Preview missing Windows prerequisites (winget)
+./scripts/install.ps1 -Yes                                                # Install VS Build Tools, CMake, Ninja, Vulkan SDK, Python
+./scripts/install_agents.ps1                                              # Generate local agent configs under .helios/agent-configs/
 ./scripts/build.ps1                                                       # Builds BOTH helios_engine + helios_runtime (Release)
 ./scripts/export_game.ps1 -Scene assets/scenes/my.json -OutDir dist/Game -Title MyGame
 ./scripts/check_disk.ps1                                                  # Verify storage vs 50 GB budget
@@ -67,20 +72,20 @@ python tools/helios_cli.py live quit
 ```
 Key native flags: `--valley`, `--demo`/`--temple`, `--scene <path>`, `--res <WxH>`, `--time-of-day <0..24>`, `--camera <x,y,z,yawDeg,pitchDeg>`, `--play`, `--no-ui`, `--validation`, `--screenshot <path> --frames <N>`, `--json-report <path>`, `--list-assets [path|-]`, `--validate-scene <path>`, `--export-blank <path>`, `--export-demo <path>`, `--export-valley <path>`, `--export-game <outDir> --title <Name>`, `--batch-commands <path>`, `--agent-ipc [dir]` / `--no-ipc`.
 
-## MCP Server (`tools/helios_mcp.py` — 30 tools)
+## MCP Server (`tools/helios_mcp.py` — 31 tools)
 
 Pre-configured in `.mcp.json` and `opencode.json` (pure Python 3 stdlib stdio JSON-RPC 2.0):
 - Environment & Build: `helios_doctor`, `helios_status`, `helios_build`, `helios_validate`
-- Assets & Scenes: `helios_assets_list`, `helios_scene_list`, `helios_scene_info`, `helios_scene_create`, `helios_scene_validate`, `helios_scene_add_entity`, `helios_scene_update_entity`, `helios_scene_delete_entity`, `helios_scene_set_settings`
+- Assets & Scenes: `helios_assets_list`, `helios_scene_list`, `helios_scene_info`, `helios_scene_create`, `helios_scene_validate`, `helios_scene_lint`, `helios_scene_add_entity`, `helios_scene_update_entity`, `helios_scene_delete_entity`, `helios_scene_set_settings`
 - AI World-Builder & Prefabs: `helios_generate_terrain`, `helios_scatter_foliage`, `helios_build_architecture`, `helios_list_prefabs`, `helios_save_prefab`, `helios_spawn_prefab`
 - Scripting & History: `helios_script_list`, `helios_script_create`, `helios_script_attach`, `helios_undo`, `helios_redo`
 - Rendering, QA, Live IPC & Ship: `helios_render_capture`, `helios_playtest_audit`, `helios_export_game`, `helios_launch_editor`, `helios_live_state`, `helios_live_command`
 
 ## Standard Agent Loop
 1. Run `assets` (and `prefab list`) before referencing mesh, material, animation, prefab, or audio names.
-2. Build scenes with `world terrain` / `world foliage` / `world architecture` / `prefab spawn` / `scene add-entity`, then run `scene validate` (exit `0`).
+2. Build scenes with `world terrain` / `world foliage` / `world architecture` / `prefab spawn` / `scene add-entity`, then run `scene validate` (exit `0` with the binary) or `scene lint` (offline structural check, no binary/GPU needed).
 3. If editing C++/GLSL: run `build` (both targets), `validate` (0 shader warnings, 0 Vulkan validation errors), and `check_disk.ps1`.
 4. Run `capture` / `playtest` (inspect PNG + JSON report: `passed`, `avgFps`, `gpuMs`, `rtEnabled`, `vramUsedMB`).
 5. Package standalone builds with `export-game` (`< 50 MB`) and always send `live quit` after interactive IPC sessions.
 
-See `docs/AGENT_GUIDE.md` for full ECS/RT/TSR/Luau/IPC reference and `docs/AGENT_SETUP.md` for per-agent setup.
+See `docs/AGENT_GUIDE.md` for full ECS/RT/TSR/Luau/IPC reference (including `debug_*` script debugger batch/IPC commands), `docs/AGENT_SETUP.md` for per-agent setup, `docs/EDITOR_ASSISTANT_PLAN.md` and `docs/BEGINNERS_GUIDE_PLAN.md` for planned editor features, and `ROADMAP.md` for planned tools, installers, and engine milestones.

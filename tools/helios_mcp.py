@@ -23,7 +23,7 @@ if str(_TOOLS_DIR) not in sys.path:
 import helios_cli as cli  # noqa: E402
 
 SERVER_NAME = "helios-engine"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.2.0"
 SUPPORTED_PROTOCOLS = ("2025-03-26", "2024-11-05")
 
 
@@ -220,6 +220,20 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
             },
         },
         lambda a: cli.op_scene_validate(a["path"], config=a.get("config", "Release")),
+    ),
+    (
+        {
+            "name": "helios_scene_lint",
+            "description": "Offline structural scene lint (no compiled binary or GPU required): checks JSON shape, IDs, parents/cycles, transforms, components, scripts, and RenderSettings.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Scene JSON path."},
+                },
+                "required": ["path"],
+            },
+        },
+        lambda a: cli.op_scene_lint(a["path"]),
     ),
     (
         {

@@ -47,6 +47,16 @@ AUDIO_CLIPS = [
     "relic_hum",
 ]
 
+AUDIO_CLIP_ALIASES = {
+    "wind", "ambience",
+    "fire", "brazier",
+    "footstep", "step",
+    "stone_impact", "impact",
+    "wood_impact",
+    "whoosh", "launch",
+    "relic",
+}
+
 RENDER_SETTINGS_KEYS = {
     "timeOfDay": float,
     "sunAzimuth": float,
@@ -1385,6 +1395,267 @@ def op_scene_validate(path_str: str, config: str = "Release") -> dict[str, Any]:
             rep_path.unlink(missing_ok=True)
         except OSError:
             pass
+
+
+def _is_finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _lint_vec3(value: Any) -> str | None:
+    if not isinstance(value, list) or len(value) != 3:
+        return "must be [x, y, z]"
+    if not all(_is_finite_number(v) for v in value):
+        return "contains non-finite or non-numeric values"
+    return None
+
+
+def _lint_enum(value: Any, string_values: list[str], int_min: int, int_max: int) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return int_min <= value <= int_max
+    if isinstance(value, str):
+        return value.strip().lower() in string_values
+    return False
+
+
+def op_scene_lint(path_str: str) -> dict[str, Any]:
+    """Offline structural scene lint mirroring --validate-scene without a compiled binary."""
+    p = resolve_engine_path(path_str, SCENES_DIR)
+    errors: list[str] = []
+    warnings: list[str] = []
+    missing_scripts: list[str] = []
+    entity_count = 0
+
+    if not p.exists():
+        return {
+            "ok": False, "valid": False, "offline": True, "path": str(p),
+            "entityCount": 0, "errors": [f"Scene file not found: {p}"],
+            "warnings": [], "missingScripts": [],
+        }
+    try:
+        root = read_json_file(p)
+    except Exception as exc:
+        return {
+            "ok": False, "valid": False, "offline": True, "path": str(p),
+            "entityCount": 0, "errors": [f"JSON parse error: {exc}"],
+            "warnings": [], "missingScripts": [],
+        }
+    if not isinstance(root, dict):
+        return {
+            "ok": False, "valid": False, "offline": True, "path": str(p),
+            "entityCount": 0, "errors": ["Scene root must be a JSON object"],
+            "warnings": [], "missingScripts": [],
+        }
+
+    for key in root.keys():
+        if key not in ("version", "engine", "renderSettings", "entities"):
+            warnings.append(f"Unknown top-level key '{key}'")
+    if "version" in root and root["version"] != 1:
+        warnings.append(f"Unexpected scene version {root['version']!r} (expected 1)")
+
+    rs = root.get("renderSettings")
+    if rs is not None and not isinstance(rs, dict):
+        errors.append("renderSettings must be an object")
+    elif isinstance(rs, dict):
+        for k, v in rs.items():
+            if k not in RENDER_SETTINGS_KEYS:
+                warnings.append(f"Unknown renderSettings key '{k}'")
+                continue
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and not math.isfinite(float(v)):
+                errors.append(f"Non-finite renderSettings.{k}")
+            expected = RENDER_SETTINGS_KEYS[k]
+            if expected is float and not isinstance(v, (int, float)):
+                warnings.append(f"renderSettings.{k} should be a number")
+            elif expected is int and (isinstance(v, bool) or not isinstance(v, int)):
+                warnings.append(f"renderSettings.{k} should be an integer")
+            elif expected is bool and not isinstance(v, bool):
+                warnings.append(f"renderSettings.{k} should be a boolean")
+            elif expected is list and _lint_vec3(v) is not None:
+                warnings.append(f"renderSettings.{k} should be [r, g, b]")
+        if isinstance(rs.get("timeOfDay"), (int, float)) and not (0.0 <= float(rs["timeOfDay"]) <= 24.0):
+            warnings.append("renderSettings.timeOfDay outside [0, 24]")
+        if isinstance(rs.get("renderScale"), (int, float)) and not (0.5 <= float(rs["renderScale"]) <= 1.0):
+            warnings.append("renderSettings.renderScale outside [0.5, 1.0]")
+        if rs.get("tonemapMode") not in (None, 0, 1):
+            warnings.append("renderSettings.tonemapMode should be 0 (AgX) or 1 (ACES)")
+        if rs.get("upscalerMode") not in (None, 0, 1, 2):
+            warnings.append("renderSettings.upscalerMode should be 0, 1, or 2")
+        if rs.get("qualityPreset") not in (None, 0, 1, 2, 3):
+            warnings.append("renderSettings.qualityPreset should be 0..3")
+
+    entities = root.get("entities")
+    if not isinstance(entities, list):
+        errors.append("Missing or invalid 'entities' array")
+        entities = []
+    entity_count = len(entities)
+
+    seen_ids: set[int] = set()
+    seen_names: dict[str, int] = {}
+    parent_map: dict[int, int] = {}
+
+    def path_exists(raw_path: str) -> bool:
+        if not raw_path:
+            return True
+        candidates = [Path(raw_path), p.parent / raw_path, ENGINE_DIR / raw_path,
+                      ENGINE_DIR / "assets" / raw_path]
+        return any(c.exists() for c in candidates)
+
+    for i, e in enumerate(entities):
+        if not isinstance(e, dict):
+            errors.append(f"Entity[{i}] is not an object")
+            continue
+        label = str(e.get("name") or f"Entity[{i}]")
+        if not isinstance(e.get("name"), str) or not e.get("name"):
+            warnings.append(f"{label}: missing string 'name'")
+        else:
+            if e["name"] in seen_names:
+                warnings.append(f"{label}: duplicate entity name (also id {seen_names[e['name']]})")
+            else:
+                seen_names[e["name"]] = int(e.get("id", 0) or 0)
+
+        entity_id: int | None = None
+        if "id" in e:
+            if isinstance(e["id"], bool) or not isinstance(e["id"], int):
+                errors.append(f"{label}: 'id' must be an integer")
+            else:
+                entity_id = int(e["id"])
+                if entity_id == 0:
+                    errors.append(f"{label}: entity id 0 is reserved")
+                elif entity_id in seen_ids:
+                    errors.append(f"{label}: duplicate entity id {entity_id}")
+                else:
+                    seen_ids.add(entity_id)
+        else:
+            warnings.append(f"{label}: missing integer 'id'")
+
+        if "parent" in e:
+            pid = e["parent"]
+            if isinstance(pid, bool) or not isinstance(pid, int):
+                errors.append(f"{label}: 'parent' must be an integer entity id")
+            elif entity_id not in (None, 0) and pid != 0:
+                parent_map[entity_id] = int(pid)
+
+        if "transform" in e:
+            tf = e["transform"]
+            if not isinstance(tf, dict):
+                errors.append(f"{label}: transform must be an object")
+            else:
+                for field in ("position", "rotationDeg"):
+                    if field in tf:
+                        issue = _lint_vec3(tf[field])
+                        if issue:
+                            errors.append(f"{label}: transform.{field} {issue}")
+                if "rotationQuat" in tf:
+                    q = tf["rotationQuat"]
+                    if not isinstance(q, list) or len(q) != 4 or not all(_is_finite_number(v) for v in q):
+                        errors.append(f"{label}: transform.rotationQuat must be [w, x, y, z] finite numbers")
+                if "scale" in tf:
+                    issue = _lint_vec3(tf["scale"])
+                    if issue:
+                        errors.append(f"{label}: transform.scale {issue}")
+                    elif any(float(v) <= 0.0 for v in tf["scale"]):
+                        errors.append(f"{label}: transform.scale must be > 0")
+
+        if "meshRenderer" in e:
+            mr = e["meshRenderer"]
+            if not isinstance(mr, dict):
+                errors.append(f"{label}: meshRenderer must be an object")
+            else:
+                for field in ("meshName", "materialName"):
+                    if field in mr and not isinstance(mr[field], str):
+                        errors.append(f"{label}: meshRenderer.{field} must be a string")
+                if "albedoTint" in mr:
+                    tint = mr["albedoTint"]
+                    if not isinstance(tint, list) or len(tint) != 4 or not all(_is_finite_number(v) for v in tint):
+                        errors.append(f"{label}: meshRenderer.albedoTint must be [r, g, b, a] finite numbers")
+
+        if "script" in e:
+            sc = e["script"]
+            if not isinstance(sc, dict):
+                errors.append(f"{label}: script must be an object")
+            else:
+                sp = sc.get("scriptPath", "")
+                if not isinstance(sp, str):
+                    errors.append(f"{label}: script.scriptPath must be a string")
+                elif not sp:
+                    warnings.append(f"{label}: script component has empty scriptPath")
+                elif not path_exists(sp):
+                    errors.append(f"{label}: missing script '{sp}'")
+                    missing_scripts.append(sp)
+
+        if "audioSource" in e:
+            audio = e["audioSource"]
+            if not isinstance(audio, dict):
+                errors.append(f"{label}: audioSource must be an object")
+            else:
+                clip = audio.get("clipName", "")
+                if isinstance(clip, str) and clip and clip not in AUDIO_CLIPS and clip not in AUDIO_CLIP_ALIASES:
+                    warnings.append(f"{label}: unknown audio clip '{clip}'")
+
+        if "rigidBody" in e:
+            rb = e["rigidBody"]
+            if not isinstance(rb, dict):
+                errors.append(f"{label}: rigidBody must be an object")
+            else:
+                rb_type = rb.get("type", 0)
+                if not _lint_enum(rb_type, ["static", "dynamic", "kinematic"], 0, 2):
+                    errors.append(f"{label}: invalid rigidBody.type")
+                is_dynamic = rb_type == 1 or (isinstance(rb_type, str) and rb_type.strip().lower() == "dynamic")
+                if is_dynamic:
+                    mass = rb.get("mass", 1.0)
+                    if not _is_finite_number(mass) or float(mass) <= 0.0:
+                        errors.append(f"{label}: dynamic rigidBody mass must be > 0")
+
+        if "collider" in e:
+            col = e["collider"]
+            if not isinstance(col, dict):
+                errors.append(f"{label}: collider must be an object")
+            else:
+                col_type = col.get("type", 0)
+                if not _lint_enum(col_type, ["box", "sphere", "capsule", "mesh"], 0, 3):
+                    errors.append(f"{label}: invalid collider.type")
+
+        if "light" in e:
+            light = e["light"]
+            if not isinstance(light, dict):
+                errors.append(f"{label}: light must be an object")
+            else:
+                light_type = light.get("type", 1)
+                if not _lint_enum(light_type, ["directional", "point", "spot"], 0, 2):
+                    errors.append(f"{label}: invalid light.type")
+                intensity = light.get("intensity", 1.0)
+                if not _is_finite_number(intensity) or float(intensity) < 0.0:
+                    errors.append(f"{label}: invalid light intensity")
+                if "color" in light:
+                    issue = _lint_vec3(light["color"])
+                    if issue:
+                        errors.append(f"{label}: light.color {issue}")
+
+    for child_id, parent_id in parent_map.items():
+        if parent_id not in seen_ids:
+            errors.append(f"Entity {child_id} references missing parent id {parent_id}")
+            continue
+        cur = parent_id
+        visited = {child_id}
+        while cur != 0:
+            if cur in visited:
+                errors.append(f"Hierarchy cycle detected involving entity id {child_id}")
+                break
+            visited.add(cur)
+            cur = parent_map.get(cur, 0)
+
+    valid = not errors
+    return {
+        "ok": valid,
+        "valid": valid,
+        "offline": True,
+        "path": str(p),
+        "entityCount": entity_count,
+        "errors": errors,
+        "warnings": warnings,
+        "missingScripts": missing_scripts,
+    }
 
 
 def op_scene_add_entity(
@@ -2790,6 +3061,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_sval = sc_sub.add_parser("validate")
     p_sval.add_argument("path")
 
+    p_slint = sc_sub.add_parser("lint", help="Offline structural scene validation (no compiled binary required)")
+    p_slint.add_argument("path")
+
     p_sed = sc_sub.add_parser("export-demo")
     p_sed.add_argument("path")
 
@@ -3121,6 +3395,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             return op_scene_create(args.path, template=args.template, time_of_day=args.time_of_day, overwrite=args.overwrite, config=args.config)
         if sc == "validate":
             return op_scene_validate(args.path, config=args.config)
+        if sc == "lint":
+            return op_scene_lint(args.path)
         if sc == "export-demo":
             return op_scene_export("demo", args.path, config=args.config)
         if sc == "export-blank":

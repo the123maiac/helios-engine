@@ -92,6 +92,26 @@ void copyToBuffer(char* dst, size_t dstSize, const std::string& src) {
     std::snprintf(dst, dstSize, "%s", src.c_str());
 }
 
+std::string normalizeScriptPath(std::string path) {
+    for (char& c : path) {
+        if (c == '\\') c = '/';
+    }
+    while (path.rfind("./", 0) == 0) path.erase(0, 2);
+    return path;
+}
+
+bool sameScriptFile(const std::string& a, const std::string& b) {
+    const std::string na = normalizeScriptPath(a);
+    const std::string nb = normalizeScriptPath(b);
+    if (na.empty() || nb.empty()) return false;
+    if (na == nb) return true;
+    auto base = [](const std::string& p) {
+        const size_t slash = p.find_last_of('/');
+        return slash == std::string::npos ? p : p.substr(slash + 1);
+    };
+    return base(na) == base(nb);
+}
+
 std::string formatBytes(uintmax_t bytes) {
     char buf[64];
     if (bytes >= 1024ull * 1024ull) {
@@ -267,6 +287,45 @@ bool drawIconButton(const char* id, bool active, const ImVec4& activeAccent, con
             dl->AddLine(ImVec2(c.x - g, c.y + r * 0.3f), ImVec2(c.x + g, c.y + r * 0.3f), fg, 1.3f);
             dl->AddLine(ImVec2(c.x - r * 0.3f, c.y - g), ImVec2(c.x - r * 0.3f, c.y + g), fg, 1.3f);
             dl->AddLine(ImVec2(c.x + r * 0.3f, c.y - g), ImVec2(c.x + r * 0.3f, c.y + g), fg, 1.3f);
+            break;
+        }
+        case 8: // Debug step into (down arrow onto target line)
+        {
+            dl->AddLine(ImVec2(c.x, c.y - r * 0.95f), ImVec2(c.x, c.y + r * 0.10f), fg, 1.6f);
+            dl->AddTriangleFilled(
+                ImVec2(c.x, c.y + r * 0.62f),
+                ImVec2(c.x - r * 0.46f, c.y - r * 0.02f),
+                ImVec2(c.x + r * 0.46f, c.y - r * 0.02f),
+                fg);
+            dl->AddLine(ImVec2(c.x - r * 0.85f, c.y + r * 0.85f), ImVec2(c.x + r * 0.85f, c.y + r * 0.85f), fg, 1.5f);
+            break;
+        }
+        case 9: // Debug step over (arc over target line)
+        {
+            ImVec2 pts[12];
+            for (int i = 0; i < 12; ++i) {
+                const float t = static_cast<float>(i) / 11.0f;
+                pts[i] = ImVec2(c.x - r * 0.85f + t * r * 1.30f,
+                    c.y + r * 0.25f - std::sin(t * 3.14159265f) * r * 1.15f);
+            }
+            dl->AddPolyline(pts, 12, fg, ImDrawFlags_None, 1.6f);
+            dl->AddTriangleFilled(
+                ImVec2(c.x + r * 0.95f, c.y + r * 0.36f),
+                ImVec2(c.x + r * 0.38f, c.y + r * 0.10f),
+                ImVec2(c.x + r * 0.80f, c.y - r * 0.18f),
+                fg);
+            dl->AddLine(ImVec2(c.x - r * 0.85f, c.y + r * 0.78f), ImVec2(c.x + r * 0.85f, c.y + r * 0.78f), fg, 1.5f);
+            break;
+        }
+        case 10: // Debug step out (up arrow leaving target line)
+        {
+            dl->AddLine(ImVec2(c.x, c.y + r * 0.55f), ImVec2(c.x, c.y - r * 0.35f), fg, 1.6f);
+            dl->AddTriangleFilled(
+                ImVec2(c.x, c.y - r * 0.95f),
+                ImVec2(c.x - r * 0.46f, c.y - r * 0.28f),
+                ImVec2(c.x + r * 0.46f, c.y - r * 0.28f),
+                fg);
+            dl->AddLine(ImVec2(c.x - r * 0.85f, c.y + r * 0.85f), ImVec2(c.x + r * 0.85f, c.y + r * 0.85f), fg, 1.5f);
             break;
         }
         default:
@@ -657,6 +716,7 @@ void EditorUI::draw(
 
     drawMainMenuBar(registry, assets, settings, editor);
     drawToolbar(registry, settings, editor, stats);
+    drawStatusBar(editor, stats);
 
     const ImGuiID dockspaceId = ImGui::GetID("HeliosMainDockSpace_v3");
     const ImVec2 dockAvail = ImGui::GetContentRegionAvail();
@@ -685,6 +745,7 @@ void EditorUI::draw(
     if (showSequencer_) drawSequencerPanel(registry, settings, editor);
     if (showProfiler_) drawProfilerPanel(stats, registry);
     if (showConsole_) drawConsolePanel();
+    if (showDebugger_) drawDebuggerPanel(editor);
 
     drawPopupsAndModals(registry, editor);
 }
@@ -708,6 +769,7 @@ void EditorUI::buildDefaultLayout(unsigned int dockspaceId, float width, float h
     ImGui::DockBuilderDockWindow("Sequencer", dockBottom);
     ImGui::DockBuilderDockWindow("GPU Profiler", dockBottom);
     ImGui::DockBuilderDockWindow("Console Log", dockBottom);
+    ImGui::DockBuilderDockWindow("Script Debugger", dockBottom);
 
     ImGui::DockBuilderFinish(dockspaceId);
 }
@@ -877,10 +939,11 @@ void EditorUI::drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderS
         ImGui::MenuItem("Sequencer", nullptr, &showSequencer_);
         ImGui::MenuItem("GPU Profiler", nullptr, &showProfiler_);
         ImGui::MenuItem("Console Log", nullptr, &showConsole_);
+        ImGui::MenuItem("Script Debugger", nullptr, &showDebugger_);
         ImGui::Separator();
         if (ImGui::MenuItem("Reset Default Layout")) {
             showOutliner_ = showInspector_ = showContentBrowser_ = showEnvironment_ =
-                showMaterialEditor_ = showSequencer_ = showProfiler_ = showConsole_ = true;
+                showMaterialEditor_ = showSequencer_ = showProfiler_ = showConsole_ = showDebugger_ = true;
             resetLayoutRequested_ = true;
         }
         ImGui::Separator();
@@ -908,6 +971,22 @@ void EditorUI::drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderS
         }
         if (ImGui::MenuItem("Pause / Resume", nullptr, editor.isPaused, editor.isPlaying)) {
             editor.requestPause = true;
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Show Script Debugger", nullptr, &showDebugger_)) {}
+        {
+            auto& dbg = editor.scriptDebugger;
+            const bool dbgPaused = dbg.paused;
+            ImGui::BeginDisabled(!dbgPaused);
+            if (ImGui::MenuItem("Debugger: Continue", "F6")) dbg.requestContinue = true;
+            if (ImGui::MenuItem("Debugger: Step Into", "F7")) dbg.requestStepInto = true;
+            if (ImGui::MenuItem("Debugger: Step Over", "F8")) dbg.requestStepOver = true;
+            if (ImGui::MenuItem("Debugger: Step Out", "Shift+F8")) dbg.requestStepOut = true;
+            if (ImGui::MenuItem("Debugger: Abort Paused Script")) dbg.requestAbort = true;
+            ImGui::EndDisabled();
+            ImGui::BeginDisabled(dbgPaused || !editor.isPlaying);
+            if (ImGui::MenuItem("Debugger: Pause Script", "F6")) dbg.requestPause = true;
+            ImGui::EndDisabled();
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Reload Shaders")) editor.requestReloadShaders = true;
@@ -1020,6 +1099,34 @@ void EditorUI::drawToolbar(Registry& /*registry*/, RenderSettings& settings, Edi
             }
         }
 
+        // Script debugger quick controls (only shown while a breakpoint has paused execution).
+        if (editor.isPlaying && editor.scriptDebugger.paused) {
+            auto& dbg = editor.scriptDebugger;
+            ImGui::SameLine();
+            ImGui::SetCursorPosY(rowCenterOffset);
+            if (drawIconButton("##DebugContinueBtn", true, kAccentAmber, ImVec2(30.0f, btnH), 4, "Continue Script (F6)")) {
+                dbg.requestContinue = true;
+            }
+            ImGui::SameLine();
+            ImGui::SetCursorPosY(rowCenterOffset);
+            if (drawIconButton("##DebugStepIntoBtn", false, kAccentAmber, ImVec2(30.0f, btnH), 8, "Step Into (F7)")) {
+                dbg.requestStepInto = true;
+            }
+            ImGui::SameLine();
+            ImGui::SetCursorPosY(rowCenterOffset);
+            if (drawIconButton("##DebugStepOverBtn", false, kAccentAmber, ImVec2(30.0f, btnH), 9, "Step Over (F8)")) {
+                dbg.requestStepOver = true;
+            }
+            ImGui::SameLine();
+            ImGui::SetCursorPosY(rowCenterOffset);
+            if (drawIconButton("##DebugStepOutBtn", false, kAccentAmber, ImVec2(30.0f, btnH), 10, "Step Out (Shift+F8)")) {
+                dbg.requestStepOut = true;
+            }
+            ImGui::SameLine();
+            ImGui::SetCursorPosY(rowCenterOffset + 2.0f);
+            drawPillBadge("DEBUG PAUSED", ImVec4(0.898f, 0.663f, 0.231f, 0.22f), kAccentAmberHi, ImVec2(8.0f, 3.0f));
+        }
+
         ImGui::SameLine();
         ImGui::SetCursorPosY(rowCenterOffset);
         ImGui::TextColored(kBorderSubtle, "|");
@@ -1083,6 +1190,64 @@ void EditorUI::drawToolbar(Registry& /*registry*/, RenderSettings& settings, Edi
             const ImVec4 fpsBg(fpsColor.x * 0.20f, fpsColor.y * 0.20f, fpsColor.z * 0.20f, 0.92f);
             drawPillBadge(fpsBuf, fpsBg, fpsColor, ImVec2(8.0f, 3.0f));
         }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+}
+
+// -----------------------------------------------------------------------------
+// Status Bar (below toolbar: status message + mode / undo / debugger state)
+// -----------------------------------------------------------------------------
+void EditorUI::drawStatusBar(const EditorState& editor, const FrameStats& /*stats*/) {
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.086f, 0.092f, 0.108f, 1.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 3.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 0.0f));
+    if (ImGui::BeginChild("##HeliosStatusBar", ImVec2(0.0f, 24.0f), kChildBorder,
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        const auto& dbg = editor.scriptDebugger;
+        const char* modeText = "EDIT";
+        ImVec4 modeCol = kTextMuted;
+        if (dbg.paused) {
+            modeText = "DEBUG PAUSED";
+            modeCol = kAccentAmber;
+        } else if (editor.isPlaying && editor.isPaused) {
+            modeText = "PLAY PAUSED";
+            modeCol = kAccentAmber;
+        } else if (editor.isPlaying) {
+            modeText = "PLAYING";
+            modeCol = kColorGreen;
+        }
+
+        std::string counts = "Undo " + std::to_string(editor.undoCount) + "  |  Redo " + std::to_string(editor.redoCount);
+        if (dbg.active && editor.isPlaying) {
+            counts += "  |  BP hits " + std::to_string(dbg.breakpointHits);
+            if (dbg.paused && !dbg.pausedScript.empty()) {
+                counts += "  |  " + fs::path(dbg.pausedScript).filename().string() + ":" + std::to_string(dbg.pausedLine);
+            }
+        }
+
+        const float modeW = ImGui::CalcTextSize(modeText).x + 14.0f;
+        const float countsW = ImGui::CalcTextSize(counts.c_str()).x;
+        const float rightW = modeW + 10.0f + countsW;
+        const float rightX = std::max(10.0f, ImGui::GetWindowWidth() - rightW - 12.0f);
+
+        const ImVec2 leftPos = ImGui::GetCursorScreenPos();
+        ImGui::PushClipRect(leftPos, ImVec2(leftPos.x + std::max(0.0f, rightX - leftPos.x - 10.0f), leftPos.y + 20.0f), true);
+        if (!editor.statusMessage.empty()) {
+            ImGui::TextColored(kTextPrimary, "%s", editor.statusMessage.c_str());
+        } else {
+            ImGui::TextColored(kTextMuted, "Ready");
+        }
+        ImGui::PopClipRect();
+
+        ImGui::SameLine(rightX);
+        ImGui::SetCursorPosY(3.0f);
+        const ImVec4 modeBg(modeCol.x * 0.20f, modeCol.y * 0.20f, modeCol.z * 0.20f, 0.95f);
+        drawPillBadge(modeText, modeBg, modeCol, ImVec2(7.0f, 2.0f));
+        ImGui::SameLine(0.0f, 10.0f);
+        ImGui::SetCursorPosY(3.5f);
+        ImGui::TextColored(kTextMuted, "%s", counts.c_str());
     }
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
@@ -1380,23 +1545,40 @@ void EditorUI::drawViewport(
         dl->AddText(ImVec2(bMin.x + 7.0f, bMin.y + 3.5f), toU32(stats.fps >= 58.0f ? kColorGreen : (stats.fps >= 30.0f ? kAccentAmber : kColorRed), 0.95f), badge);
     }
 
-    // Bottom-left badge: Mode / Play instructions
+    // Bottom-left badge: Mode / Play / Debugger instructions
     {
-        const char* hint = editor.isPlaying
-            ? (editor.isPaused
+        const auto& dbg = editor.scriptDebugger;
+        char debugHint[320];
+        const char* hint = nullptr;
+        bool highlight = editor.isPlaying;
+        if (dbg.paused) {
+            if (!dbg.pausedScript.empty()) {
+                std::snprintf(debugHint, sizeof(debugHint),
+                    "DEBUG PAUSED  %s:%d  |  F6 Continue  F7 Step Into  F8 Step Over  Shift+F8 Step Out  F9 Breakpoint",
+                    dbg.pausedScript.c_str(), dbg.pausedLine);
+            } else {
+                std::snprintf(debugHint, sizeof(debugHint),
+                    "DEBUG PAUSED  |  F6 Continue  F7 Step Into  F8 Step Over  Shift+F8 Step Out  F9 Breakpoint");
+            }
+            hint = debugHint;
+            highlight = true;
+        } else if (editor.isPlaying) {
+            hint = editor.isPaused
                 ? "PAUSED - Click Resume or F5 to Stop"
                 : (editor.voxelWorldActive
                     ? "PLAYING VOXEL - LMB break | RMB place | 1-9 block | G sphere | Esc cursor"
-                    : "PLAYING - Esc to release cursor, LMB launch sphere"))
-            : "RMB+WASD Fly  |  Q/W/E/R Gizmo  |  F Focus  |  F5 Play";
+                    : "PLAYING - Esc to release cursor, LMB launch sphere");
+        } else {
+            hint = "RMB+WASD Fly  |  Q/W/E/R Gizmo  |  F Focus  |  F5 Play";
+        }
         const ImVec2 ts = ImGui::CalcTextSize(hint);
         const ImVec2 bMin(imgMin.x + pad, imgMax.y - pad - ts.y - 7.0f);
         const ImVec2 bMax(bMin.x + ts.x + 14.0f, imgMax.y - pad);
-        const ImVec4 bgCol = editor.isPlaying ? ImVec4(0.14f, 0.11f, 0.05f, 0.84f) : kBgDeepest;
-        const ImVec4 borderCol = editor.isPlaying ? kAccentAmber : kBorderSubtle;
-        const ImVec4 textCol = editor.isPlaying ? kAccentAmberHi : kTextMuted;
-        dl->AddRectFilled(bMin, bMax, toU32(bgCol, editor.isPlaying ? 0.86f : 0.68f), 5.0f);
-        dl->AddRect(bMin, bMax, toU32(borderCol, editor.isPlaying ? 0.85f : 0.50f), 5.0f);
+        const ImVec4 bgCol = highlight ? ImVec4(0.14f, 0.11f, 0.05f, 0.84f) : kBgDeepest;
+        const ImVec4 borderCol = highlight ? kAccentAmber : kBorderSubtle;
+        const ImVec4 textCol = highlight ? kAccentAmberHi : kTextMuted;
+        dl->AddRectFilled(bMin, bMax, toU32(bgCol, highlight ? 0.86f : 0.68f), 5.0f);
+        dl->AddRect(bMin, bMax, toU32(borderCol, highlight ? 0.85f : 0.50f), 5.0f);
         dl->AddText(ImVec2(bMin.x + 7.0f, bMin.y + 3.5f), toU32(textCol, 0.95f), hint);
     }
 
@@ -3329,6 +3511,312 @@ void EditorUI::drawConsolePanel() {
 }
 
 // -----------------------------------------------------------------------------
+// Script Debugger (Bottom Tab: Breakpoints, Call Stack, Variables, Errors)
+// -----------------------------------------------------------------------------
+void EditorUI::drawDebuggerPanel(EditorState& editor) {
+    ImGui::Begin("Script Debugger");
+    auto& dbg = editor.scriptDebugger;
+    const bool paused = dbg.paused;
+    if (!paused) debugSelectedFrame_ = 0;
+
+    // --- Status + transport header ---
+    const char* statusText = "STOPPED";
+    ImVec4 statusCol = kTextMuted;
+    if (paused) {
+        statusText = "PAUSED";
+        statusCol = kAccentAmber;
+    } else if (!dbg.active) {
+        statusText = "INACTIVE";
+        statusCol = kTextMuted;
+    } else if (editor.isPlaying) {
+        statusText = "RUNNING";
+        statusCol = kColorGreen;
+    }
+    const ImVec4 statusBg(statusCol.x * 0.20f, statusCol.y * 0.20f, statusCol.z * 0.20f, 0.95f);
+    drawPillBadge(statusText, statusBg, statusCol, ImVec2(8.0f, 2.5f));
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    if (paused) {
+        if (!dbg.pausedScript.empty()) {
+            ImGui::TextColored(kAccentAmberHi, "%s:%d", dbg.pausedScript.c_str(), dbg.pausedLine);
+            if (!dbg.pausedFunction.empty()) {
+                ImGui::SameLine();
+                ImGui::TextColored(kTextMuted, "in %s()", dbg.pausedFunction.c_str());
+            }
+        } else {
+            ImGui::TextColored(kTextMuted, "Script execution suspended");
+        }
+        ImGui::SameLine();
+        ImGui::TextColored(kTextMuted, "  |  BP hits %u", dbg.breakpointHits);
+    } else if (editor.isPlaying) {
+        ImGui::TextColored(kTextMuted, "Scripts running  |  BP hits %u", dbg.breakpointHits);
+    } else {
+        ImGui::TextColored(kTextMuted, "Press F5 to enter Play mode. Breakpoints trigger while scripts run.");
+    }
+
+    auto drawAction = [&](const char* label, const char* tip, bool enabled, bool accent, auto&& fn) {
+        if (!enabled) ImGui::BeginDisabled();
+        if (accent) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.898f, 0.663f, 0.231f, 0.24f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.898f, 0.663f, 0.231f, 0.36f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.898f, 0.663f, 0.231f, 0.46f));
+            ImGui::PushStyleColor(ImGuiCol_Text, kAccentAmberHi);
+        }
+        if (ImGui::Button(label, ImVec2(0.0f, 25.0f))) fn();
+        if (accent) ImGui::PopStyleColor(4);
+        if (enabled && tip && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
+        if (!enabled) ImGui::EndDisabled();
+    };
+
+    if (paused) {
+        drawAction("Continue  F6", "Resume execution until the next breakpoint", true, true, [&] { dbg.requestContinue = true; });
+        ImGui::SameLine();
+        drawAction("Step Into  F7", "Step into the next function call", true, false, [&] { dbg.requestStepInto = true; });
+        ImGui::SameLine();
+        drawAction("Step Over  F8", "Step to the next line in this frame (or its caller)", true, false, [&] { dbg.requestStepOver = true; });
+        ImGui::SameLine();
+        drawAction("Step Out  Shift+F8", "Run until the current function returns", true, false, [&] { dbg.requestStepOut = true; });
+        ImGui::SameLine();
+        drawAction("Abort", "Abort the paused script and reset debugger frame work", true, false, [&] { dbg.requestAbort = true; });
+
+        if (!dbg.pausedScript.empty() && dbg.pausedLine > 0) {
+            ImGui::SameLine();
+            bool hasBreakpoint = false;
+            for (const auto& bp : dbg.breakpoints) {
+                if (bp.line == dbg.pausedLine && sameScriptFile(bp.script, dbg.pausedScript)) {
+                    hasBreakpoint = true;
+                    break;
+                }
+            }
+            if (ImGui::Button(hasBreakpoint ? "Remove Breakpoint  F9" : "Add Breakpoint  F9", ImVec2(0.0f, 25.0f))) {
+                if (hasBreakpoint) {
+                    for (size_t i = 0; i < dbg.breakpoints.size(); ++i) {
+                        const auto& bp = dbg.breakpoints[i];
+                        if (bp.line == dbg.pausedLine && sameScriptFile(bp.script, dbg.pausedScript)) {
+                            dbg.breakpoints.erase(dbg.breakpoints.begin() + static_cast<std::ptrdiff_t>(i));
+                            break;
+                        }
+                    }
+                    editor.statusMessage = "Breakpoint removed at " + dbg.pausedScript + ":" + std::to_string(dbg.pausedLine);
+                } else {
+                    dbg.breakpoints.push_back(ScriptBreakpoint{dbg.pausedScript, dbg.pausedLine, true, false});
+                    editor.statusMessage = "Breakpoint added at " + dbg.pausedScript + ":" + std::to_string(dbg.pausedLine);
+                }
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Toggle a breakpoint at the paused line (F9)");
+        }
+    } else {
+        drawAction("Pause  F6", "Request a pause on the next executed script instruction", editor.isPlaying && dbg.active, false, [&] { dbg.requestPause = true; });
+        if (editor.isPlaying && dbg.active) {
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(kTextMuted, "Set breakpoints below; F9 while paused toggles the paused line.");
+        }
+    }
+
+    // --- Body: 4 resizable columns ---
+    const float bodyH = std::max(110.0f, ImGui::GetContentRegionAvail().y - 4.0f);
+    const float colH = std::max(60.0f, bodyH - 32.0f);
+    ImGuiTableFlags tableFlags = ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV;
+    if (ImGui::BeginTable("##DebuggerColumns", 4, tableFlags, ImVec2(0.0f, bodyH))) {
+        ImGui::TableSetupColumn("Breakpoints", ImGuiTableColumnFlags_WidthStretch, 0.29f);
+        ImGui::TableSetupColumn("Call Stack", ImGuiTableColumnFlags_WidthStretch, 0.22f);
+        ImGui::TableSetupColumn("Variables", ImGuiTableColumnFlags_WidthStretch, 0.27f);
+        ImGui::TableSetupColumn("Errors & Scripts", ImGuiTableColumnFlags_WidthStretch, 0.22f);
+        ImGui::TableHeadersRow();
+
+        // Column 1: Breakpoints editor + list
+        ImGui::TableNextColumn();
+        if (ImGui::BeginChild("##DbgColBreakpoints", ImVec2(0.0f, colH), false)) {
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::InputTextWithHint("##BpScript", "Script path or file name (e.g. spin.luau)",
+                debugBreakpointScriptBuf_.data(), debugBreakpointScriptBuf_.size());
+            ImGui::SetNextItemWidth(std::max(60.0f, ImGui::GetContentRegionAvail().x - 72.0f));
+            if (ImGui::InputInt("##BpLine", &debugBreakpointLine_, 0, 0)) {
+                debugBreakpointLine_ = std::max(1, debugBreakpointLine_);
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Line number (1-based)");
+            ImGui::SameLine();
+            if (ImGui::Button("Add", ImVec2(56.0f, 0.0f))) {
+                const std::string script = normalizeScriptPath(debugBreakpointScriptBuf_.data());
+                const int line = std::max(1, debugBreakpointLine_);
+                if (!script.empty()) {
+                    bool exists = false;
+                    for (auto& bp : dbg.breakpoints) {
+                        if (bp.line == line && sameScriptFile(bp.script, script)) {
+                            bp.enabled = true;
+                            exists = true;
+                            break;
+                        }
+                    }
+                    if (!exists) dbg.breakpoints.push_back(ScriptBreakpoint{script, line, true, false});
+                    editor.statusMessage = "Breakpoint set: " + script + ":" + std::to_string(line);
+                }
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add breakpoint to the list");
+            ImGui::Spacing();
+            if (ImGui::BeginChild("##BpList", ImVec2(0.0f, 0.0f), kChildBorder)) {
+                if (dbg.breakpoints.empty()) {
+                    ImGui::TextColored(kTextMuted, "No breakpoints.\nEnter a script and line above, or press F9 while paused.");
+                } else {
+                    for (size_t i = 0; i < dbg.breakpoints.size(); ) {
+                        ImGui::PushID(static_cast<int>(i));
+                        auto& bp = dbg.breakpoints[i];
+                        ImGui::Checkbox("##BpEnabled", &bp.enabled);
+                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Enable / disable breakpoint");
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("x")) {
+                            dbg.breakpoints.erase(dbg.breakpoints.begin() + static_cast<std::ptrdiff_t>(i));
+                            ImGui::PopID();
+                            continue;
+                        }
+                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Remove breakpoint");
+                        ImGui::SameLine();
+                        const char* tag = !bp.enabled ? "off" : (bp.verified ? "ok" : "?");
+                        const ImVec4 tagCol = !bp.enabled ? kTextMuted : (bp.verified ? kColorGreen : kAccentAmber);
+                        ImGui::TextColored(tagCol, "[%s]", tag);
+                        ImGui::SameLine();
+                        const std::string label = bp.script + ":" + std::to_string(bp.line);
+                        if (ImGui::Selectable(label.c_str(), false)) {
+                            copyToBuffer(debugBreakpointScriptBuf_.data(), debugBreakpointScriptBuf_.size(), bp.script);
+                            debugBreakpointLine_ = bp.line;
+                        }
+                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\nClick to edit script and line.", label.c_str());
+                        ImGui::PopID();
+                        ++i;
+                    }
+                }
+            }
+            ImGui::EndChild();
+        }
+        ImGui::EndChild();
+
+        // Column 2: Call stack
+        ImGui::TableNextColumn();
+        if (ImGui::BeginChild("##DbgColStack", ImVec2(0.0f, colH), false)) {
+            if (!paused || dbg.callStack.empty()) {
+                ImGui::TextColored(kTextMuted, "%s", paused ? "No Lua frames." : "Not paused.");
+            } else {
+                debugSelectedFrame_ = std::clamp(debugSelectedFrame_, 0, static_cast<int>(dbg.callStack.size()) - 1);
+                for (int i = 0; i < static_cast<int>(dbg.callStack.size()); ++i) {
+                    const auto& frame = dbg.callStack[static_cast<size_t>(i)];
+                    ImGui::PushID(i);
+                    const std::string file = fs::path(frame.script).filename().string();
+                    const std::string funcName = frame.function.empty() ? std::string("<chunk>") : frame.function;
+                    const std::string fileLabel = file.empty() ? std::string("<native>") : file;
+                    const std::string label = funcName + "()  " + fileLabel + ":" + std::to_string(frame.line);
+                    if (ImGui::Selectable(label.c_str(), i == debugSelectedFrame_, ImGuiSelectableFlags_SpanAvailWidth)) {
+                        debugSelectedFrame_ = i;
+                    }
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("%s()\n%s:%d%s", funcName.c_str(), frame.script.c_str(), frame.line, frame.isNative ? " (native)" : "");
+                    }
+                    ImGui::PopID();
+                }
+            }
+        }
+        ImGui::EndChild();
+
+        // Column 3: Locals & upvalues for selected frame
+        ImGui::TableNextColumn();
+        if (ImGui::BeginChild("##DbgColVars", ImVec2(0.0f, colH), false)) {
+            if (!paused || dbg.callStack.empty()) {
+                ImGui::TextColored(kTextMuted, "No paused frame.");
+            } else {
+                debugSelectedFrame_ = std::clamp(debugSelectedFrame_, 0, static_cast<int>(dbg.callStack.size()) - 1);
+                const auto& frame = dbg.callStack[static_cast<size_t>(debugSelectedFrame_)];
+                ImGui::TextColored(kTextMuted, "%s  |  %s:%d",
+                    frame.function.empty() ? "<chunk>" : frame.function.c_str(),
+                    fs::path(frame.script).filename().string().c_str(), frame.line);
+                auto drawValues = [](const char* title, const std::vector<ScriptDebugValue>& values) {
+                    ImGui::Spacing();
+                    ImGui::TextColored(kColorBlue, "%s (%zu)", title, values.size());
+                    if (values.empty()) {
+                        ImGui::TextColored(kTextMuted, "  (none)");
+                        return;
+                    }
+                    for (size_t i = 0; i < values.size(); ++i) {
+                        const auto& v = values[i];
+                        ImGui::PushID(static_cast<int>(i));
+                        ImGui::TextColored(kAccentAmberHi, "  %s", v.name.c_str());
+                        ImGui::SameLine();
+                        if (!v.type.empty()) {
+                            ImGui::TextColored(kTextMuted, "(%s)", v.type.c_str());
+                            ImGui::SameLine();
+                        }
+                        ImGui::TextUnformatted(v.value.c_str());
+                        ImGui::PopID();
+                    }
+                };
+                drawValues("Locals", frame.locals);
+                drawValues("Upvalues", frame.upvalues);
+            }
+        }
+        ImGui::EndChild();
+
+        // Column 4: Runtime errors + loaded scripts
+        ImGui::TableNextColumn();
+        if (ImGui::BeginChild("##DbgColErrors", ImVec2(0.0f, colH), false)) {
+            const float innerH = ImGui::GetContentRegionAvail().y;
+            const float errH = std::max(48.0f, innerH * 0.42f);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(kColorRed, "Runtime Errors (%zu)", dbg.errors.size());
+            ImGui::SameLine();
+            ImGui::BeginDisabled(dbg.errors.empty());
+            if (ImGui::SmallButton("Clear")) dbg.requestClearErrors = true;
+            ImGui::EndDisabled();
+            if (ImGui::BeginChild("##DbgErrList", ImVec2(0.0f, errH), kChildBorder)) {
+                if (dbg.errors.empty()) {
+                    ImGui::TextColored(kTextMuted, "No script errors.");
+                } else {
+                    for (size_t i = 0; i < dbg.errors.size(); ++i) {
+                        const auto& err = dbg.errors[i];
+                        ImGui::PushID(static_cast<int>(i));
+                        const std::string loc = (err.script.empty() ? std::string("<script>") : fs::path(err.script).filename().string()) +
+                            ":" + std::to_string(err.line);
+                        ImGui::TextColored(kAccentAmber, "%s", loc.c_str());
+                        if (!err.function.empty()) {
+                            ImGui::SameLine();
+                            ImGui::TextColored(kTextMuted, "in %s()", err.function.c_str());
+                        }
+                        ImGui::PushStyleColor(ImGuiCol_Text, kColorRed);
+                        ImGui::TextWrapped("%s", err.message.c_str());
+                        ImGui::PopStyleColor();
+                        if (i + 1 < dbg.errors.size()) ImGui::Separator();
+                        ImGui::PopID();
+                    }
+                }
+            }
+            ImGui::EndChild();
+            ImGui::Spacing();
+            ImGui::TextColored(kAccentAmber, "Loaded Scripts (%zu)", dbg.loadedScripts.size());
+            if (ImGui::BeginChild("##DbgScriptList", ImVec2(0.0f, 0.0f), kChildBorder)) {
+                if (dbg.loadedScripts.empty()) {
+                    ImGui::TextColored(kTextMuted, "No scripts loaded.");
+                } else {
+                    for (size_t i = 0; i < dbg.loadedScripts.size(); ++i) {
+                        const auto& script = dbg.loadedScripts[i];
+                        ImGui::PushID(static_cast<int>(i) + 10000);
+                        if (ImGui::Selectable(script.c_str(), false, ImGuiSelectableFlags_SpanAvailWidth)) {
+                            copyToBuffer(debugBreakpointScriptBuf_.data(), debugBreakpointScriptBuf_.size(), script);
+                        }
+                        if (ImGui::IsItemHovered()) {
+                            ImGui::SetTooltip("%s\nClick to use in the breakpoint editor.", script.c_str());
+                        }
+                        ImGui::PopID();
+                    }
+                }
+            }
+            ImGui::EndChild();
+        }
+        ImGui::EndChild();
+
+        ImGui::EndTable();
+    }
+    ImGui::End();
+}
+
+// -----------------------------------------------------------------------------
 // Modals & Popups
 // -----------------------------------------------------------------------------
 void EditorUI::drawPopupsAndModals(Registry& registry, EditorState& editor) {
@@ -3451,6 +3939,13 @@ void EditorUI::drawPopupsAndModals(Registry& registry, EditorState& editor) {
         ImGui::Text("LMB                   Launch physics sphere");
         ImGui::Text("Esc                   Release cursor lock");
         ImGui::Text("F11                   Toggle borderless fullscreen");
+        drawSectionHeader("SCRIPT DEBUGGER");
+        ImGui::Text("F6                    Pause scripts / Continue when paused");
+        ImGui::Text("F7                    Step Into");
+        ImGui::Text("F8                    Step Over");
+        ImGui::Text("Shift+F8              Step Out");
+        ImGui::Text("F9                    Toggle breakpoint at paused line");
+        ImGui::Text("Panel                 View -> Script Debugger (breakpoints, stack, locals)");
         ImGui::Spacing();
         if (ImGui::Button("Close", ImVec2(100.0f, 0.0f))) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();

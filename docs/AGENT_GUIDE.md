@@ -18,7 +18,7 @@ High-signal reference for AI coding agents building scenes, scripts, assets, sta
 | `assets/scripts/` | Hot-reloaded `.luau` scripts (`brazier_flicker.luau`, `rotating_relic.luau`, `floating_orb.luau`, `sun_cycle.luau`) |
 | `assets/scenes/` | Serialized `.json` scenes validated against `docs/scene.schema.json` |
 | `tools/` | Pure-stdlib Python 3 `helios_cli.py` and MCP stdio server `helios_mcp.py` |
-| `scripts/` | PowerShell helpers: `setup_env.ps1`, `build.ps1`, `check_disk.ps1` |
+| `scripts/` | PowerShell helpers: `install.ps1`, `install_agents.ps1`, `setup_env.ps1`, `build.ps1`, `check_disk.ps1`, `export_game.ps1` |
 | `tests/` | Automated verification (`verify.ps1`), screenshots, reports |
 
 ---
@@ -36,10 +36,10 @@ High-signal reference for AI coding agents building scenes, scripts, assets, sta
 
 ## 3. Recommended Agent Workflow (Build -> Validate -> Capture -> Inspect)
 
-1. **Preflight:** `python tools/helios_cli.py doctor --pretty`
+1. **Preflight:** `python tools/helios_cli.py doctor --pretty` (missing prerequisites? run `.\scripts\install.ps1 -DryRun` then `.\scripts\install.ps1 -Yes`; local agent configs: `.\scripts\install_agents.ps1`)
 2. **Discover assets:** `python tools/helios_cli.py assets` (or `helios_engine.exe --list-assets out.json`)
 3. **Create / edit scene & scripts:** Use `helios_cli.py scene ...` / `script ...` (or edit JSON matching `docs/scene.schema.json` and `.luau` files under `assets/scripts/`). Create scripts from verified templates (`script create <path> --template spin`), inline source (`--content "..."`), or a file (`--content-file src.luau`), then attach with `script attach <scene> --entity <name-or-id> --script <path>` (or MCP `helios_script_create` / `helios_script_attach`).
-4. **Validate headlessly (no GPU window, `< 1s`):** `helios_engine.exe --validate-scene assets/scenes/my_scene.json`
+4. **Validate headlessly (no GPU window, `< 1s`):** `helios_engine.exe --validate-scene assets/scenes/my_scene.json`; without a compiled binary, use offline structural lint `python tools/helios_cli.py scene lint assets/scenes/my_scene.json` (MCP: `helios_scene_lint`). Lint checks JSON shape, IDs, parents/cycles, transforms, components, scripts, and `RenderSettings`, and returns `errors[]`, `warnings[]`, `missingScripts[]`.
 5. **Rebuild (if C++/GLSL changed):** `python tools/helios_cli.py build --config Release` (or `engine\scripts\build.ps1`)
 6. **Render & benchmark on GPU:** `helios_engine.exe --scene assets/scenes/my_scene.json --frames 90 --res 1920x1080 --screenshot tests/out.png --json-report tests/out.json`
 7. **Visually inspect PNG** with your image reader and verify JSON metrics (`validationErrors == 0`, `errorCount == 0`, strong FPS, clean framing).
@@ -110,7 +110,14 @@ Supported commands (`--batch-commands` JSON array items or `cmd.json`):
 | `set_terrain` | `id`/`name` + terrain params (`resolution`, `worldSize`, `maxHeight`, `seed`, `uvTiling`) |
 | `playtest_audit` | Runs floating-prop/NaN/missing-asset/clipping/perf checks -> `{passed, issues[]}` |
 | `get_hud_items` | Returns current Luau `HudItem[]` drawlist |
-| `quit` | — |
+| `debug_state` | Returns script debugger snapshot: `active`, `paused`, paused script/function/line, `breakpoints`, `callStack` (frames with `locals`/`upvalues`), `errors`, `breakpointHits`, `statusText` |
+| `debug_set_breakpoints` | `breakpoints: [{script, line, enabled?}]` (replaces list; `script` matches basename or relative path) |
+| `debug_add_breakpoint` | `script`, `line`, optional `enabled` |
+| `debug_clear_breakpoints` | - |
+| `debug_pause` / `debug_continue` / `debug_abort` | Pause running scripts at the next instruction, continue until next breakpoint, or abort the paused debugger frame work |
+| `debug_step` | `mode: "into" \| "over" \| "out"` (alias `stepMode`) |
+| `debug_clear_errors` | Clear captured debugger runtime errors |
+| `quit` | - |
 
 ---
 
@@ -208,6 +215,14 @@ python tools/helios_cli.py script attach assets/scenes/my_scene.json --entity He
 python tools/helios_cli.py script list
 ```
 `helios_script_create` (with optional `content`) and `helios_script_attach` provide the same behavior through MCP.
+
+**Offline scene lint (no binary/GPU):**
+```powershell
+python tools/helios_cli.py scene lint assets/scenes/my_scene.json
+```
+Returns `{ok, valid, offline, path, entityCount, errors[], warnings[], missingScripts[]}`. Use `scene validate` when the compiled binary is available for full asset-table validation; use `scene lint` in offline environments or as a fast pre-check. MCP: `helios_scene_lint`.
+
+**Script debugger:** The editor's `Script Debugger` panel (`View -> Script Debugger`) and `debug_*` batch/IPC commands use Luau debug hooks to pause scripts at breakpoints or on request. While paused, the engine freezes play-mode physics/script stepping, reports the paused entity/script/function/line, call stack, and per-frame locals/upvalues, and lets you step into/over/out, continue, abort, or toggle a breakpoint at the paused line. Shortcuts: `F6` Pause/Continue, `F7` Step Into, `F8` Step Over, `Shift+F8` Step Out, `F9` toggle breakpoint at paused line. See `tests/test_debugger.py` for a deterministic runtime example.
 
 **Lifecycle callbacks:**
 ```lua

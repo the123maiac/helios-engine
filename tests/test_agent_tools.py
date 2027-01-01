@@ -184,6 +184,213 @@ def test_cli_script_content_and_attach(tmp: Path) -> None:
     record("cli script list", ok, f"count={(d or {}).get('count') if isinstance(d, dict) else None}")
 
 
+def test_cli_scene_lint(tmp: Path) -> None:
+    for rel in ("assets/scenes/blank_starter.json", "assets/scenes/temple_courtyard.json", "assets/scenes/valley_demo.json"):
+        p, d = run_cli("scene", "lint", rel)
+        ok = (
+            p.returncode == 0
+            and isinstance(d, dict)
+            and d.get("ok") is True
+            and d.get("valid") is True
+            and d.get("offline") is True
+            and d.get("errors") == []
+        )
+        record(f"cli scene lint shipped scene {rel}", ok, f"rc={p.returncode}, errors={(d or {}).get('errors') if isinstance(d, dict) else d}")
+
+    bad = tmp / "bad_scene.json"
+    bad.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "unknownTop": 1,
+                "renderSettings": {
+                    "timeOfDay": 25.0,
+                    "renderScale": 2.0,
+                    "sunIntensity": 1.5,
+                    "unknownSetting": 1,
+                },
+                "entities": [
+                    {
+                        "id": 1,
+                        "name": "Broken",
+                        "parent": 99,
+                        "transform": {"position": [0, 0, "oops"], "scale": [1, 0, 1]},
+                        "meshRenderer": {"meshName": "Cube", "albedoTint": [1, 1, 1]},
+                        "script": {"scriptPath": "assets/scripts/does_not_exist.luau"},
+                        "rigidBody": {"type": "dynamic", "mass": 0},
+                        "collider": {"type": "hexagon"},
+                        "light": {"type": "beam", "intensity": -5},
+                        "audioSource": {"clipName": "not_a_clip"},
+                    },
+                    {"id": 1, "name": "DuplicateId", "rigidBody": {"type": "bogus"}},
+                    {"id": 3, "name": "CycleA", "parent": 4},
+                    {"id": 4, "name": "CycleB", "parent": 3},
+                ],
+            },
+            allow_nan=True,
+        ),
+        encoding="utf-8",
+    )
+    p, d = run_cli("scene", "lint", str(bad))
+    errors = (d or {}).get("errors", []) if isinstance(d, dict) else []
+    warnings = (d or {}).get("warnings", []) if isinstance(d, dict) else []
+    missing_scripts = (d or {}).get("missingScripts", []) if isinstance(d, dict) else []
+    def has_error(fragment: str) -> bool:
+        return any(fragment in e for e in errors)
+    ok_errors = all(
+        has_error(fragment)
+        for fragment in (
+            "duplicate entity id 1",
+            "missing parent id 99",
+            "Hierarchy cycle",
+            "must be > 0",
+            "missing script",
+            "dynamic rigidBody mass must be > 0",
+            "invalid rigidBody.type",
+            "invalid collider.type",
+            "invalid light.type",
+            "invalid light intensity",
+        )
+    )
+    ok = (
+        p.returncode != 0
+        and isinstance(d, dict)
+        and d.get("ok") is False
+        and d.get("valid") is False
+        and ok_errors
+        and "assets/scripts/does_not_exist.luau" in missing_scripts
+        and any("Unknown top-level key 'unknownTop'" in w for w in warnings)
+        and any("timeOfDay outside [0, 24]" in w for w in warnings)
+        and any("renderScale outside [0.5, 1.0]" in w for w in warnings)
+        and any("unknown audio clip 'not_a_clip'" in w for w in warnings)
+    )
+    record(
+        "cli scene lint reports structural errors and warnings offline",
+        ok,
+        f"rc={p.returncode}, errors={len(errors)}, warnings={len(warnings)}",
+    )
+
+    nan_scene = tmp / "nan_scene.json"
+    nan_scene.write_text(
+        json.dumps({
+            "version": 1,
+            "renderSettings": {"sunIntensity": float("nan")},
+            "entities": [],
+        }, allow_nan=True),
+        encoding="utf-8",
+    )
+    p_nan, d_nan = run_cli("scene", "lint", str(nan_scene))
+    nan_errors = (d_nan or {}).get("errors", []) if isinstance(d_nan, dict) else []
+    record(
+        "cli scene lint rejects non-standard NaN JSON",
+        p_nan.returncode != 0
+        and isinstance(d_nan, dict)
+        and d_nan.get("ok") is False
+        and any("Non-standard JSON constant" in e for e in nan_errors),
+        f"rc={p_nan.returncode}, errors={nan_errors[:1]}",
+    )
+
+    missing = tmp / "nope.json"
+    p, d = run_cli("scene", "lint", str(missing))
+    ok = p.returncode != 0 and isinstance(d, dict) and d.get("ok") is False and d.get("errors")
+    record("cli scene lint missing file fails cleanly", ok, f"rc={p.returncode}")
+
+
+def test_installers(tmp: Path) -> None:
+    ps = shutil.which("powershell.exe") or shutil.which("pwsh") or shutil.which("powershell")
+    if not ps:
+        record("install scripts (PowerShell unavailable)", True, "skipped: PowerShell not found")
+        return
+
+    p = run_cmd([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ENGINE_DIR / "scripts" / "install.ps1"), "-DryRun"])
+    ok = (
+        p.returncode == 0
+        and "[Helios Install]" in p.stdout
+        and "Dry run complete" in p.stdout
+    )
+    record("scripts/install.ps1 -DryRun", ok, f"rc={p.returncode}")
+
+    out_dir = tmp / "agent-configs"
+    args = [
+        ps, "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", str(ENGINE_DIR / "scripts" / "install_agents.ps1"),
+        "-OutDir", str(out_dir), "-Force", "-Json",
+    ]
+    p = run_cmd(args, timeout=90)
+    try:
+        data = json.loads(p.stdout)
+    except Exception as exc:
+        record("scripts/install_agents.ps1 -Json", False, f"rc={p.returncode}, non-JSON stdout: {exc}, stderr={p.stderr[:200]!r}")
+        return
+    files = {Path(f["path"]).name: Path(f["path"]) for f in data.get("files", [])}
+    expected_files = {
+        "mcp.json", "claude_mcp.json", "hermes_mcp.json", "opencode.json",
+        "codex_config.toml", "muse_agent.md", "claude_mcp_add.txt", "README.md",
+    }
+    ok = (
+        p.returncode == 0
+        and data.get("ok") is True
+        and data.get("checks", {}).get("cliStatus") is True
+        and data.get("checks", {}).get("mcpHandshake") is True
+        and expected_files <= set(files)
+        and all(path.exists() for path in files.values())
+    )
+    record("scripts/install_agents.ps1 generates and self-tests configs", ok, f"rc={p.returncode}, files={len(files)}")
+
+    mcp_ok = opencode_ok = toml_ok = muse_ok = False
+    if "mcp.json" in files:
+        try:
+            mcp = json.loads(files["mcp.json"].read_text(encoding="utf-8"))
+            helios = mcp["mcpServers"]["helios"]
+            mcp_ok = (
+                Path(helios["args"][-1]).name == "helios_mcp.py"
+                and Path(helios["args"][-1]).exists()
+                and Path(helios["cwd"]).resolve() == ENGINE_DIR.resolve()
+                and "<path-to-helios-engine>" not in files["mcp.json"].read_text(encoding="utf-8")
+            )
+        except Exception:
+            mcp_ok = False
+    record("generated mcp.json has absolute checkout paths", mcp_ok, str(files.get("mcp.json", "")))
+
+    if "opencode.json" in files:
+        try:
+            oc = json.loads(files["opencode.json"].read_text(encoding="utf-8"))
+            cmd = oc["mcp"]["helios"]["command"]
+            opencode_ok = isinstance(cmd, list) and cmd[-1].endswith("tools/helios_mcp.py") and "<path-to-helios-engine>" not in json.dumps(oc)
+        except Exception:
+            opencode_ok = False
+    record("generated opencode.json is valid and absolute", opencode_ok, str(files.get("opencode.json", "")))
+
+    if "codex_config.toml" in files:
+        try:
+            cfg = tomllib.loads(files["codex_config.toml"].read_text(encoding="utf-8"))
+            srv = cfg["mcp_servers"]["helios"]
+            toml_ok = Path(srv["args"][-1]).name == "helios_mcp.py" and Path(srv["args"][-1]).exists() and Path(srv["cwd"]).resolve() == ENGINE_DIR.resolve()
+        except Exception:
+            toml_ok = False
+    record("generated codex_config.toml is valid TOML", toml_ok, str(files.get("codex_config.toml", "")))
+
+    if "muse_agent.md" in files:
+        text = files["muse_agent.md"].read_text(encoding="utf-8")
+        muse_ok = "<path-to-helios-engine>" not in text and str(ENGINE_DIR) in text
+    record("generated muse_agent.md has checkout paths filled in", muse_ok, str(files.get("muse_agent.md", "")))
+
+    if ps and out_dir.exists():
+        # Second run without -Force should detect identical content as unchanged.
+        p2 = run_cmd([
+            ps, "-NoProfile", "-ExecutionPolicy", "Bypass",
+            "-File", str(ENGINE_DIR / "scripts" / "install_agents.ps1"),
+            "-OutDir", str(out_dir), "-Json",
+        ], timeout=90)
+        try:
+            data2 = json.loads(p2.stdout)
+            statuses = {f["status"] for f in data2.get("files", [])}
+            unchanged_ok = p2.returncode == 0 and data2.get("ok") is True and statuses == {"unchanged"}
+        except Exception:
+            unchanged_ok = False
+        record("scripts/install_agents.ps1 is idempotent", unchanged_ok, f"rc={p2.returncode}")
+
+
 def test_mcp_offline(tmp: Path) -> None:
     scene = tmp / "mcp_scene.json"
     script = tmp / "mcp_script.luau"
@@ -200,6 +407,7 @@ def test_mcp_offline(tmp: Path) -> None:
         {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "helios_script_list", "arguments": {"dir": str(tmp)}}},
         {"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "helios_list_prefabs", "arguments": {}}},
         {"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "helios_live_state", "arguments": {}}},
+        {"jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {"name": "helios_scene_lint", "arguments": {"path": str(scene)}}},
     ]
     payload = "\n".join(json.dumps(r) for r in requests) + "\n"
     p = subprocess.run(
@@ -227,12 +435,12 @@ def test_mcp_offline(tmp: Path) -> None:
     tools = msgs[3]["result"]["tools"]
     tool_names = {t["name"] for t in tools}
     required = {
-        "helios_doctor", "helios_script_create", "helios_script_attach",
+        "helios_doctor", "helios_scene_lint", "helios_script_create", "helios_script_attach",
         "helios_generate_terrain", "helios_playtest_audit", "helios_export_game",
     }
     record(
-        "mcp tools/list exposes 30 tools including helios_script_attach",
-        len(tool_names) == 30 and required <= tool_names,
+        "mcp tools/list exposes 31 tools including helios_scene_lint and helios_script_attach",
+        len(tool_names) == 31 and required <= tool_names,
         f"count={len(tool_names)}",
     )
 
@@ -277,6 +485,10 @@ def test_mcp_offline(tmp: Path) -> None:
     ok = isinstance(lstate, dict) and lstate.get("running") is False
     record("mcp helios_live_state offline", ok, f"running={(lstate or {}).get('running') if isinstance(lstate, dict) else None}")
 
+    linted = call_data(12)
+    ok = isinstance(linted, dict) and linted.get("ok") is True and linted.get("offline") is True and linted.get("valid") is True
+    record("mcp helios_scene_lint", ok, f"errors={(linted or {}).get('errors') if isinstance(linted, dict) else None}")
+
 
 def test_docs_and_configs() -> None:
     json_files = [
@@ -304,18 +516,37 @@ def test_docs_and_configs() -> None:
         "tools_configs/hermes_mcp.json",
         "tools_configs/muse_agent.md",
         "tests/run_v3_checks.py",
+        "scripts/install.ps1",
+        "scripts/install_agents.ps1",
+        "ROADMAP.md",
     ):
         text = (ENGINE_DIR / rel).read_text(encoding="utf-8")
-        ok = "zecha" not in text and "breach thing" not in text
+        ok = "zecha" not in text and "breach thing" not in text and "C:\\Users\\terps" not in text and "C:/Users/terps" not in text
         record(f"no hardcoded machine path in {rel}", ok, "portable")
 
+    roadmap = (ENGINE_DIR / "ROADMAP.md").read_text(encoding="utf-8")
+    roadmap_needles = ["v3.1", "helios_scene_lint", "scene lint", "install.ps1", "install_agents.ps1", "AI Agent Tooling Track"]
+    missing = [n for n in roadmap_needles if n not in roadmap]
+    record("ROADMAP.md covers engine + agent tooling milestones", not missing, f"missing={missing}" if missing else "ok")
+    for rel in ("README.md", "AGENTS.md", "CLAUDE.md"):
+        text = (ENGINE_DIR / rel).read_text(encoding="utf-8")
+        record(f"ROADMAP.md linked from {rel}", "ROADMAP.md" in text, "linked")
+
+    for rel in ("docs/EDITOR_ASSISTANT_PLAN.md", "docs/BEGINNERS_GUIDE_PLAN.md"):
+        path = ENGINE_DIR / rel
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        record(f"plan doc exists {rel}", len(text) > 400, f"{len(text)} chars")
+        readme = (ENGINE_DIR / "README.md").read_text(encoding="utf-8")
+        record(f"README links {rel}", rel in readme, "linked")
+
     doc_expectations = {
-        "AGENTS.md": ["30 tools", "helios_script_attach", "--content"],
-        "CLAUDE.md": ["30 tools", "helios_script_attach"],
-        "README.md": ["30 tools"],
-        ".agents/skills/helios-engine/SKILL.md": ["30", "helios_script_attach"],
-        "tools_configs/muse_agent.md": ["30 tools", "helios_script_attach", "--content"],
-        "docs/AGENT_GUIDE.md": ["--content", "script attach"],
+        "AGENTS.md": ["31 tools", "helios_scene_lint", "scene lint", "helios_script_attach", "--content", "install.ps1", "install_agents.ps1", "ROADMAP.md"],
+        "CLAUDE.md": ["31 tools", "helios_scene_lint", "scene lint", "helios_script_attach", "install.ps1", "install_agents.ps1", "ROADMAP.md"],
+        "README.md": ["31 tools", "helios_scene_lint", "scene lint", "install.ps1", "install_agents.ps1", "ROADMAP.md"],
+        ".agents/skills/helios-engine/SKILL.md": ["31", "helios_script_attach", "helios_scene_lint", "scene lint", "install.ps1", "install_agents.ps1"],
+        "tools_configs/muse_agent.md": ["31 tools", "helios_script_attach", "helios_scene_lint", "--content", "scene lint"],
+        "docs/AGENT_GUIDE.md": ["--content", "script attach", "scene lint", "helios_scene_lint", "install.ps1", "install_agents.ps1"],
+        "docs/AGENT_SETUP.md": ["install.ps1", "install_agents.ps1", "helios_scene_lint", ".helios/agent-configs"],
     }
     for rel, needles in doc_expectations.items():
         text = (ENGINE_DIR / rel).read_text(encoding="utf-8")
@@ -431,7 +662,9 @@ def main() -> int:
         for sub in ("scene", "scripts", "mcp"):
             (tmp / sub).mkdir(parents=True, exist_ok=True)
         test_cli_scene_workflow(tmp / "scene")
+        test_cli_scene_lint(tmp / "scene")
         test_cli_script_content_and_attach(tmp / "scripts")
+        test_installers(tmp)
         test_mcp_offline(tmp / "mcp")
         test_open_world(tmp)
         test_offline_scene_validation(tmp / "scene")

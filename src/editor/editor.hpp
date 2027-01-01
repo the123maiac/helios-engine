@@ -65,6 +65,7 @@ private:
     void buildDefaultLayout(unsigned int dockspaceId, float width, float height);
     void drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderSettings& settings, EditorState& editor);
     void drawToolbar(Registry& registry, RenderSettings& settings, EditorState& editor, const FrameStats& stats);
+    void drawStatusBar(const EditorState& editor, const FrameStats& stats);
     void drawViewport(Registry& registry, AssetLibrary& assets, RenderSettings& settings, EditorState& editor, const FrameStats& stats);
     void drawFullscreenPlayOverlay(EditorState& editor, const FrameStats& stats);
     void drawSceneOutliner(Registry& registry, AssetLibrary& assets, EditorState& editor);
@@ -76,6 +77,7 @@ private:
     void drawSequencerPanel(Registry& registry, RenderSettings& settings, EditorState& editor);
     void drawProfilerPanel(const FrameStats& stats, const Registry& registry);
     void drawConsolePanel();
+    void drawDebuggerPanel(EditorState& editor);
     void drawPopupsAndModals(Registry& registry, EditorState& editor);
     void evaluateSequencer(Registry& registry, RenderSettings& settings);
 
@@ -99,6 +101,7 @@ private:
     bool showSequencer_ = true;
     bool showProfiler_ = true;
     bool showConsole_ = true;
+    bool showDebugger_ = true;
 
     // Popups / modals
     bool openSceneModal_ = false;
@@ -173,6 +176,11 @@ private:
     bool logShowError_ = true;
     bool logAutoScroll_ = true;
     size_t lastLogCount_ = 0;
+
+    // Script Debugger panel state
+    std::array<char, 260> debugBreakpointScriptBuf_{};
+    int debugBreakpointLine_ = 1;
+    int debugSelectedFrame_ = 0;
 
     // Viewport transient state
     bool gizmoActiveThisFrame_ = false;

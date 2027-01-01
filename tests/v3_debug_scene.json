@@ -1,0 +1,19 @@
+{
+  "engine": "Helios Engine",
+  "entities": [
+    {
+      "id": 1,
+      "name": "DebugProbe",
+      "script": {
+        "enabled": true,
+        "scriptPath": "tests/debug_probe.luau"
+      },
+      "transform": {
+        "position": [0.0, 0.0, 0.0],
+        "rotationDeg": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      }
+    }
+  ],
+  "renderSettings": {}
+}

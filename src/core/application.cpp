@@ -551,6 +551,11 @@ void Application::exitPlayMode() {
     if (physics_) {
         physics_->endPlay();
     }
+    if (scripting_) {
+        scripting_->debugAbort();
+        scripting_->debugCopyState(editor_.scriptDebugger);
+    }
+    wasDebugPaused_ = false;
     window_.setCursorLocked(false);
     editor_.cursorLocked = false;
     editor_.isPlaying = false;
@@ -1057,6 +1062,78 @@ void Application::handleShortcuts() {
     const bool ctrl = window_.isKeyDown(GLFW_KEY_LEFT_CONTROL) || window_.isKeyDown(GLFW_KEY_RIGHT_CONTROL);
     const bool shift = window_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || window_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
     const bool wantTextInput = ImGui::GetCurrentContext() && ImGui::GetIO().WantTextInput;
+    auto& dbg = editor_.scriptDebugger;
+
+    // Script debugger shortcuts: F6 pause/resume, F7 step into, F8 step over,
+    // Shift+F8 step out, F9 toggle breakpoint at the paused line.
+    if (scripting_ && !wantTextInput) {
+        if (window_.wasKeyPressed(GLFW_KEY_F6) && (editor_.isPlaying || scripting_->debugIsPaused())) {
+            if (scripting_->debugIsPaused()) dbg.requestContinue = true;
+            else dbg.requestPause = true;
+        }
+        if (window_.wasKeyPressed(GLFW_KEY_F7) && scripting_->debugIsPaused()) {
+            dbg.requestStepInto = true;
+        }
+        if (window_.wasKeyPressed(GLFW_KEY_F8) && scripting_->debugIsPaused()) {
+            if (shift) dbg.requestStepOut = true;
+            else dbg.requestStepOver = true;
+        }
+        if (window_.wasKeyPressed(GLFW_KEY_F9) && scripting_->debugIsPaused() && !dbg.pausedScript.empty() && dbg.pausedLine > 0) {
+            bool removed = false;
+            for (auto it = dbg.breakpoints.begin(); it != dbg.breakpoints.end(); ++it) {
+                if (it->script == dbg.pausedScript && it->line == dbg.pausedLine) {
+                    dbg.breakpoints.erase(it);
+                    removed = true;
+                    break;
+                }
+            }
+            if (!removed) {
+                dbg.breakpoints.push_back(ScriptBreakpoint{dbg.pausedScript, dbg.pausedLine, true, false});
+            }
+            editor_.statusMessage = removed
+                ? ("Breakpoint removed at " + dbg.pausedScript + ":" + std::to_string(dbg.pausedLine))
+                : ("Breakpoint added at " + dbg.pausedScript + ":" + std::to_string(dbg.pausedLine));
+        }
+    }
+
+    // Consume script debugger UI requests.
+    {
+        const bool reqAbort = dbg.requestAbort;
+        const bool reqPause = dbg.requestPause;
+        const bool reqContinue = dbg.requestContinue;
+        const bool reqStepInto = dbg.requestStepInto;
+        const bool reqStepOver = dbg.requestStepOver;
+        const bool reqStepOut = dbg.requestStepOut;
+        const bool reqClearErrors = dbg.requestClearErrors;
+        dbg.requestAbort = false;
+        dbg.requestPause = false;
+        dbg.requestContinue = false;
+        dbg.requestStepInto = false;
+        dbg.requestStepOver = false;
+        dbg.requestStepOut = false;
+        dbg.requestClearErrors = false;
+
+        if (scripting_) {
+            scripting_->debugSyncBreakpoints(dbg.breakpoints);
+            if (reqAbort) {
+                scripting_->debugAbort();
+                editor_.statusMessage = "Script debugger reset";
+            } else {
+                if (reqClearErrors) scripting_->debugClearErrors();
+                if (reqContinue) {
+                    scripting_->debugContinue();
+                } else if (reqStepInto) {
+                    scripting_->debugStepInto();
+                } else if (reqStepOver) {
+                    scripting_->debugStepOver();
+                } else if (reqStepOut) {
+                    scripting_->debugStepOut();
+                } else if (reqPause) {
+                    scripting_->debugPause();
+                }
+            }
+        }
+    }
     if (ctrl && window_.wasKeyPressed(GLFW_KEY_S) && !editor_.isPlaying) {
         saveScene(editor_.activeScenePath);
     }
@@ -1661,7 +1738,20 @@ int Application::run() {
         frameHudItems_.clear();
         if (scripting_ && (!editor_.isPlaying || !editor_.isPaused)) {
             scripting_->update(registry_, settings_, audio_.get(), dt, totalTime_);
+            scripting_->debugCopyState(editor_.scriptDebugger);
         }
+        const bool debugPaused = scripting_ && scripting_->debugIsPaused();
+        if (debugPaused && !wasDebugPaused_) {
+            if (!editor_.scriptDebugger.pausedScript.empty()) {
+                editor_.statusMessage = "Script debugger paused at " + editor_.scriptDebugger.pausedScript +
+                    (editor_.scriptDebugger.pausedLine > 0 ? ":" + std::to_string(editor_.scriptDebugger.pausedLine) : "");
+            } else {
+                editor_.statusMessage = "Script debugger paused";
+            }
+        } else if (!debugPaused && wasDebugPaused_) {
+            editor_.statusMessage = "Script debugger resumed";
+        }
+        wasDebugPaused_ = debugPaused;
 
         if (voxelWorld_ && voxelWorld_->isActive()) {
             const CameraState vcam = buildActiveCameraState();
@@ -1676,11 +1766,11 @@ int Application::run() {
             renderer_->setHudItems(frameHudItems_);
         }
 
-        if (!editor_.isPlaying || !editor_.isPaused) {
+        if ((!editor_.isPlaying || !editor_.isPaused) && !debugPaused) {
             updateAnimations(registry_, assets_, dt);
         }
 
-        if (physics_ && editor_.isPlaying && !editor_.isPaused) {
+        if (physics_ && editor_.isPlaying && !editor_.isPaused && !debugPaused) {
             physics_->setWaterLevel(settings_.waterLevel);
             physics_->step(registry_, dt);
         }

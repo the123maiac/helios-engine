@@ -7,8 +7,11 @@
 #include <lualib.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <unordered_set>
@@ -34,6 +37,90 @@ bool readTextFile(const std::string& path, std::string& out) {
     oss << ifs.rdbuf();
     out = oss.str();
     return true;
+}
+
+std::string formatLuaValue(lua_State* L, int idx) {
+    const int type = lua_type(L, idx);
+    char buf[96];
+    switch (type) {
+        case LUA_TNIL:
+            return "nil";
+        case LUA_TBOOLEAN:
+            return lua_toboolean(L, idx) ? "true" : "false";
+        case LUA_TNUMBER:
+            std::snprintf(buf, sizeof(buf), "%.6g", lua_tonumber(L, idx));
+            return buf;
+        case LUA_TVECTOR:
+            if (const auto* v = lua_tovector(L, idx)) {
+                std::snprintf(buf, sizeof(buf), "vector(%.3g, %.3g, %.3g)",
+                    static_cast<double>(v[0]), static_cast<double>(v[1]), static_cast<double>(v[2]));
+                return buf;
+            }
+            return "vector";
+        case LUA_TSTRING: {
+            size_t len = 0;
+            const char* s = lua_tolstring(L, idx, &len);
+            if (!s) return "\"\"";
+            constexpr size_t kMaxLen = 180;
+            const size_t n = std::min(len, kMaxLen);
+            std::string out;
+            out.reserve(n + 8);
+            out.push_back('"');
+            for (size_t i = 0; i < n; ++i) {
+                const char c = s[i];
+                if (c == '\n') out += "\\n";
+                else if (c == '\r') out += "\\r";
+                else if (c == '\t') out += "\\t";
+                else if (c == '"') out += "\\\"";
+                else if (c == '\\') out += "\\\\";
+                else if (static_cast<unsigned char>(c) < 0x20) {
+                    std::snprintf(buf, sizeof(buf), "\\x%02x", static_cast<unsigned char>(c));
+                    out += buf;
+                } else {
+                    out.push_back(c);
+                }
+            }
+            if (len > kMaxLen) out += "...";
+            out.push_back('"');
+            return out;
+        }
+        case LUA_TTABLE:
+            return "table";
+        case LUA_TFUNCTION:
+            return "function";
+        case LUA_TUSERDATA:
+            return "userdata";
+        case LUA_TTHREAD:
+            return "thread";
+        default: {
+            const char* tn = lua_typename(L, type);
+            return tn ? tn : "value";
+        }
+    }
+}
+
+ScriptDebugError parseErrorLocation(const std::string& raw, const std::string& function, EntityId entity) {
+    ScriptDebugError out;
+    out.message = raw;
+    out.function = function;
+    out.entity = entity;
+
+    // Luau errors look like "path/to/script.luau:12: message".
+    for (size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] != ':') continue;
+        size_t j = i + 1;
+        const size_t digitStart = j;
+        while (j < raw.size() && std::isdigit(static_cast<unsigned char>(raw[j]))) ++j;
+        if (j == digitStart || j >= raw.size() || raw[j] != ':') continue;
+        out.script = raw.substr(0, i);
+        out.line = std::atoi(raw.substr(digitStart, j - digitStart).c_str());
+        out.message = raw.substr(j + 1);
+        while (!out.message.empty() && (out.message.front() == ' ' || out.message.front() == '\t')) {
+            out.message.erase(out.message.begin());
+        }
+        break;
+    }
+    return out;
 }
 
 struct LuaTimerMirror {
@@ -525,19 +612,34 @@ bool ScriptingSystem::init() {
     luaL_openlibs(L_);
     registerBindings();
     luaL_sandbox(L_);
+
+    lua_Callbacks* cb = lua_callbacks(L_);
+    cb->userdata = this;
+    cb->debugbreak = &ScriptingSystem::onDebugBreak;
+    cb->debugstep = &ScriptingSystem::onDebugStep;
+    // The interrupt hook adds per-loop overhead, so it is only installed
+    // while a pause request is outstanding (see debugPause()).
+    cb->interrupt = nullptr;
+
     initialized_ = true;
-    HELIOS_INFO("Luau", "Luau scripting VM initialized (sandboxed, v3 API + hot-reload).");
+    HELIOS_INFO("Luau", "Luau scripting VM initialized (sandboxed, v3 API + hot-reload + debugger).");
     return true;
 }
 
 void ScriptingSystem::shutdown() {
     if (!initialized_) return;
+    abortDebugPause();
+    resetFrameWork();
     if (L_) {
         for (auto& tm : timers_) {
             if (tm.funcRef >= 0 && tm.thread) lua_unref(tm.thread, tm.funcRef);
         }
+        for (auto& tm : dueTimers_) {
+            if (tm.funcRef >= 0 && tm.thread) lua_unref(tm.thread, tm.funcRef);
+        }
     }
     timers_.clear();
+    dueTimers_.clear();
     collisions_.clear();
     for (auto& [id, inst] : instances_) releaseInstance(inst);
     instances_.clear();
@@ -545,11 +647,15 @@ void ScriptingSystem::shutdown() {
         lua_close(L_);
         L_ = nullptr;
     }
+    breakpoints_.clear();
+    errors_.clear();
+    pausedState_ = {};
+    breakpointHits_ = 0;
     initialized_ = false;
 }
 
 void ScriptingSystem::releaseInstance(ScriptInstance& inst) {
-    if (L_ && inst.threadRef >= 0) {
+    if (L_) {
         for (auto it = timers_.begin(); it != timers_.end();) {
             if (it->thread == inst.thread) {
                 if (it->funcRef >= 0) lua_unref(it->thread, it->funcRef);
@@ -558,8 +664,18 @@ void ScriptingSystem::releaseInstance(ScriptInstance& inst) {
                 ++it;
             }
         }
-        lua_unref(L_, inst.threadRef);
+        for (auto it = dueTimers_.begin(); it != dueTimers_.end();) {
+            if (it->thread == inst.thread) {
+                if (it->funcRef >= 0) lua_unref(it->thread, it->funcRef);
+                it = dueTimers_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        if (inst.chunkRef >= 0) lua_unref(L_, inst.chunkRef);
+        if (inst.threadRef >= 0) lua_unref(L_, inst.threadRef);
     }
+    inst.chunkRef = -1;
     inst.threadRef = -1;
     inst.thread = nullptr;
     inst.started = false;
@@ -593,6 +709,115 @@ std::string ScriptingSystem::resolveScriptPath(const std::string& path) const {
     return path;
 }
 
+std::string ScriptingSystem::sourceToScriptPath(const std::string& source) const {
+    std::string s = source;
+    if (!s.empty() && (s.front() == '@' || s.front() == '=')) s.erase(s.begin());
+    for (char& c : s) {
+        if (c == '\\') c = '/';
+    }
+    for (const auto& [id, inst] : instances_) {
+        std::string resolved = inst.resolvedPath;
+        for (char& c : resolved) {
+            if (c == '\\') c = '/';
+        }
+        std::string scriptPath = inst.scriptPath;
+        for (char& c : scriptPath) {
+            if (c == '\\') c = '/';
+        }
+        if (s == resolved || s == scriptPath) return scriptPath;
+    }
+    return s;
+}
+
+bool ScriptingSystem::breakpointMatches(const std::string& bpScript, const std::string& scriptPath, const std::string& resolvedPath) const {
+    auto norm = [](std::string s) {
+        for (char& c : s) {
+            if (c == '\\') c = '/';
+        }
+        return s;
+    };
+    const std::string bp = norm(bpScript);
+    const std::string sp = norm(scriptPath);
+    const std::string rp = norm(resolvedPath);
+    if (bp == sp || bp == rp) return true;
+    // Allow matching by file name for convenience when scripts live in subfolders.
+    auto base = [](const std::string& p) {
+        const size_t slash = p.find_last_of('/');
+        return slash == std::string::npos ? p : p.substr(slash + 1);
+    };
+    return !bp.empty() && bp.find('/') == std::string::npos && (bp == base(sp) || bp == base(rp));
+}
+
+bool ScriptingSystem::breakpointEnabledAt(const std::string& script, const std::string& resolvedPath, int line) const {
+    for (const auto& bp : breakpoints_) {
+        if (bp.enabled && bp.line == line && breakpointMatches(bp.script, script, resolvedPath)) return true;
+    }
+    return false;
+}
+
+int ScriptingSystem::applyBreakpointToInstance(const ScriptInstance& inst, int line, bool enabled) {
+    if (!L_ || inst.chunkRef < 0) return -1;
+    lua_getref(L_, inst.chunkRef);
+    const int target = lua_breakpoint(L_, -1, line, enabled ? 1 : 0);
+    lua_pop(L_, 1);
+    return target;
+}
+
+void ScriptingSystem::recordCompileError(EntityId entity, ScriptComponent* sc, const std::string& scriptPath,
+    const std::string& function, const std::string& rawError) {
+    if (sc) {
+        sc->errorState = true;
+        sc->lastError = rawError;
+    }
+    ScriptDebugError err = parseErrorLocation(rawError, function, entity);
+    err.script = sourceToScriptPath(err.script);
+    if (err.script.empty()) err.script = scriptPath;
+    errors_.push_back(std::move(err));
+    if (errors_.size() > 100) errors_.erase(errors_.begin());
+}
+
+void ScriptingSystem::recordCallError(const PendingCall& call, const std::string& rawError, bool markComponentFailed) {
+    auto instIt = instances_.find(call.entity);
+    std::string scriptPath;
+    if (instIt != instances_.end()) {
+        scriptPath = instIt->second.scriptPath;
+        if (markComponentFailed) instIt->second.failed = true;
+    }
+    if (markComponentFailed && ctx_.registry && ctx_.registry->isAlive(call.entity)) {
+        if (auto* comp = ctx_.registry->tryGet<ScriptComponent>(call.entity)) {
+            comp->errorState = true;
+            comp->lastError = rawError;
+        }
+    }
+
+    ScriptDebugError err = parseErrorLocation(rawError, call.function, call.entity);
+    err.script = sourceToScriptPath(err.script);
+    if (err.script.empty()) err.script = scriptPath;
+    errors_.push_back(std::move(err));
+    if (errors_.size() > 100) errors_.erase(errors_.begin());
+
+    switch (call.kind) {
+        case CallKind::Chunk:
+            HELIOS_ERROR("Luau", "Init error on entity {} ({}): {}", call.entity, scriptPath, rawError);
+            break;
+        case CallKind::OnStart:
+            HELIOS_ERROR("Luau", "onStart error on entity {} ({}): {}", call.entity, scriptPath, rawError);
+            break;
+        case CallKind::OnUpdate:
+            HELIOS_ERROR("Luau", "onUpdate error on entity {} ({}): {}", call.entity, scriptPath, rawError);
+            break;
+        case CallKind::OnCollision:
+            HELIOS_ERROR("Luau", "onCollision error on entity {}: {}", call.entity, rawError);
+            break;
+        case CallKind::Timer:
+            HELIOS_ERROR("Luau", "after() timer error on entity {}: {}", call.entity, rawError);
+            break;
+        default:
+            HELIOS_ERROR("Luau", "Script error on entity {}: {}", call.entity, rawError);
+            break;
+    }
+}
+
 bool ScriptingSystem::compileAndLoad(EntityId entity, ScriptComponent& sc, ScriptInstance& inst) {
     releaseInstance(inst);
     inst.scriptPath = sc.scriptPath;
@@ -600,22 +825,27 @@ bool ScriptingSystem::compileAndLoad(EntityId entity, ScriptComponent& sc, Scrip
 
     std::string source;
     if (!readTextFile(inst.resolvedPath, source)) {
-        sc.errorState = true;
-        sc.lastError = "Script file not found: " + sc.scriptPath;
+        const std::string err = "Script file not found: " + sc.scriptPath;
+        recordCompileError(entity, &sc, sc.scriptPath, "load", err);
         inst.failed = true;
-        HELIOS_ERROR("Luau", "Entity {} ({}): {}", entity, sc.scriptPath, sc.lastError);
+        HELIOS_ERROR("Luau", "Entity {} ({}): {}", entity, sc.scriptPath, err);
         return false;
     }
     std::error_code ec;
     inst.lastWriteTime = std::filesystem::last_write_time(inst.resolvedPath, ec);
 
     size_t bytecodeSize = 0;
-    char* bytecode = luau_compile(source.data(), source.size(), nullptr, &bytecodeSize);
+    lua_CompileOptions options{};
+    options.optimizationLevel = 1;
+    options.debugLevel = 2; // line info + local/upvalue names for the debugger
+    options.typeInfoLevel = 0;
+    options.coverageLevel = 0;
+    char* bytecode = luau_compile(source.data(), source.size(), &options, &bytecodeSize);
     if (!bytecode) {
-        sc.errorState = true;
-        sc.lastError = "luau_compile returned null bytecode";
+        const std::string err = "luau_compile returned null bytecode";
+        recordCompileError(entity, &sc, sc.scriptPath, "load", err);
         inst.failed = true;
-        HELIOS_ERROR("Luau", "Entity {} ({}): {}", entity, sc.scriptPath, sc.lastError);
+        HELIOS_ERROR("Luau", "Entity {} ({}): {}", entity, sc.scriptPath, err);
         return false;
     }
 
@@ -630,21 +860,23 @@ bool ScriptingSystem::compileAndLoad(EntityId entity, ScriptComponent& sc, Scrip
     std::free(bytecode);
     if (loadStatus != LUA_OK) {
         const char* err = lua_tostring(T, -1);
-        sc.errorState = true;
-        sc.lastError = err ? err : "Unknown Luau load error";
+        const std::string raw = err ? err : "Unknown Luau load error";
+        recordCompileError(entity, &sc, sc.scriptPath, "load", raw);
         lua_pop(T, 1);
         inst.failed = true;
-        HELIOS_ERROR("Luau", "Compile/load error on entity {} ({}): {}", entity, sc.scriptPath, sc.lastError);
+        HELIOS_ERROR("Luau", "Compile/load error on entity {} ({}): {}", entity, sc.scriptPath, raw);
         return false;
     }
-    if (lua_pcall(T, 0, 0, 0) != LUA_OK) {
-        const char* err = lua_tostring(T, -1);
-        sc.errorState = true;
-        sc.lastError = err ? err : "Unknown Luau runtime error";
-        lua_pop(T, 1);
-        inst.failed = true;
-        HELIOS_ERROR("Luau", "Init error on entity {} ({}): {}", entity, sc.scriptPath, sc.lastError);
-        return false;
+
+    // Keep the main chunk closure alive so breakpoints can be toggled while running.
+    inst.chunkRef = lua_ref(T, -1);
+
+    // Install any breakpoints that already target this script. The chunk is
+    // left on the thread stack and resumed by update() on the first frame.
+    for (auto& bp : breakpoints_) {
+        if (!bp.enabled || !breakpointMatches(bp.script, inst.scriptPath, inst.resolvedPath)) continue;
+        const int target = lua_breakpoint(T, -1, bp.line, 1);
+        if (target != -1) bp.verified = true;
     }
 
     sc.errorState = false;
@@ -655,6 +887,8 @@ bool ScriptingSystem::compileAndLoad(EntityId entity, ScriptComponent& sc, Scrip
 }
 
 void ScriptingSystem::reloadScript(const std::string& path) {
+    abortDebugPause();
+    resetFrameWork();
     for (auto& [entity, inst] : instances_) {
         if (inst.scriptPath == path || inst.resolvedPath == path) {
             inst.lastWriteTime = std::filesystem::file_time_type{};
@@ -664,12 +898,548 @@ void ScriptingSystem::reloadScript(const std::string& path) {
 }
 
 void ScriptingSystem::reloadAll() {
+    abortDebugPause();
+    resetFrameWork();
     for (auto& [entity, inst] : instances_) {
         releaseInstance(inst);
         inst.lastWriteTime = std::filesystem::file_time_type{};
     }
     instances_.clear();
+    timers_.clear();
+    collisions_.clear();
     HELIOS_INFO("Luau", "All Luau scripts queued for reload.");
+}
+
+void ScriptingSystem::handleDebugBreak(lua_State* L, lua_Debug* /*ar*/) {
+    if (!initialized_ || L != executingThread_) return;
+    if (debugPaused_) return;
+
+    if (suppressBreakOnce_) {
+        // Resuming re-executes the LOP_BREAK instruction once; let the
+        // original opcode run instead of immediately breaking again.
+        suppressBreakOnce_ = false;
+        return;
+    }
+    if (!lua_isyieldable(L)) return;
+
+    lastBreakKind_ = BreakKind::Breakpoint;
+    ++breakpointHits_;
+    pausedState_.pausedEntity = pendingCall_.entity;
+    // Snapshot while still inside the VM hook: luau_callhook temporarily
+    // advances savedpc so lua_getinfo/lua_getlocal see the exact paused
+    // instruction (line and active local range) that ar->currentline reports.
+    snapshotPausedState(L);
+    lua_break(L);
+}
+
+void ScriptingSystem::handleDebugStep(lua_State* L, lua_Debug* ar) {
+    if (!initialized_ || L != executingThread_) return;
+    if (debugPaused_ || stepMode_ == StepMode::None) return;
+
+    if (suppressStepOnce_) {
+        // Resuming a step break re-enters the hook for the same instruction.
+        suppressStepOnce_ = false;
+        return;
+    }
+    if (!lua_isyieldable(L)) return;
+
+    const int line = ar ? ar->currentline : 0;
+    const int depth = lua_stackdepth(L);
+    bool accept = breakOnNextStep_;
+    if (!accept) {
+        switch (stepMode_) {
+            case StepMode::Into:
+                accept = (line != stepLine_) || (depth != stepDepth_);
+                break;
+            case StepMode::Over:
+                accept = (depth < stepDepth_) || (depth == stepDepth_ && line != stepLine_);
+                break;
+            case StepMode::Out:
+                accept = (depth < stepDepth_);
+                break;
+            default:
+                accept = true;
+                break;
+        }
+    }
+    if (!accept) return;
+
+    breakOnNextStep_ = false;
+    lastBreakKind_ = BreakKind::Step;
+    pausedState_.pausedEntity = pendingCall_.entity;
+    snapshotPausedState(L);
+    lua_break(L);
+}
+
+void ScriptingSystem::handleInterrupt(lua_State* L) {
+    if (!initialized_ || !pauseRequested_ || debugPaused_) return;
+    if (L != executingThread_) return;
+    if (!lua_isyieldable(L)) return;
+
+    pauseRequested_ = false;
+    if (L_ && lua_callbacks(L_)) lua_callbacks(L_)->interrupt = nullptr;
+    lastBreakKind_ = BreakKind::Pause;
+    pausedState_.statusText = "Paused";
+    pausedState_.pausedEntity = pendingCall_.entity;
+    // The VM increments savedpc before calling interrupt, so debug info here
+    // describes the instruction that is about to execute.
+    snapshotPausedState(L);
+    lua_break(L);
+}
+
+void ScriptingSystem::onDebugBreak(lua_State* L, lua_Debug* ar) {
+    void* ud = lua_callbacks(L)->userdata;
+    if (auto* self = static_cast<ScriptingSystem*>(ud)) self->handleDebugBreak(L, ar);
+}
+
+void ScriptingSystem::onDebugStep(lua_State* L, lua_Debug* ar) {
+    void* ud = lua_callbacks(L)->userdata;
+    if (auto* self = static_cast<ScriptingSystem*>(ud)) self->handleDebugStep(L, ar);
+}
+
+void ScriptingSystem::onInterrupt(lua_State* L, int gc) {
+    if (gc >= 0) return;
+    void* ud = lua_callbacks(L)->userdata;
+    if (auto* self = static_cast<ScriptingSystem*>(ud)) self->handleInterrupt(L);
+}
+
+void ScriptingSystem::clearPausedSnapshot() {
+    pausedState_.paused = false;
+    pausedState_.pausedEntity = kInvalidEntity;
+    pausedState_.pausedScript.clear();
+    pausedState_.pausedFunction.clear();
+    pausedState_.pausedLine = 0;
+    pausedState_.callStack.clear();
+}
+
+void ScriptingSystem::snapshotPausedState(lua_State* T) {
+    auto state = pausedState_; // preserve breakpoints/requests/errors; runtime fields are overwritten below
+    state.callStack.clear();
+    state.paused = true;
+    state.pausedEntity = pendingCall_.entity;
+    state.breakpointHits = breakpointHits_;
+
+    const int depth = lua_stackdepth(T);
+    state.callStack.reserve(static_cast<size_t>(std::clamp(depth, 0, 64)));
+
+    for (int level = 0; level < depth && level < 64; ++level) {
+        lua_Debug ar{};
+        lua_getinfo(T, level, "nsl", &ar);
+
+        ScriptDebugFrame frame;
+        frame.level = level;
+        frame.line = ar.currentline;
+        frame.isNative = (ar.what && std::strcmp(ar.what, "C") == 0);
+        const bool isBottomFrame = (level == depth - 1);
+        frame.function = ar.name ? ar.name
+            : (isBottomFrame && !pendingCall_.function.empty() ? pendingCall_.function.c_str()
+               : (ar.what ? ar.what : "?"));
+        frame.script = frame.isNative ? std::string{} : sourceToScriptPath(ar.source ? ar.source : "");
+
+        if (!frame.isNative) {
+            lua_Debug arA{};
+            int nparams = 0;
+            if (lua_getinfo(T, level, "a", &arA)) {
+                nparams = std::min<int>(arA.nparams, 32);
+            }
+
+            // lua_getlocal enumerates named parameters first (with their
+            // source names) followed by active locals, so no separate
+            // lua_getargument pass is needed (and would duplicate params).
+            for (int i = 1; i <= 64; ++i) {
+                const char* localName = lua_getlocal(T, level, i);
+                if (!localName) break;
+                ScriptDebugValue val;
+                val.name = localName;
+                const int t = lua_type(T, -1);
+                const char* tn = lua_typename(T, t);
+                val.type = tn ? tn : "value";
+                val.value = formatLuaValue(T, -1);
+                val.isArgument = (i <= nparams);
+                frame.locals.push_back(std::move(val));
+                lua_pop(T, 1);
+            }
+
+            lua_Debug arF{};
+            lua_getinfo(T, level, "f", &arF);
+            if (lua_isfunction(T, -1)) {
+                for (int i = 1; i <= 32; ++i) {
+                    const char* upName = lua_getupvalue(T, -1, i);
+                    if (!upName) break;
+                    ScriptDebugValue val;
+                    val.name = upName;
+                    const int t = lua_type(T, -1);
+                    const char* tn = lua_typename(T, t);
+                    val.type = tn ? tn : "value";
+                    val.value = formatLuaValue(T, -1);
+                    frame.upvalues.push_back(std::move(val));
+                    lua_pop(T, 1);
+                }
+            }
+            lua_pop(T, 1); // function
+        }
+
+        state.callStack.push_back(std::move(frame));
+    }
+
+    if (!state.callStack.empty()) {
+        const ScriptDebugFrame& top = state.callStack.front();
+        state.pausedLine = top.line;
+        state.pausedFunction = top.function;
+        if (!top.script.empty()) state.pausedScript = top.script;
+    }
+    if (state.pausedScript.empty()) {
+        if (auto it = instances_.find(pendingCall_.entity); it != instances_.end()) {
+            state.pausedScript = it->second.scriptPath;
+        }
+    }
+    switch (lastBreakKind_) {
+        case BreakKind::Breakpoint: state.statusText = "Paused on breakpoint"; break;
+        case BreakKind::Step: state.statusText = "Paused (step)"; break;
+        case BreakKind::Pause: state.statusText = "Paused"; break;
+        default: state.statusText = "Paused"; break;
+    }
+
+    pausedState_ = std::move(state);
+}
+
+void ScriptingSystem::prepareResumeAction(lua_State* T, DebugAction action) {
+    // lua_getinfo on a suspended thread reports the previously executed
+    // instruction (savedpc points at the pending instruction), so use the
+    // paused location captured inside the hook instead.
+    const int curLine = pausedState_.pausedLine;
+    const int curDepth = lua_stackdepth(T);
+
+    suppressStepOnce_ = false;
+    breakOnNextStep_ = false;
+    suppressBreakOnce_ = false;
+    if (lastBreakKind_ == BreakKind::Breakpoint) {
+        std::string resolved;
+        if (auto it = instances_.find(pendingCall_.entity); it != instances_.end()) {
+            resolved = it->second.resolvedPath;
+        }
+        suppressBreakOnce_ = breakpointEnabledAt(pausedState_.pausedScript, resolved, pausedState_.pausedLine);
+    }
+
+    switch (action) {
+        case DebugAction::Continue:
+            stepMode_ = StepMode::None;
+            lua_singlestep(T, 0);
+            pausedState_.statusText = "Running";
+            break;
+        case DebugAction::StepInto:
+        case DebugAction::StepOver:
+        case DebugAction::StepOut:
+            stepMode_ = (action == DebugAction::StepInto) ? StepMode::Into
+                : (action == DebugAction::StepOver) ? StepMode::Over : StepMode::Out;
+            stepDepth_ = curDepth;
+            stepLine_ = curLine;
+            suppressStepOnce_ = (lastBreakKind_ == BreakKind::Step);
+            lua_singlestep(T, 1);
+            pausedState_.statusText = "Stepping";
+            break;
+        default:
+            stepMode_ = StepMode::None;
+            lua_singlestep(T, 0);
+            break;
+    }
+    lastBreakKind_ = BreakKind::None;
+}
+
+void ScriptingSystem::onCallFinished(const PendingCall& call) {
+    switch (call.kind) {
+        case CallKind::Chunk:
+            if (phase_ == FramePhase::Scripts) entityStep_ = 1;
+            break;
+        case CallKind::OnStart:
+            if (phase_ == FramePhase::Scripts) entityStep_ = 2;
+            break;
+        case CallKind::OnUpdate:
+            if (phase_ == FramePhase::Scripts) {
+                ++entityIndex_;
+                entityStep_ = 0;
+            }
+            break;
+        case CallKind::OnCollision:
+            if (phase_ == FramePhase::Collisions) ++collisionIndex_;
+            break;
+        case CallKind::Timer:
+            if (phase_ == FramePhase::Timers && timerIndex_ < dueTimers_.size()) {
+                auto& tm = dueTimers_[timerIndex_];
+                auto instItAfter = instances_.find(tm.entity);
+                if (instItAfter != instances_.end() && instItAfter->second.thread == tm.thread && tm.thread && tm.funcRef >= 0) {
+                    lua_unref(tm.thread, tm.funcRef);
+                }
+                ++timerIndex_;
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+int ScriptingSystem::handleResumeResult(lua_State* T, int status) {
+    executingThread_ = nullptr;
+
+    if (status == LUA_BREAK) {
+        // Any pending pause request is satisfied by this break.
+        pauseRequested_ = false;
+        if (L_ && lua_callbacks(L_)) lua_callbacks(L_)->interrupt = nullptr;
+        suppressStepOnce_ = false;
+        debugPaused_ = true;
+        debugThread_ = T;
+        ctx_.currentEntity = pendingCall_.entity;
+        // Snapshot was captured inside the VM hook while debug info was exact.
+        return status;
+    }
+
+    if (status == LUA_OK) {
+        lua_settop(T, 0);
+        const PendingCall finished = pendingCall_;
+        pendingCall_ = {};
+        debugPaused_ = false;
+        debugThread_ = nullptr;
+        if (stepMode_ != StepMode::None) breakOnNextStep_ = true;
+        clearPausedSnapshot();
+        pausedState_.statusText = "Running";
+        onCallFinished(finished);
+        return status;
+    }
+
+    if (status == LUA_YIELD) {
+        // Scripts cannot yield from the main callback thread; treat as an error.
+        lua_resetthread(T);
+        const PendingCall finished = pendingCall_;
+        pendingCall_ = {};
+        debugPaused_ = false;
+        debugThread_ = nullptr;
+        stepMode_ = StepMode::None;
+        breakOnNextStep_ = false;
+        clearPausedSnapshot();
+        pausedState_.statusText = "Running";
+        recordCallError(finished, "Script yielded unexpectedly", false);
+        onCallFinished(finished);
+        return LUA_ERRRUN;
+    }
+
+    std::string raw;
+    if (lua_gettop(T) > 0) {
+        size_t len = 0;
+        if (const char* s = lua_tolstring(T, -1, &len)) {
+            raw.assign(s, len);
+        }
+    }
+    if (raw.empty()) raw = "Unknown Luau runtime error";
+
+    lua_resetthread(T);
+    const PendingCall finished = pendingCall_;
+    pendingCall_ = {};
+    debugPaused_ = false;
+    debugThread_ = nullptr;
+    stepMode_ = StepMode::None;
+    breakOnNextStep_ = false;
+    suppressStepOnce_ = false;
+    suppressBreakOnce_ = false;
+    clearPausedSnapshot();
+    pausedState_.statusText = "Running";
+
+    const bool markFailed = finished.kind == CallKind::Chunk || finished.kind == CallKind::OnStart ||
+        finished.kind == CallKind::OnUpdate;
+    recordCallError(finished, raw, markFailed);
+    onCallFinished(finished);
+    return status;
+}
+
+bool ScriptingSystem::runCall(lua_State* T, int nargs, const PendingCall& call) {
+    pendingCall_ = call;
+    executingThread_ = T;
+    if (stepMode_ != StepMode::None) lua_singlestep(T, 1);
+    const int status = lua_resume(T, nullptr, nargs);
+    const int result = handleResumeResult(T, status);
+    return result != LUA_BREAK;
+}
+
+void ScriptingSystem::resetFrameWork() {
+    if (L_) {
+        for (size_t i = timerIndex_; i < dueTimers_.size(); ++i) {
+            auto& tm = dueTimers_[i];
+            if (tm.thread && tm.funcRef >= 0) lua_unref(tm.thread, tm.funcRef);
+        }
+    }
+    dueTimers_.clear();
+    collisions_.clear();
+    collisionCalls_.clear();
+    activeEntities_.clear();
+    phase_ = FramePhase::Idle;
+    entityIndex_ = 0;
+    entityStep_ = 0;
+    collisionIndex_ = 0;
+    timerIndex_ = 0;
+}
+
+void ScriptingSystem::abortDebugPause() {
+    if (debugThread_) {
+        lua_singlestep(debugThread_, 0);
+        lua_State* T = debugThread_;
+        const int st = lua_status(T);
+        if (st == LUA_BREAK || st == LUA_YIELD) {
+            if (pendingCall_.active && pendingCall_.kind == CallKind::Chunk) {
+                if (auto it = instances_.find(pendingCall_.entity); it != instances_.end()) {
+                    it->second.failed = true;
+                }
+            }
+            lua_resetthread(T);
+        }
+    }
+    if (L_ && lua_callbacks(L_)) lua_callbacks(L_)->interrupt = nullptr;
+    executingThread_ = nullptr;
+    debugThread_ = nullptr;
+    debugPaused_ = false;
+    pauseRequested_ = false;
+    suppressBreakOnce_ = false;
+    suppressStepOnce_ = false;
+    breakOnNextStep_ = false;
+    stepMode_ = StepMode::None;
+    lastBreakKind_ = BreakKind::None;
+    requestedAction_ = DebugAction::None;
+    pendingCall_ = {};
+    clearPausedSnapshot();
+}
+
+void ScriptingSystem::clearContext() {
+    ctx_.registry = nullptr;
+    ctx_.settings = nullptr;
+    ctx_.audio = nullptr;
+    ctx_.keyQuery = nullptr;
+    ctx_.bridge = nullptr;
+    ctx_.timers = nullptr;
+    ctx_.currentEntity = kInvalidEntity;
+}
+
+void ScriptingSystem::debugSyncBreakpoints(const std::vector<ScriptBreakpoint>& desired) {
+    syncBreakpointsInternal(desired);
+}
+
+void ScriptingSystem::syncBreakpointsInternal(const std::vector<ScriptBreakpoint>& desired) {
+    if (!initialized_ || !L_) return;
+
+    // Fast path: nothing changed (ignore verified flags).
+    bool same = breakpoints_.size() == desired.size();
+    if (same) {
+        for (size_t i = 0; i < desired.size(); ++i) {
+            if (breakpoints_[i].script != desired[i].script ||
+                breakpoints_[i].line != desired[i].line ||
+                breakpoints_[i].enabled != desired[i].enabled) {
+                same = false;
+                break;
+            }
+        }
+    }
+    if (same) return;
+
+    // Remove every previously installed breakpoint from all loaded scripts.
+    for (const auto& oldBp : breakpoints_) {
+        for (auto& [entity, inst] : instances_) {
+            if (inst.chunkRef < 0) continue;
+            if (!breakpointMatches(oldBp.script, inst.scriptPath, inst.resolvedPath)) continue;
+            applyBreakpointToInstance(inst, oldBp.line, false);
+        }
+    }
+
+    std::vector<ScriptBreakpoint> next = desired;
+    for (auto& bp : next) bp.verified = false;
+
+    for (auto& bp : next) {
+        if (!bp.enabled) continue;
+        for (auto& [entity, inst] : instances_) {
+            if (inst.chunkRef < 0) continue;
+            if (!breakpointMatches(bp.script, inst.scriptPath, inst.resolvedPath)) continue;
+            const int target = applyBreakpointToInstance(inst, bp.line, true);
+            if (target != -1) bp.verified = true;
+        }
+    }
+    breakpoints_ = std::move(next);
+}
+
+void ScriptingSystem::debugPause() {
+    if (!initialized_) return;
+    if (debugPaused_) return;
+    pauseRequested_ = true;
+    if (L_ && lua_callbacks(L_)) lua_callbacks(L_)->interrupt = &ScriptingSystem::onInterrupt;
+    pausedState_.statusText = "Pause requested";
+}
+
+void ScriptingSystem::debugContinue() {
+    if (!initialized_) return;
+    if (debugPaused_) requestedAction_ = DebugAction::Continue;
+}
+
+void ScriptingSystem::debugStepInto() {
+    if (!initialized_) return;
+    if (debugPaused_) requestedAction_ = DebugAction::StepInto;
+}
+
+void ScriptingSystem::debugStepOver() {
+    if (!initialized_) return;
+    if (debugPaused_) requestedAction_ = DebugAction::StepOver;
+}
+
+void ScriptingSystem::debugStepOut() {
+    if (!initialized_) return;
+    if (debugPaused_) requestedAction_ = DebugAction::StepOut;
+}
+
+void ScriptingSystem::debugAbort() {
+    abortDebugPause();
+    resetFrameWork();
+    pausedState_.statusText = initialized_ ? "Idle" : "Unavailable";
+}
+
+void ScriptingSystem::debugClearErrors() {
+    errors_.clear();
+    pausedState_.statusText = debugPaused_ ? pausedState_.statusText : "Running";
+}
+
+void ScriptingSystem::debugCopyState(ScriptDebuggerState& io) const {
+    io.active = initialized_;
+    io.paused = debugPaused_;
+    io.pausedEntity = debugPaused_ ? pausedState_.pausedEntity : kInvalidEntity;
+    io.pausedScript = debugPaused_ ? pausedState_.pausedScript : std::string{};
+    io.pausedFunction = debugPaused_ ? pausedState_.pausedFunction : std::string{};
+    io.pausedLine = debugPaused_ ? pausedState_.pausedLine : 0;
+    io.breakpointHits = breakpointHits_;
+    io.callStack = debugPaused_ ? pausedState_.callStack : std::vector<ScriptDebugFrame>{};
+    io.errors = errors_;
+
+    if (debugPaused_) {
+        io.statusText = pausedState_.statusText.empty() ? "Paused" : pausedState_.statusText;
+    } else if (pauseRequested_) {
+        io.statusText = "Pause requested";
+    } else if (!initialized_) {
+        io.statusText = "Unavailable";
+    } else {
+        io.statusText = pausedState_.statusText.empty() ? "Running" : pausedState_.statusText;
+    }
+
+    // Refresh the verified status of breakpoints edited in the UI without
+    // touching the list itself (the UI owns breakpoint edits and requests).
+    for (auto& ioBp : io.breakpoints) {
+        for (const auto& bp : breakpoints_) {
+            if (bp.script == ioBp.script && bp.line == ioBp.line && bp.enabled == ioBp.enabled) {
+                ioBp.verified = bp.verified;
+                break;
+            }
+        }
+    }
+
+    io.loadedScripts.clear();
+    for (const auto& [entity, inst] : instances_) {
+        if (inst.scriptPath.empty()) continue;
+        if (std::find(io.loadedScripts.begin(), io.loadedScripts.end(), inst.scriptPath) == io.loadedScripts.end()) {
+            io.loadedScripts.push_back(inst.scriptPath);
+        }
+    }
+    std::sort(io.loadedScripts.begin(), io.loadedScripts.end());
 }
 
 void ScriptingSystem::update(
@@ -680,173 +1450,305 @@ void ScriptingSystem::update(
     float totalTime) {
     if (!initialized_ || !L_) return;
 
+    if (debugPaused_ && requestedAction_ == DebugAction::None) {
+        return;
+    }
+
     ctx_.registry = &registry;
     ctx_.settings = &settings;
     ctx_.audio = audio;
     ctx_.keyQuery = &keyQuery_;
     ctx_.bridge = &bridge_;
     ctx_.timers = &timers_;
-    ctx_.dt = dt;
-    ctx_.totalTime = totalTime;
+    ctx_.dt = frameDt_;
+    ctx_.totalTime = frameTotalTime_;
 
-    hotReloadTimer_ += dt;
-    const bool checkHotReload = (hotReloadTimer_ >= 0.35f);
-    if (checkHotReload) hotReloadTimer_ = 0.0f;
+    if (phase_ == FramePhase::Idle) {
+        frameDt_ = dt;
+        frameTotalTime_ = totalTime;
+        ctx_.dt = dt;
+        ctx_.totalTime = totalTime;
 
-    // Only trigger a recompile on a failed script when its file actually changes (or on reloadScript/reloadAll),
-    // preventing per-frame compile/log spam while keeping instant hot-reload recovery!
-    bool checkFailedHotReload = false;
-    if (checkHotReload) {
-        checkFailedHotReload = true;
+        hotReloadTimer_ += dt;
+        frameCheckHotReload_ = (hotReloadTimer_ >= 0.35f);
+        if (frameCheckHotReload_) hotReloadTimer_ = 0.0f;
+
+        activeEntities_.clear();
+        registry.each<ScriptComponent>([&](EntityId entity, ScriptComponent&) {
+            activeEntities_.push_back(entity);
+        });
+        entityIndex_ = 0;
+        entityStep_ = 0;
+        collisionIndex_ = 0;
+        timerIndex_ = 0;
+        collisionCalls_.clear();
+        dueTimers_.clear();
+        phase_ = FramePhase::Scripts;
     }
 
-    std::unordered_set<EntityId> activeEntities;
-    registry.each<ScriptComponent>([&](EntityId entity, ScriptComponent& sc) {
-        activeEntities.insert(entity);
-        if (!sc.enabled || sc.scriptPath.empty()) return;
-
-        ctx_.currentEntity = entity;
-        auto& inst = instances_[entity];
-        const bool pathChanged = (inst.scriptPath != sc.scriptPath);
-        bool needsLoad = pathChanged || (!inst.failed && inst.thread == nullptr);
-        if (!needsLoad && checkFailedHotReload && !inst.resolvedPath.empty()) {
-            std::error_code ec;
-            const bool exists = std::filesystem::exists(inst.resolvedPath, ec);
-            if (exists && !ec) {
-                const auto wt = std::filesystem::last_write_time(inst.resolvedPath, ec);
-                if (!ec && wt != inst.lastWriteTime) {
-                    HELIOS_INFO("Luau", "Hot-reloading script '{}' for entity {}.", sc.scriptPath, entity);
-                    needsLoad = true;
-                }
+    if (debugPaused_) {
+        const DebugAction action = requestedAction_;
+        if (action == DebugAction::None) {
+            clearContext();
+            return;        }
+        requestedAction_ = DebugAction::None;
+        lua_State* T = debugThread_;
+        if (T && pendingCall_.active) {
+            prepareResumeAction(T, action);
+            debugPaused_ = false;
+            executingThread_ = T;
+            ctx_.currentEntity = pendingCall_.entity;
+            const int status = lua_resume(T, nullptr, 0);
+            const int result = handleResumeResult(T, status);
+            if (result == LUA_BREAK) {
+                clearContext();
+                return;
             }
+        } else {
+            abortDebugPause();
+            resetFrameWork();
         }
-        if (needsLoad && !compileAndLoad(entity, sc, inst)) return;
-        if (inst.failed || !inst.thread) return;
+    }
 
-        lua_State* T = inst.thread;
-        if (!inst.started) {
-            inst.started = true;
-            lua_getglobal(T, "onStart");
-            if (lua_isfunction(T, -1)) {
-                lua_pushinteger(T, static_cast<int>(entity));
-                if (lua_pcall(T, 1, 0, 0) != LUA_OK) {
-                    const char* err = lua_tostring(T, -1);
-                    sc.errorState = true;
-                    sc.lastError = err ? err : "Unknown error in onStart";
+    bool pausedOut = false;
+    while (!pausedOut) {
+        switch (phase_) {
+            case FramePhase::Scripts: {
+                while (entityIndex_ < activeEntities_.size()) {
+                    const EntityId entity = activeEntities_[entityIndex_];
+                    if (!registry.isAlive(entity)) {
+                        ++entityIndex_;
+                        entityStep_ = 0;
+                        continue;
+                    }
+                    auto* sc = registry.tryGet<ScriptComponent>(entity);
+                    if (!sc || !sc->enabled || sc->scriptPath.empty()) {
+                        ++entityIndex_;
+                        entityStep_ = 0;
+                        continue;
+                    }
+
+                    if (entityStep_ == 0) {
+                        auto& inst = instances_[entity];
+                        const bool pathChanged = (inst.scriptPath != sc->scriptPath);
+                        bool needsLoad = pathChanged || (!inst.failed && inst.thread == nullptr);
+                        if (!needsLoad && frameCheckHotReload_ && !inst.resolvedPath.empty()) {
+                            std::error_code ec;
+                            const bool exists = std::filesystem::exists(inst.resolvedPath, ec);
+                            if (exists && !ec) {
+                                const auto wt = std::filesystem::last_write_time(inst.resolvedPath, ec);
+                                if (!ec && wt != inst.lastWriteTime) {
+                                    HELIOS_INFO("Luau", "Hot-reloading script '{}' for entity {}.", sc->scriptPath, entity);
+                                    needsLoad = true;
+                                }
+                            }
+                        }
+                        if (needsLoad) {
+                            if (!compileAndLoad(entity, *sc, inst)) {
+                                ++entityIndex_;
+                                entityStep_ = 0;
+                                continue;
+                            }
+                            ctx_.currentEntity = entity;
+                            const PendingCall call{true, CallKind::Chunk, entity, "chunk"};
+                            if (!runCall(inst.thread, 0, call)) {
+                                pausedOut = true;
+                                break;
+                            }
+                            continue; // entityStep_ advanced by onCallFinished
+                        }
+                        entityStep_ = 1;
+                        continue;
+                    }
+
+                    if (entityStep_ == 1) {
+                        auto it = instances_.find(entity);
+                        if (it == instances_.end() || it->second.failed || !it->second.thread) {
+                            ++entityIndex_;
+                            entityStep_ = 0;
+                            continue;
+                        }
+                        auto& inst = it->second;
+                        if (!inst.started) {
+                            inst.started = true;
+                            lua_State* T = inst.thread;
+                            lua_getglobal(T, "onStart");
+                            if (lua_isfunction(T, -1)) {
+                                ctx_.currentEntity = entity;
+                                lua_pushinteger(T, static_cast<int>(entity));
+                                const PendingCall call{true, CallKind::OnStart, entity, "onStart"};
+                                if (!runCall(T, 1, call)) {
+                                    pausedOut = true;
+                                    break;
+                                }
+                                continue; // entityStep_ advanced by onCallFinished
+                            }
+                            lua_pop(T, 1);
+                        }
+                        entityStep_ = 2;
+                        continue;
+                    }
+
+                    if (entityStep_ == 2) {
+                        auto it = instances_.find(entity);
+                        if (it == instances_.end() || it->second.failed || !it->second.thread) {
+                            ++entityIndex_;
+                            entityStep_ = 0;
+                            continue;
+                        }
+                        auto& inst = it->second;
+                        lua_State* T = inst.thread;
+                        lua_getglobal(T, "onUpdate");
+                        if (lua_isfunction(T, -1)) {
+                            ctx_.currentEntity = entity;
+                            lua_pushinteger(T, static_cast<int>(entity));
+                            lua_pushnumber(T, frameDt_);
+                            const PendingCall call{true, CallKind::OnUpdate, entity, "onUpdate"};
+                            if (!runCall(T, 2, call)) {
+                                pausedOut = true;
+                                break;
+                            }
+                            continue; // entityIndex_ advanced by onCallFinished
+                        }
+                        lua_pop(T, 1);
+                        ++entityIndex_;
+                        entityStep_ = 0;
+                        continue;
+                    }
+
+                    ++entityIndex_;
+                    entityStep_ = 0;
+                }
+                if (pausedOut) break;
+
+                phase_ = FramePhase::Collisions;
+                collisionIndex_ = 0;
+                collisionCalls_.clear();
+                if (!collisions_.empty()) {
+                    std::vector<PendingCollision> local;
+                    local.swap(collisions_);
+                    collisionCalls_.reserve(local.size() * 2);
+                    for (const auto& c : local) {
+                        collisionCalls_.push_back(CollisionCall{c.a, c.b, c});
+                        collisionCalls_.push_back(CollisionCall{c.b, c.a, c});
+                    }
+                }
+                continue;
+            }
+
+            case FramePhase::Collisions: {
+                while (collisionIndex_ < collisionCalls_.size()) {
+                    const CollisionCall cc = collisionCalls_[collisionIndex_];
+                    auto it = instances_.find(cc.self);
+                    if (it == instances_.end() || it->second.failed || !it->second.thread || !registry.isAlive(cc.self)) {
+                        ++collisionIndex_;
+                        continue;
+                    }
+                    lua_State* T = it->second.thread;
+                    lua_getglobal(T, "onCollision");
+                    if (lua_isfunction(T, -1)) {
+                        ctx_.currentEntity = cc.self;
+                        lua_pushinteger(T, static_cast<int>(cc.self));
+                        lua_pushinteger(T, static_cast<int>(cc.other));
+                        lua_pushnumber(T, cc.collision.impactSpeed);
+                        lua_pushnumber(T, cc.collision.pos.x);
+                        lua_pushnumber(T, cc.collision.pos.y);
+                        lua_pushnumber(T, cc.collision.pos.z);
+                        const PendingCall call{true, CallKind::OnCollision, cc.self, "onCollision"};
+                        if (!runCall(T, 6, call)) {
+                            pausedOut = true;
+                            break;
+                        }
+                        continue; // collisionIndex_ advanced by onCallFinished
+                    }
                     lua_pop(T, 1);
-                    inst.failed = true;
-                    HELIOS_ERROR("Luau", "onStart error on entity {} ({}): {}", entity, sc.scriptPath, sc.lastError);
-                    return;
+                    ++collisionIndex_;
                 }
-            } else {
-                lua_pop(T, 1);
-            }
-        }
+                if (pausedOut) break;
 
-        lua_getglobal(T, "onUpdate");
-        if (lua_isfunction(T, -1)) {
-            lua_pushinteger(T, static_cast<int>(entity));
-            lua_pushnumber(T, dt);
-            if (lua_pcall(T, 2, 0, 0) != LUA_OK) {
-                const char* err = lua_tostring(T, -1);
-                sc.errorState = true;
-                sc.lastError = err ? err : "Unknown error in onUpdate";
-                lua_pop(T, 1);
-                inst.failed = true;
-                HELIOS_ERROR("Luau", "onUpdate error on entity {} ({}): {}", entity, sc.scriptPath, sc.lastError);
-            }
-        } else {
-            lua_pop(T, 1);
-        }
-    });
-
-    // Dispatch buffered collisions to entity onCollision(entity, otherId, speed, x, y, z)
-    if (!collisions_.empty()) {
-        std::vector<PendingCollision> local;
-        local.swap(collisions_);
-        auto fire = [&](EntityId selfId, EntityId otherId, const PendingCollision& c) {
-            auto it = instances_.find(selfId);
-            if (it == instances_.end() || it->second.failed || !it->second.thread) return;
-            if (!registry.isAlive(selfId)) return;
-            lua_State* T = it->second.thread;
-            lua_getglobal(T, "onCollision");
-            if (lua_isfunction(T, -1)) {
-                ctx_.currentEntity = selfId;
-                lua_pushinteger(T, static_cast<int>(selfId));
-                lua_pushinteger(T, static_cast<int>(otherId));
-                lua_pushnumber(T, c.impactSpeed);
-                lua_pushnumber(T, c.pos.x);
-                lua_pushnumber(T, c.pos.y);
-                lua_pushnumber(T, c.pos.z);
-                if (lua_pcall(T, 6, 0, 0) != LUA_OK) {
-                    const char* err = lua_tostring(T, -1);
-                    HELIOS_ERROR("Luau", "onCollision error on entity {}: {}", selfId, err ? err : "unknown");
-                    lua_pop(T, 1);
+                phase_ = FramePhase::Timers;
+                timerIndex_ = 0;
+                dueTimers_.clear();
+                for (auto it = timers_.begin(); it != timers_.end();) {
+                    it->remaining -= frameDt_;
+                    if (it->remaining <= 0.0f) {
+                        dueTimers_.push_back(*it);
+                        it = timers_.erase(it);
+                    } else {
+                        ++it;
+                    }
                 }
-            } else {
-                lua_pop(T, 1);
+                continue;
             }
-        };
-        for (const auto& c : local) {
-            fire(c.a, c.b, c);
-            fire(c.b, c.a, c);
-        }
-    }
 
-    // Fire due engine.after(sec, fn) timers
-    std::vector<PendingTimer> due;
-    for (auto it = timers_.begin(); it != timers_.end();) {
-        it->remaining -= dt;
-        if (it->remaining <= 0.0f) {
-            due.push_back(*it);
-            it = timers_.erase(it);
-        } else {
-            ++it;
-        }
-    }
-    for (auto& tm : due) {
-        // Re-verify the owning instance still exists and holds the same lua_State* thread
-        // (guards against UAF if an earlier callback destroyed the entity or triggered reloadAll).
-        auto instIt = instances_.find(tm.entity);
-        const bool threadAlive = (instIt != instances_.end() && instIt->second.thread == tm.thread && tm.thread != nullptr);
-        if (!threadAlive || tm.funcRef < 0) continue;
-
-        if (registry.isAlive(tm.entity)) {
-            ctx_.currentEntity = tm.entity;
-            lua_getref(tm.thread, tm.funcRef);
-            if (lua_isfunction(tm.thread, -1)) {
-                if (lua_pcall(tm.thread, 0, 0, 0) != LUA_OK) {
-                    const char* err = lua_tostring(tm.thread, -1);
-                    HELIOS_ERROR("Luau", "after() timer error on entity {}: {}", tm.entity, err ? err : "unknown");
-                    lua_pop(tm.thread, 1);
+            case FramePhase::Timers: {
+                while (timerIndex_ < dueTimers_.size()) {
+                    const PendingTimer tm = dueTimers_[timerIndex_];
+                    // Re-verify the owning instance still exists and holds the same lua_State* thread
+                    // (guards against UAF if an earlier callback destroyed the entity or triggered reloadAll).
+                    auto instIt = instances_.find(tm.entity);
+                    const bool threadAlive = (instIt != instances_.end() && instIt->second.thread == tm.thread && tm.thread != nullptr);
+                    if (!threadAlive || tm.funcRef < 0) {
+                        ++timerIndex_;
+                        continue;
+                    }
+                    if (registry.isAlive(tm.entity)) {
+                        ctx_.currentEntity = tm.entity;
+                        lua_getref(tm.thread, tm.funcRef);
+                        if (lua_isfunction(tm.thread, -1)) {
+                            const PendingCall call{true, CallKind::Timer, tm.entity, "after"};
+                            if (!runCall(tm.thread, 0, call)) {
+                                pausedOut = true;
+                                break;
+                            }
+                            continue; // timerIndex_ advanced and funcRef unreffed by onCallFinished
+                        }
+                        lua_pop(tm.thread, 1);
+                    }
+                    // Re-check threadAlive before lua_unref in case the callback itself called reloadAll/destroyEntity
+                    auto instItAfter = instances_.find(tm.entity);
+                    if (instItAfter != instances_.end() && instItAfter->second.thread == tm.thread && tm.thread) {
+                        lua_unref(tm.thread, tm.funcRef);
+                    }
+                    ++timerIndex_;
                 }
-            } else {
-                lua_pop(tm.thread, 1);
+                dueTimers_.clear();
+                if (pausedOut) break;
+
+                phase_ = FramePhase::Cleanup;
+                continue;
             }
-        }
-        // Re-check threadAlive before lua_unref in case the callback itself called reloadAll/destroyEntity
-        auto instItAfter = instances_.find(tm.entity);
-        if (instItAfter != instances_.end() && instItAfter->second.thread == tm.thread) {
-            lua_unref(tm.thread, tm.funcRef);
+
+            case FramePhase::Cleanup: {
+                std::unordered_set<EntityId> active(activeEntities_.begin(), activeEntities_.end());
+                for (auto it = instances_.begin(); it != instances_.end();) {
+                    if (active.find(it->first) == active.end()) {
+                        releaseInstance(it->second);
+                        it = instances_.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+                activeEntities_.clear();
+                collisionCalls_.clear();
+                dueTimers_.clear();
+                entityIndex_ = 0;
+                entityStep_ = 0;
+                collisionIndex_ = 0;
+                timerIndex_ = 0;
+                phase_ = FramePhase::Idle;
+                pausedOut = true;
+                break;
+            }
+
+            default:
+                phase_ = FramePhase::Idle;
+                pausedOut = true;
+                break;
         }
     }
 
-    for (auto it = instances_.begin(); it != instances_.end();) {
-        if (activeEntities.find(it->first) == activeEntities.end()) {
-            releaseInstance(it->second);
-            it = instances_.erase(it);
-        } else {
-            ++it;
-        }
-    }
-
-    ctx_.registry = nullptr;
-    ctx_.settings = nullptr;
-    ctx_.audio = nullptr;
-    ctx_.keyQuery = nullptr;
-    ctx_.bridge = nullptr;
-    ctx_.timers = nullptr;
-    ctx_.currentEntity = kInvalidEntity;
+    clearContext();
 }
 
 } // namespace helios
