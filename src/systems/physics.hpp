@@ -53,6 +53,7 @@ public:
     void setWaterLevel(float waterLevel) override { waterLevel_ = waterLevel; }
     void updateChunkCollider(EntityId entity, const MeshData& mesh) override;
     void removeChunkCollider(EntityId entity) override;
+    void addStaticBoxCollider(EntityId entity, const glm::vec3& pos, const glm::vec3& halfExtents) override;
 
 private:
     struct PendingContact {

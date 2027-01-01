@@ -126,6 +126,9 @@ function(helios_configure_target TARGET_NAME)
         target_compile_options(${TARGET_NAME} PRIVATE -Wall -Wextra)
     endif()
     target_link_libraries(${TARGET_NAME} PRIVATE ${HELIOS_COMMON_LIBS})
+    if(WIN32)
+        target_link_libraries(${TARGET_NAME} PRIVATE ws2_32)
+    endif()
 endfunction()
 
 # Full Editor executable

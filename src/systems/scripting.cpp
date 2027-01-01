@@ -15,6 +15,15 @@
 #include <fstream>
 #include <sstream>
 #include <unordered_set>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace helios {
 
@@ -384,11 +393,15 @@ int l_raycast(lua_State* L) {
         lua_pushnumber(L, h.position.x);
         lua_pushnumber(L, h.position.y);
         lua_pushnumber(L, h.position.z);
-        return 6;
+        lua_pushnumber(L, h.normal.x);
+        lua_pushnumber(L, h.normal.y);
+        lua_pushnumber(L, h.normal.z);
+        return 9;
     }
     lua_pushboolean(L, 0); lua_pushinteger(L, 0); lua_pushnumber(L, 0.0);
     lua_pushnumber(L, 0.0); lua_pushnumber(L, 0.0); lua_pushnumber(L, 0.0);
-    return 6;
+    lua_pushnumber(L, 0.0); lua_pushnumber(L, 1.0); lua_pushnumber(L, 0.0);
+    return 9;
 }
 
 int l_spawnEntity(lua_State* L) {
@@ -548,6 +561,243 @@ int l_after(lua_State* L) {
     return 0;
 }
 
+// --- Helios Engine 3.1 Apex City / FPS / Vehicle bindings ---
+
+int l_wasKeyPressed(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const char* name = luaL_checkstring(L, 1);
+    bool pressed = false;
+    if (ctx && ctx->bridge && ctx->bridge->wasKeyPressed && name) {
+        pressed = ctx->bridge->wasKeyPressed(name);
+    }
+    lua_pushboolean(L, pressed ? 1 : 0);
+    return 1;
+}
+
+int l_isMouseDown(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const int btn = static_cast<int>(luaL_optinteger(L, 1, 0));
+    bool down = false;
+    if (ctx && ctx->bridge && ctx->bridge->isMouseDown) {
+        down = ctx->bridge->isMouseDown(btn);
+    }
+    lua_pushboolean(L, down ? 1 : 0);
+    return 1;
+}
+
+int l_wasMousePressed(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const int btn = static_cast<int>(luaL_optinteger(L, 1, 0));
+    bool pressed = false;
+    if (ctx && ctx->bridge && ctx->bridge->wasMousePressed) {
+        pressed = ctx->bridge->wasMousePressed(btn);
+    }
+    lua_pushboolean(L, pressed ? 1 : 0);
+    return 1;
+}
+
+int l_getCameraPos(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    glm::vec3 p(0.0f);
+    if (ctx && ctx->bridge && ctx->bridge->getCameraPos) p = ctx->bridge->getCameraPos();
+    lua_pushnumber(L, p.x); lua_pushnumber(L, p.y); lua_pushnumber(L, p.z);
+    return 3;
+}
+
+int l_getCameraForward(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    glm::vec3 f(0.0f, 0.0f, -1.0f);
+    if (ctx && ctx->bridge && ctx->bridge->getCameraForward) f = ctx->bridge->getCameraForward();
+    lua_pushnumber(L, f.x); lua_pushnumber(L, f.y); lua_pushnumber(L, f.z);
+    return 3;
+}
+
+int l_getCameraYawPitch(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    glm::vec2 yp(0.0f);
+    if (ctx && ctx->bridge && ctx->bridge->getCameraYawPitch) yp = ctx->bridge->getCameraYawPitch();
+    lua_pushnumber(L, yp.x); lua_pushnumber(L, yp.y);
+    return 2;
+}
+
+int l_setPlayerControlEnabled(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const bool enabled = lua_toboolean(L, 1) != 0;
+    if (ctx && ctx->bridge && ctx->bridge->setPlayerControlEnabled) {
+        ctx->bridge->setPlayerControlEnabled(enabled);
+    }
+    return 0;
+}
+
+int l_suppressDefaultLmb(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const bool suppress = lua_toboolean(L, 1) != 0;
+    if (ctx && ctx->bridge && ctx->bridge->suppressDefaultLmb) {
+        ctx->bridge->suppressDefaultLmb(suppress);
+    }
+    return 0;
+}
+
+int l_setCameraOverride(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const bool enabled = lua_toboolean(L, 1) != 0;
+    const float x = static_cast<float>(luaL_optnumber(L, 2, 0.0));
+    const float y = static_cast<float>(luaL_optnumber(L, 3, 2.0));
+    const float z = static_cast<float>(luaL_optnumber(L, 4, 0.0));
+    const float yaw = static_cast<float>(luaL_optnumber(L, 5, 0.0));
+    const float pitch = static_cast<float>(luaL_optnumber(L, 6, 0.0));
+    const float fov = static_cast<float>(luaL_optnumber(L, 7, 65.0));
+    const float roll = static_cast<float>(luaL_optnumber(L, 8, 0.0));
+    if (ctx && ctx->bridge && ctx->bridge->setCameraOverride) {
+        ctx->bridge->setCameraOverride(enabled, {x, y, z}, yaw, pitch, fov, roll);
+    }
+    return 0;
+}
+
+int l_setEntityTint(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const EntityId id = static_cast<EntityId>(luaL_checkinteger(L, 1));
+    const float r = static_cast<float>(luaL_optnumber(L, 2, 1.0));
+    const float g = static_cast<float>(luaL_optnumber(L, 3, 1.0));
+    const float b = static_cast<float>(luaL_optnumber(L, 4, 1.0));
+    const float a = static_cast<float>(luaL_optnumber(L, 5, 1.0));
+    if (ctx && ctx->bridge && ctx->bridge->setEntityTint) {
+        ctx->bridge->setEntityTint(id, {r, g, b, a});
+    }
+    return 0;
+}
+
+int l_setEntityVisible(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const EntityId id = static_cast<EntityId>(luaL_checkinteger(L, 1));
+    const bool visible = lua_toboolean(L, 2) != 0;
+    if (ctx && ctx->bridge && ctx->bridge->setEntityVisible) {
+        ctx->bridge->setEntityVisible(id, visible);
+    }
+    return 0;
+}
+
+int l_getTerrainHeight(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const float x = static_cast<float>(luaL_checknumber(L, 1));
+    const float z = static_cast<float>(luaL_checknumber(L, 2));
+    float h = 0.0f;
+    if (ctx && ctx->bridge && ctx->bridge->getTerrainHeight) {
+        h = ctx->bridge->getTerrainHeight(x, z);
+    }
+    lua_pushnumber(L, h);
+    return 1;
+}
+
+// --- Helios Engine 3.2 Sky Sanctuary Parkour / Builder / Save / UDP Multiplayer ---
+
+int l_spawnBlock(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const char* name = luaL_checkstring(L, 1);
+    const char* mesh = luaL_optstring(L, 2, "Cube");
+    const char* mat  = luaL_optstring(L, 3, "CarvedMarble");
+    const float x  = static_cast<float>(luaL_optnumber(L, 4, 0.0));
+    const float y  = static_cast<float>(luaL_optnumber(L, 5, 0.0));
+    const float z  = static_cast<float>(luaL_optnumber(L, 6, 0.0));
+    const float sx = static_cast<float>(luaL_optnumber(L, 7, 1.0));
+    const float sy = static_cast<float>(luaL_optnumber(L, 8, 1.0));
+    const float sz = static_cast<float>(luaL_optnumber(L, 9, 1.0));
+    const bool solid = lua_isnoneornil(L, 10) ? true : (lua_toboolean(L, 10) != 0);
+    EntityId id = kInvalidEntity;
+    if (ctx && ctx->bridge && ctx->bridge->spawnColliderEntity) {
+        id = ctx->bridge->spawnColliderEntity(
+            name ? name : "CustomBlock",
+            mesh ? mesh : "Cube",
+            mat ? mat : "",
+            {x, y, z},
+            {sx, sy, sz},
+            solid);
+    }
+    lua_pushinteger(L, static_cast<int>(id));
+    return 1;
+}
+
+int l_readGameFile(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const char* rel = luaL_checkstring(L, 1);
+    if (ctx && ctx->bridge && ctx->bridge->readGameFile && rel) {
+        const std::string data = ctx->bridge->readGameFile(rel);
+        if (!data.empty()) {
+            lua_pushlstring(L, data.data(), data.size());
+            return 1;
+        }
+    }
+    lua_pushnil(L);
+    return 1;
+}
+
+int l_writeGameFile(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const char* rel = luaL_checkstring(L, 1);
+    size_t len = 0;
+    const char* content = luaL_checklstring(L, 2, &len);
+    bool ok = false;
+    if (ctx && ctx->bridge && ctx->bridge->writeGameFile && rel && content) {
+        ok = ctx->bridge->writeGameFile(rel, std::string(content, len));
+    }
+    lua_pushboolean(L, ok ? 1 : 0);
+    return 1;
+}
+
+int l_netHost(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const int port = static_cast<int>(luaL_optinteger(L, 1, 7777));
+    bool ok = false;
+    if (ctx && ctx->bridge && ctx->bridge->netHost) ok = ctx->bridge->netHost(port);
+    lua_pushboolean(L, ok ? 1 : 0);
+    return 1;
+}
+
+int l_netJoin(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const char* host = luaL_optstring(L, 1, "127.0.0.1");
+    const int port = static_cast<int>(luaL_optinteger(L, 2, 7777));
+    bool ok = false;
+    if (ctx && ctx->bridge && ctx->bridge->netJoin && host) ok = ctx->bridge->netJoin(host, port);
+    lua_pushboolean(L, ok ? 1 : 0);
+    return 1;
+}
+
+int l_netClose(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    if (ctx && ctx->bridge && ctx->bridge->netClose) ctx->bridge->netClose();
+    return 0;
+}
+
+int l_netSend(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    size_t len = 0;
+    const char* msg = luaL_checklstring(L, 1, &len);
+    bool ok = false;
+    if (ctx && ctx->bridge && ctx->bridge->netSend && msg) {
+        ok = ctx->bridge->netSend(std::string(msg, len));
+    }
+    lua_pushboolean(L, ok ? 1 : 0);
+    return 1;
+}
+
+int l_netPoll(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    lua_newtable(L);
+    if (ctx && ctx->bridge && ctx->bridge->netPoll) {
+        const auto pkts = ctx->bridge->netPoll();
+        for (size_t i = 0; i < pkts.size(); ++i) {
+            lua_newtable(L);
+            lua_pushlstring(L, pkts[i].first.data(), pkts[i].first.size());
+            lua_setfield(L, -2, "data");
+            lua_pushlstring(L, pkts[i].second.data(), pkts[i].second.size());
+            lua_setfield(L, -2, "from");
+            lua_rawseti(L, -2, static_cast<int>(i + 1));
+        }
+    }
+    return 1;
+}
+
 const luaL_Reg kEngineLib[] = {
     {"getEntityPos", l_getEntityPos},
     {"setEntityPos", l_setEntityPos},
@@ -580,6 +830,28 @@ const luaL_Reg kEngineLib[] = {
     {"drawHudText", l_drawHudText},
     {"playAnimation", l_playAnimation},
     {"after", l_after},
+    // v3.1 Apex City / FPS / Vehicle bindings
+    {"wasKeyPressed", l_wasKeyPressed},
+    {"isMouseDown", l_isMouseDown},
+    {"wasMousePressed", l_wasMousePressed},
+    {"getCameraPos", l_getCameraPos},
+    {"getCameraForward", l_getCameraForward},
+    {"getCameraYawPitch", l_getCameraYawPitch},
+    {"setPlayerControlEnabled", l_setPlayerControlEnabled},
+    {"suppressDefaultLmb", l_suppressDefaultLmb},
+    {"setCameraOverride", l_setCameraOverride},
+    {"setEntityTint", l_setEntityTint},
+    {"setEntityVisible", l_setEntityVisible},
+    {"getTerrainHeight", l_getTerrainHeight},
+    // v3.2 Sky Sanctuary Parkour / Builder / Save / UDP Multiplayer
+    {"spawnBlock", l_spawnBlock},
+    {"readGameFile", l_readGameFile},
+    {"writeGameFile", l_writeGameFile},
+    {"netHost", l_netHost},
+    {"netJoin", l_netJoin},
+    {"netClose", l_netClose},
+    {"netSend", l_netSend},
+    {"netPoll", l_netPoll},
     {nullptr, nullptr}
 };
 
@@ -694,8 +966,16 @@ std::string ScriptingSystem::resolveScriptPath(const std::string& path) const {
     const fs::path p(path);
     std::error_code ec;
     if (p.is_absolute() && fs::exists(p, ec)) return p.string();
+    fs::path exeDir;
+#ifdef _WIN32
+    char exeBuf[MAX_PATH]{};
+    const DWORD n = GetModuleFileNameA(nullptr, exeBuf, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) exeDir = fs::path(exeBuf).parent_path();
+#endif
     const fs::path candidates[] = {
         p,
+        exeDir.empty() ? p : (exeDir / p),
+        exeDir.empty() ? p : (exeDir / "assets/scripts" / p.filename()),
         fs::path("assets/scripts") / p,
         fs::path("engine") / p,
         fs::path("engine/assets/scripts") / p,

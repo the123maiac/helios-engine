@@ -15,6 +15,7 @@ param(
     [string]$OutDir = '',
     [switch]$Force,
     [switch]$SkipSelfTest,
+    [switch]$InstallGlobal,
     [switch]$Json
 )
 
@@ -218,16 +219,16 @@ $readmeContent = @(
     ''
     'Files in this folder (already wired with absolute paths for this checkout):'
     ''
-    '- `mcp.json`, `claude_mcp.json`, `hermes_mcp.json`: stdio MCP server entry (`mcpServers.helios`).'
+    '- `mcp.json`, `claude_mcp.json`, `hermes_mcp.json`, `cursor_mcp.json`: stdio MCP server entry (`mcpServers.helios`).'
     '- `opencode.json`: OpenCode local MCP config.'
     '- `codex_config.toml`: Codex CLI `[mcp_servers.helios]` block.'
     '- `muse_agent.md`: Muse instruction prompt with paths filled in.'
     '- `claude_mcp_add.txt`: one-line `claude mcp add` command.'
     ''
-    'Workspace files at the repo root (`.mcp.json`, `opencode.json`, `AGENTS.md`, `CLAUDE.md`)',
+    'Workspace files at the repo root (`.mcp.json`, `.cursor/mcp.json`, `opencode.json`, `AGENTS.md`, `CLAUDE.md`)',
     'are auto-discovered when the agent opens the Helios checkout, so no copying is required',
-    'for Claude Code, OpenCode, Codex, Hermes, Muse, or Antigravity. Copy the generated files',
-    'only if you prefer user-level/global agent configuration.'
+    'for Claude Code, OpenCode, Cursor, Windsurf, Codex, Hermes, Muse, or Antigravity.',
+    'Re-run with `-InstallGlobal` to merge Helios into user-level OpenCode/Cursor/Codex configs.'
 ) -join "`n"
 
 $files = New-Object System.Collections.ArrayList
@@ -235,6 +236,7 @@ $outputs = @(
     @{ Name = 'mcp.json'; Content = $mcpConfig },
     @{ Name = 'claude_mcp.json'; Content = $mcpConfig },
     @{ Name = 'hermes_mcp.json'; Content = $mcpConfig },
+    @{ Name = 'cursor_mcp.json'; Content = $mcpConfig },
     @{ Name = 'opencode.json'; Content = $opencodeConfig },
     @{ Name = 'codex_config.toml'; Content = $codexConfig },
     @{ Name = 'muse_agent.md'; Content = $museContent },
@@ -248,6 +250,83 @@ foreach ($entry in $outputs) {
     Write-Info ("{0} {1}" -f $status.ToUpperInvariant(), $entry.Name)
 }
 
+function Merge-JsonKey {
+    param([string]$TargetPath, [string]$ContainerKey, [string]$EntryKey, [hashtable]$EntryValue)
+    $obj = [ordered]@{}
+    if (Test-Path -LiteralPath $TargetPath) {
+        try {
+            $raw = [System.IO.File]::ReadAllText($TargetPath)
+            if (-not [string]::IsNullOrWhiteSpace($raw)) {
+                $parsed = $raw | ConvertFrom-Json
+                foreach ($p in $parsed.PSObject.Properties) { $obj[$p.Name] = $p.Value }
+            }
+        } catch {
+            return 'skipped-invalid-json'
+        }
+    }
+    $container = [ordered]@{}
+    if ($obj.Contains($ContainerKey) -and $null -ne $obj[$ContainerKey]) {
+        foreach ($p in $obj[$ContainerKey].PSObject.Properties) { $container[$p.Name] = $p.Value }
+    }
+    $container[$EntryKey] = $EntryValue
+    $obj[$ContainerKey] = $container
+    $jsonOut = $obj | ConvertTo-Json -Depth 12
+    $parent = Split-Path -Parent $TargetPath
+    if (-not (Test-Path -LiteralPath $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    $normalized = $jsonOut -replace "`r`n", "`n"
+    if (Test-Path -LiteralPath $TargetPath) {
+        $existing = [System.IO.File]::ReadAllText($TargetPath) -replace "`r`n", "`n"
+        if ($existing -eq $normalized) { return 'unchanged' }
+    }
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($TargetPath, $normalized, $utf8)
+    return 'updated'
+}
+
+$globalInstalled = New-Object System.Collections.ArrayList
+if ($InstallGlobal) {
+    $homeDir = [Environment]::GetFolderPath('UserProfile')
+    if (-not [string]::IsNullOrWhiteSpace($homeDir)) {
+        $ocGlobal = Join-Path $homeDir '.config\opencode\opencode.json'
+        $ocStatus = Merge-JsonKey -TargetPath $ocGlobal -ContainerKey 'mcp' -EntryKey 'helios' -EntryValue @{
+            type = 'local'
+            command = @($pyFwd) + $argsList
+            enabled = $true
+            environment = @{ PYTHONUNBUFFERED = '1' }
+        }
+        [void]$globalInstalled.Add(@{ agent = 'opencode'; path = $ocGlobal; status = $ocStatus })
+        Write-Info ("GLOBAL {0} {1}" -f $ocStatus.ToUpperInvariant(), $ocGlobal)
+
+        $curGlobal = Join-Path $homeDir '.cursor\mcp.json'
+        $curStatus = Merge-JsonKey -TargetPath $curGlobal -ContainerKey 'mcpServers' -EntryKey 'helios' -EntryValue @{
+            command = $pyFwd
+            args = $argsList
+            cwd = $engineFwd
+            env = @{ PYTHONUNBUFFERED = '1' }
+        }
+        [void]$globalInstalled.Add(@{ agent = 'cursor'; path = $curGlobal; status = $curStatus })
+        Write-Info ("GLOBAL {0} {1}" -f $curStatus.ToUpperInvariant(), $curGlobal)
+
+        $codexDir = Join-Path $homeDir '.codex'
+        if (Test-Path -LiteralPath $codexDir) {
+            $codexGlobal = Join-Path $codexDir 'config.toml'
+            $existingToml = if (Test-Path -LiteralPath $codexGlobal) { [System.IO.File]::ReadAllText($codexGlobal) } else { '' }
+            if ($existingToml -match '(?m)^\[mcp_servers\.helios\]') {
+                $cxStatus = 'unchanged-existing'
+            } else {
+                $sep = if ($existingToml.Length -gt 0 -and -not $existingToml.EndsWith("`n")) { "`n`n" } elseif ($existingToml.Length -gt 0) { "`n" } else { '' }
+                $utf8 = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($codexGlobal, ($existingToml + $sep + $codexConfig + "`n"), $utf8)
+                $cxStatus = 'updated'
+            }
+            [void]$globalInstalled.Add(@{ agent = 'codex'; path = $codexGlobal; status = $cxStatus })
+            Write-Info ("GLOBAL {0} {1}" -f $cxStatus.ToUpperInvariant(), $codexGlobal)
+        }
+    }
+}
+
 $result = @{
     ok = $true
     engineDir = $EngineDir
@@ -255,6 +334,9 @@ $result = @{
     python = @{ command = $python.Command; prefix = $python.Prefix; version = $python.Version }
     checks = $checks
     files = $files
+}
+if ($InstallGlobal) {
+    $result['globalInstalled'] = $globalInstalled
 }
 Write-Info ("Done. Configs written to {0}" -f $OutDir)
 Emit-Result $result 0

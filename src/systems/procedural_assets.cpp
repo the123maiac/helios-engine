@@ -1697,15 +1697,504 @@ void addStaticBoxCollider(Registry& reg, EntityId id, const glm::vec3& halfExten
     col.offset = offset;
 }
 
+void generateCaliforniaAsphaltTextures(std::vector<TextureData>& out) {
+    constexpr uint32_t W = 1024;
+    constexpr uint32_t H = 1024;
+    auto albedo = makeTextureRGBA8("CaliforniaAsphalt_Albedo", W, H, true);
+    auto normal = makeTextureRGBA8("CaliforniaAsphalt_Normal", W, H, false);
+    auto orm    = makeTextureRGBA8("CaliforniaAsphalt_ORM", W, H, false);
+    std::vector<float> height(static_cast<size_t>(W) * H, 0.0f);
+
+    for (uint32_t y = 0; y < H; ++y) {
+        const float v = static_cast<float>(y) / static_cast<float>(H);
+        for (uint32_t x = 0; x < W; ++x) {
+            const float u = static_cast<float>(x) / static_cast<float>(W);
+            const float macro = tileableFbm(u, v, 4, 4, 7101u);
+            const float med   = tileableFbm(u, v, 16, 3, 7213u);
+            const float fine  = hash2f(static_cast<int>(x), static_cast<int>(y), 7331u);
+            const float speck = hash2f(static_cast<int>(x / 2), static_cast<int>(y / 2), 7417u);
+
+            const float t1 = std::exp(-std::pow((u - 0.27f) / 0.11f, 2.0f));
+            const float t2 = std::exp(-std::pow((u - 0.73f) / 0.11f, 2.0f));
+            const float track = saturate(t1 + t2) * (0.72f + 0.28f * macro);
+
+            // Organic rain puddles for mirror-sharp Hardware RT neon/sunset reflections!
+            const float puddle = smoothstep(0.57f, 0.69f, tileableFbm(u, v, 3, 4, 7907u)) * (1.0f - smoothstep(0.75f, 0.95f, track));
+            const float dampRim = smoothstep(0.46f, 0.60f, tileableFbm(u, v, 3, 4, 7907u));
+
+            float wf1 = 0.0f, wEdge = 0.0f;
+            tileableWorley(u + (macro - 0.5f) * 0.08f, v + (med - 0.5f) * 0.08f, 6, 7507u, wf1, wEdge);
+            const float crack = (1.0f - smoothstep(0.0f, 0.020f, wEdge)) * smoothstep(0.44f, 0.74f, macro);
+
+            float base = 0.185f + (macro - 0.5f) * 0.044f + (med - 0.5f) * 0.028f;
+            const float quartz = smoothstep(0.87f, 0.98f, fine) * 0.075f;
+            const float basalt = smoothstep(0.83f, 0.97f, 1.0f - speck) * -0.040f;
+            base += quartz + basalt;
+            base *= (1.0f - track * 0.18f);
+            base = lerpf(base, 0.048f, crack * 0.85f);
+
+            const float dust = smoothstep(0.62f, 0.90f, tileableFbm(u, v, 6, 3, 7603u)) * (1.0f - track * 0.65f) * (1.0f - dampRim);
+            glm::vec3 col = glm::vec3(base * 0.97f, base * 0.99f, base * 1.04f)
+                          + glm::vec3(0.028f, 0.024f, 0.018f) * dust;
+            col *= lerpf(1.0f, 0.68f, dampRim);
+            col *= lerpf(1.0f, 0.44f, puddle);
+
+            float h = 0.5f + (med - 0.5f) * 0.08f + (fine - 0.5f) * 0.04f - crack * 0.18f - track * 0.03f;
+            h = lerpf(h, 0.5f, puddle * 0.96f);
+            height[static_cast<size_t>(y) * W + x] = h;
+
+            float rough = 0.82f - track * 0.24f - quartz * 0.8f + dust * 0.06f - dampRim * 0.26f;
+            rough = lerpf(rough, 0.36f, crack * 0.8f);
+            rough = lerpf(rough, 0.045f, puddle);
+            const float ao = saturate(0.92f + (med - 0.5f) * 0.14f - crack * 0.38f + puddle * 0.08f);
+
+            const size_t idx = (static_cast<size_t>(y) * W + x) * 4u;
+            albedo.pixels[idx + 0] = toU8(col.r);
+            albedo.pixels[idx + 1] = toU8(col.g);
+            albedo.pixels[idx + 2] = toU8(col.b);
+            albedo.pixels[idx + 3] = 255;
+
+            orm.pixels[idx + 0] = toU8(ao);
+            orm.pixels[idx + 1] = toU8(std::clamp(rough, 0.04f, 0.86f));
+            orm.pixels[idx + 2] = 0;
+            orm.pixels[idx + 3] = 255;
+        }
+    }
+    buildNormalFromHeight(height, W, H, 0.48f, normal);
+    out.push_back(std::move(albedo));
+    out.push_back(std::move(normal));
+    out.push_back(std::move(orm));
+}
+
+void generateGlassSkyscraperTextures(std::vector<TextureData>& out) {
+    constexpr uint32_t W = 1024;
+    constexpr uint32_t H = 1024;
+    auto albedo   = makeTextureRGBA8("GlassSkyscraper_Albedo", W, H, true);
+    auto normal   = makeTextureRGBA8("GlassSkyscraper_Normal", W, H, false);
+    auto orm      = makeTextureRGBA8("GlassSkyscraper_ORM", W, H, false);
+    auto emissive = makeTextureRGBA8("GlassSkyscraper_Emissive", W, H, true);
+    std::vector<float> height(static_cast<size_t>(W) * H, 0.0f);
+
+    constexpr int cols = 6;
+    constexpr int rows = 12;
+    for (uint32_t y = 0; y < H; ++y) {
+        const float v = static_cast<float>(y) / static_cast<float>(H);
+        const float rf = v * static_cast<float>(rows);
+        const int row = static_cast<int>(std::floor(rf)) % rows;
+        const float rv = rf - std::floor(rf);
+        for (uint32_t x = 0; x < W; ++x) {
+            const float u = static_cast<float>(x) / static_cast<float>(W);
+            const float cf = u * static_cast<float>(cols);
+            const int col = static_cast<int>(std::floor(cf)) % cols;
+            const float cu = cf - std::floor(cf);
+
+            const bool isMullionV = (cu < 0.048f || cu > 0.952f);
+            const bool isSpandrel = (rv < 0.145f || rv > 0.945f);
+            const bool isTransom  = (rv > 0.50f && rv < 0.532f);
+            const bool isFrame = isMullionV || isSpandrel || isTransom;
+
+            const float cellRnd = hash2f(col, row, 8819u);
+            const float cellRnd2 = hash2f(col + 13, row + 7, 8893u);
+            const float brush = tileableValueNoise(u * 4.0f, v * 0.5f, 16, 8923u);
+
+            glm::vec3 colRgb(0.06f, 0.11f, 0.17f);
+            glm::vec3 emRgb(0.0f);
+            float rough = 0.05f;
+            float met = 0.94f;
+            float ao = 0.98f;
+            float h = 0.25f;
+
+            if (isFrame) {
+                const float metalShade = 0.12f + brush * 0.05f + (isSpandrel ? -0.015f : 0.03f);
+                colRgb = glm::vec3(metalShade * 0.92f, metalShade * 0.96f, metalShade * 1.05f);
+                rough = isSpandrel ? 0.36f : 0.28f;
+                met = 0.88f;
+                ao = (isMullionV && isSpandrel) ? 0.82f : 0.94f;
+                h = isSpandrel ? 0.84f : 0.96f;
+            } else {
+                const float blindLine = smoothstep(0.68f, 0.74f, rv) * ((cellRnd2 > 0.58f) ? 0.20f : 0.0f);
+                const float skyGrad = 0.76f + 0.36f * rv;
+                colRgb = glm::vec3(0.045f, 0.105f, 0.165f) * skyGrad + glm::vec3(0.032f, 0.052f, 0.078f) * cellRnd + glm::vec3(blindLine * 0.38f);
+                rough = 0.042f + 0.032f * cellRnd2 + blindLine * 0.22f;
+                met = 0.94f;
+                const float edgeDist = std::min({cu - 0.048f, 0.952f - cu, rv - 0.145f, 0.945f - rv});
+                ao = 0.76f + 0.24f * smoothstep(0.0f, 0.07f, edgeDist);
+                h = 0.22f;
+
+                // Luxury Miami sunset/evening lit interior penthouse & office suites
+                if (cellRnd > 0.54f && blindLine < 0.05f) {
+                    const float falloff = smoothstep(0.145f, 0.30f, rv) * (1.0f - smoothstep(0.84f, 0.945f, rv));
+                    const float interiorBand = 0.74f + 0.26f * std::sin(rv * 20.0f + cellRnd2 * 6.0f);
+                    const float lum = (0.36f + 0.64f * ((cellRnd - 0.54f) / 0.46f)) * falloff * interiorBand;
+                    if (cellRnd2 > 0.80f) {
+                        emRgb = glm::vec3(0.24f, 0.88f, 1.00f) * lum * 0.88f;
+                    } else if (cellRnd2 > 0.58f) {
+                        emRgb = glm::vec3(1.00f, 0.72f, 0.56f) * lum * 0.96f;
+                    } else if (cellRnd2 > 0.26f) {
+                        emRgb = glm::vec3(1.00f, 0.86f, 0.58f) * lum * 0.98f;
+                    } else {
+                        emRgb = glm::vec3(0.82f, 0.91f, 1.00f) * lum * 0.78f;
+                    }
+                }
+            }
+
+            height[static_cast<size_t>(y) * W + x] = h;
+            const size_t idx = (static_cast<size_t>(y) * W + x) * 4u;
+            albedo.pixels[idx + 0] = toU8(colRgb.r);
+            albedo.pixels[idx + 1] = toU8(colRgb.g);
+            albedo.pixels[idx + 2] = toU8(colRgb.b);
+            albedo.pixels[idx + 3] = 255;
+
+            orm.pixels[idx + 0] = toU8(ao);
+            orm.pixels[idx + 1] = toU8(std::clamp(rough, 0.04f, 0.95f));
+            orm.pixels[idx + 2] = toU8(met);
+            orm.pixels[idx + 3] = 255;
+
+            emissive.pixels[idx + 0] = toU8(emRgb.r);
+            emissive.pixels[idx + 1] = toU8(emRgb.g);
+            emissive.pixels[idx + 2] = toU8(emRgb.b);
+            emissive.pixels[idx + 3] = 255;
+        }
+    }
+    buildNormalFromHeight(height, W, H, 2.8f, normal);
+    out.push_back(std::move(albedo));
+    out.push_back(std::move(normal));
+    out.push_back(std::move(orm));
+    out.push_back(std::move(emissive));
+}
+
+void appendQuadOutward(MeshData& m, const glm::vec3& p0, const glm::vec3& p1, const glm::vec3& p2, const glm::vec3& p3,
+                       const glm::vec3& hintOutward, float uvScale = 0.65f) {
+    glm::vec3 n = glm::cross(p1 - p0, p2 - p0);
+    bool flip = false;
+    if (glm::length(n) < 1e-6f) n = glm::cross(p2 - p0, p3 - p0);
+    if (glm::length(n) > 1e-6f) {
+        n = glm::normalize(n);
+        if (glm::dot(n, hintOutward) < 0.0f) {
+            n = -n;
+            flip = true;
+        }
+    } else {
+        n = glm::normalize(hintOutward);
+    }
+    const glm::vec3 q1 = flip ? p3 : p1;
+    const glm::vec3 q3 = flip ? p1 : p3;
+    const float uLen = glm::length(q1 - p0) * uvScale;
+    const float vLen = glm::length(q3 - p0) * uvScale;
+    const uint32_t base = static_cast<uint32_t>(m.vertices.size());
+    m.vertices.push_back({p0, n, {0.0f, 0.0f}, {}});
+    m.vertices.push_back({q1, n, {uLen, 0.0f}, {}});
+    m.vertices.push_back({p2, n, {uLen, vLen}, {}});
+    m.vertices.push_back({q3, n, {0.0f, vLen}, {}});
+    m.indices.push_back(base + 0); m.indices.push_back(base + 1); m.indices.push_back(base + 2);
+    m.indices.push_back(base + 0); m.indices.push_back(base + 2); m.indices.push_back(base + 3);
+}
+
+void appendLoftedRings(MeshData& m, const std::vector<std::vector<glm::vec3>>& rings, bool capEnds, float uvScale = 0.5f) {
+    if (rings.size() < 2 || rings[0].size() < 3) return;
+    const size_t nPts = rings[0].size();
+    for (size_t ir = 0; ir + 1 < rings.size(); ++ir) {
+        const auto& r0 = rings[ir];
+        const auto& r1 = rings[ir + 1];
+        glm::vec3 c0(0.0f), c1(0.0f);
+        for (size_t j = 0; j < nPts; ++j) { c0 += r0[j]; c1 += r1[j]; }
+        c0 /= static_cast<float>(nPts);
+        c1 /= static_cast<float>(nPts);
+        const glm::vec3 cMid = 0.5f * (c0 + c1);
+        for (size_t j = 0; j < nPts; ++j) {
+            const size_t jn = (j + 1) % nPts;
+            const glm::vec3 p0 = r0[j], p1 = r0[jn], p2 = r1[jn], p3 = r1[j];
+            const glm::vec3 outHint = 0.25f * (p0 + p1 + p2 + p3) - cMid;
+            appendQuadOutward(m, p0, p1, p2, p3, outHint, uvScale);
+        }
+    }
+    if (capEnds) {
+        glm::vec3 cFront(0.0f), cBack(0.0f);
+        for (size_t j = 0; j < nPts; ++j) { cFront += rings.front()[j]; cBack += rings.back()[j]; }
+        cFront /= static_cast<float>(nPts);
+        cBack /= static_cast<float>(nPts);
+        const glm::vec3 dirFront = glm::normalize(cFront - cBack);
+        for (size_t j = 0; j < nPts; ++j) {
+            const size_t jn = (j + 1) % nPts;
+            const glm::vec3 a = rings.front()[j], b = rings.front()[jn];
+            glm::vec3 n = glm::cross(a - cFront, b - cFront);
+            const uint32_t base = static_cast<uint32_t>(m.vertices.size());
+            const glm::vec3 fn = (glm::dot(n, dirFront) >= 0.0f) ? dirFront : -dirFront;
+            m.vertices.push_back({cFront, fn, {0.5f, 0.5f}, {}});
+            if (glm::dot(n, dirFront) >= 0.0f) {
+                m.vertices.push_back({a, fn, {0.0f, 0.0f}, {}});
+                m.vertices.push_back({b, fn, {1.0f, 0.0f}, {}});
+            } else {
+                m.vertices.push_back({b, fn, {0.0f, 0.0f}, {}});
+                m.vertices.push_back({a, fn, {1.0f, 0.0f}, {}});
+            }
+            m.indices.push_back(base); m.indices.push_back(base + 1); m.indices.push_back(base + 2);
+        }
+        for (size_t j = 0; j < nPts; ++j) {
+            const size_t jn = (j + 1) % nPts;
+            const glm::vec3 a = rings.back()[j], b = rings.back()[jn];
+            glm::vec3 n = glm::cross(a - cBack, b - cBack);
+            const uint32_t base = static_cast<uint32_t>(m.vertices.size());
+            const glm::vec3 bn = -dirFront;
+            m.vertices.push_back({cBack, bn, {0.5f, 0.5f}, {}});
+            if (glm::dot(n, bn) >= 0.0f) {
+                m.vertices.push_back({a, bn, {0.0f, 0.0f}, {}});
+                m.vertices.push_back({b, bn, {1.0f, 0.0f}, {}});
+            } else {
+                m.vertices.push_back({b, bn, {0.0f, 0.0f}, {}});
+                m.vertices.push_back({a, bn, {1.0f, 0.0f}, {}});
+            }
+            m.indices.push_back(base); m.indices.push_back(base + 1); m.indices.push_back(base + 2);
+        }
+    }
+}
+
+// Sculpted exotic supercar lower body shell (length 4.60m, width 2.05m, facing -Z forward)
+MeshData createSportsCarBodyMesh() {
+    MeshData m;
+    m.name = "SportsCarBody";
+
+    struct Station {
+        float z;
+        float yBot;
+        float yMid;
+        float yBelt;
+        float yCrown;
+        float hwBot;
+        float hwMid;
+        float hwBelt;
+    };
+    const std::vector<Station> stations = {
+        {-2.30f, 0.23f, 0.36f, 0.48f, 0.50f, 0.72f, 0.80f, 0.64f}, // nose splitter lip
+        {-2.02f, 0.22f, 0.44f, 0.62f, 0.64f, 0.88f, 0.96f, 0.82f}, // front bumper corners
+        {-1.42f, 0.22f, 0.52f, 0.76f, 0.73f, 0.95f, 1.04f, 0.94f}, // flared front fender arch
+        {-0.78f, 0.20f, 0.50f, 0.79f, 0.74f, 0.92f, 0.98f, 0.90f}, // tucked door waist
+        { 0.38f, 0.20f, 0.52f, 0.80f, 0.76f, 0.93f, 1.00f, 0.92f}, // rear intake flare start
+        { 1.32f, 0.22f, 0.58f, 0.88f, 0.83f, 0.96f, 1.05f, 0.96f}, // muscular rear haunch
+        { 1.98f, 0.24f, 0.56f, 0.84f, 0.82f, 0.92f, 0.98f, 0.88f}, // rear deck tail taper
+        { 2.30f, 0.30f, 0.52f, 0.79f, 0.77f, 0.84f, 0.88f, 0.78f}, // crisp rear fascia
+    };
+
+    std::vector<std::vector<glm::vec3>> rings;
+    rings.reserve(stations.size());
+    for (const auto& s : stations) {
+        const float xC = s.hwBelt * 0.48f;
+        rings.push_back({
+            {-s.hwBot,  s.yBot,   s.z},
+            { s.hwBot,  s.yBot,   s.z},
+            { s.hwMid,  s.yMid,   s.z},
+            { s.hwBelt, s.yBelt,  s.z},
+            { xC,       s.yCrown, s.z},
+            {-xC,       s.yCrown, s.z},
+            {-s.hwBelt, s.yBelt,  s.z},
+            {-s.hwMid,  s.yMid,   s.z},
+        });
+    }
+    appendLoftedRings(m, rings, true, 0.42f);
+
+    // Sculpted aero accents: front splitter lip, side rocker skirts, hood extractor vent, rear diffuser fins
+    appendBox(m, {0.0f, 0.19f, -2.18f}, {1.68f, 0.055f, 0.38f}, 0.5f);
+    appendBox(m, {-0.96f, 0.21f, -0.10f}, {0.10f, 0.07f, 1.88f}, 0.5f);
+    appendBox(m, { 0.96f, 0.21f, -0.10f}, {0.10f, 0.07f, 1.88f}, 0.5f);
+    appendBox(m, {0.0f, 0.74f, -1.32f}, {0.68f, 0.045f, 0.56f}, 0.5f);
+    for (float fx : {-0.54f, -0.18f, 0.18f, 0.54f}) {
+        appendBox(m, {fx, 0.27f, 2.24f}, {0.045f, 0.18f, 0.26f}, 0.5f);
+    }
+    // Dual exhaust tailpipe bezels
+    for (float ex : {-0.44f, 0.44f}) {
+        appendBox(m, {ex, 0.34f, 2.28f}, {0.16f, 0.10f, 0.12f}, 0.8f);
+    }
+    computeTangentsAndBounds(m);
+    return m;
+}
+
+// Inward-tapered tumblehome greenhouse canopy sitting flush on SportsCarBody (facing -Z)
+MeshData createSportsCarCabinMesh() {
+    MeshData m;
+    m.name = "SportsCarCabin";
+
+    struct CabStation {
+        float z;
+        float yBase;
+        float yTop;
+        float hwBase;
+        float hwTop;
+    };
+    const std::vector<CabStation> st = {
+        {-1.18f, 0.70f, 0.75f, 0.80f, 0.70f}, // cowl base of windshield
+        {-0.40f, 0.72f, 1.21f, 0.86f, 0.63f}, // windshield header / A-pillar top
+        { 0.48f, 0.74f, 1.23f, 0.85f, 0.62f}, // roof peak behind seats
+        { 1.38f, 0.78f, 0.86f, 0.76f, 0.54f}, // fastback rear glass tail
+    };
+    std::vector<std::vector<glm::vec3>> rings;
+    rings.reserve(st.size());
+    for (const auto& s : st) {
+        rings.push_back({
+            {-s.hwBase, s.yBase, s.z},
+            { s.hwBase, s.yBase, s.z},
+            { s.hwTop,  s.yTop,  s.z},
+            { 0.0f,     s.yTop + 0.03f, s.z},
+            {-s.hwTop,  s.yTop,  s.z},
+        });
+    }
+    appendLoftedRings(m, rings, true, 0.55f);
+    computeTangentsAndBounds(m);
+    return m;
+}
+
+// 24-segment deep-dish performance tire + concave alloy rim + twin 5-spoke center (axle along X)
+MeshData createSportsCarWheelMesh() {
+    MeshData temp;
+    constexpr float R = 0.40f;
+    constexpr float halfW = 0.17f;
+    const std::vector<glm::vec2> profile = {
+        {0.08f, -halfW * 0.72f},
+        {0.26f, -halfW * 0.88f},
+        {0.31f, -halfW * 0.96f},
+        {0.37f, -halfW},
+        {R,     -halfW * 0.86f},
+        {R,      halfW * 0.86f},
+        {0.37f,  halfW},
+        {0.31f,  halfW * 0.96f},
+        {0.26f,  halfW * 0.88f},
+        {0.08f,  halfW * 0.72f},
+    };
+    appendLathe(temp, profile, 24, 1.0f, 1.0f, true);
+
+    MeshData m;
+    m.name = "SportsCarWheel";
+    m.vertices.reserve(temp.vertices.size());
+    m.indices = temp.indices;
+    // Proper +90 deg Z rotation: (x, y, z) -> (y, -x, z), det = +1 (preserves CCW outward winding!)
+    for (const auto& v : temp.vertices) {
+        Vertex nv = v;
+        nv.pos = {v.pos.y, -v.pos.x, v.pos.z};
+        nv.normal = {v.normal.y, -v.normal.x, v.normal.z};
+        m.vertices.push_back(nv);
+    }
+    // Raised center hub & 5 sculpted spokes on both faces for crisp rolling motion read
+    for (float side : {-1.0f, 1.0f}) {
+        const float sx = side * (halfW * 0.84f);
+        appendBox(m, {sx, 0.0f, 0.0f}, {0.06f, 0.14f, 0.14f}, 1.0f);
+        for (int i = 0; i < 5; ++i) {
+            const float ang = static_cast<float>(i) * (kTwoPi / 5.0f);
+            const float cy = std::cos(ang) * 0.17f;
+            const float cz = std::sin(ang) * 0.17f;
+            const glm::vec3 dir(0.0f, std::cos(ang), std::sin(ang));
+            const glm::vec3 tan(0.0f, -std::sin(ang), std::cos(ang));
+            const glm::vec3 baseP(sx, cy, cz);
+            const glm::vec3 p0 = baseP - dir * 0.11f - tan * 0.025f + glm::vec3(side * 0.015f, 0, 0);
+            const glm::vec3 p1 = baseP - dir * 0.11f + tan * 0.025f + glm::vec3(side * 0.015f, 0, 0);
+            const glm::vec3 p2 = baseP + dir * 0.11f + tan * 0.018f + glm::vec3(side * 0.008f, 0, 0);
+            const glm::vec3 p3 = baseP + dir * 0.11f - tan * 0.018f + glm::vec3(side * 0.008f, 0, 0);
+            appendQuadOutward(m, p0, p1, p2, p3, glm::vec3(side, 0.0f, 0.0f), 1.0f);
+        }
+    }
+    computeTangentsAndBounds(m);
+    return m;
+}
+
+// Swept GT carbon rear spoiler with swan-neck struts & aero endplates (facing -Z)
+MeshData createSportsCarWingMesh() {
+    MeshData m;
+    m.name = "SportsCarWing";
+    // Cambered main airfoil blade spanning X in [-0.97, 0.97]
+    std::vector<std::vector<glm::vec3>> rings;
+    for (float x : {-0.96f, -0.45f, 0.0f, 0.45f, 0.96f}) {
+        const float lift = std::abs(x) * 0.04f;
+        const float sweep = std::abs(x) * 0.10f;
+        rings.push_back({
+            {x, 0.25f + lift, -0.16f + sweep},
+            {x, 0.27f + lift,  0.00f + sweep},
+            {x, 0.30f + lift,  0.18f + sweep},
+            {x, 0.26f + lift,  0.18f + sweep},
+            {x, 0.23f + lift, -0.02f + sweep},
+        });
+    }
+    appendLoftedRings(m, rings, true, 0.7f);
+    // Side aero endplates & swan-neck struts
+    for (float side : {-1.0f, 1.0f}) {
+        appendBox(m, {side * 0.98f, 0.28f, 0.11f}, {0.035f, 0.28f, 0.44f}, 0.8f);
+        appendBox(m, {side * 0.44f, 0.12f, -0.02f}, {0.055f, 0.28f, 0.18f}, 0.8f);
+    }
+    computeTangentsAndBounds(m);
+    return m;
+}
+
+// Beveled stunt launch ramp rising smoothly toward -Z (width 5.8m, length 10.5m, height 3.0m)
+MeshData createStuntRampMesh() {
+    MeshData m;
+    m.name = "StuntRamp";
+    const float hw = 2.9f;
+    const float zStart = 5.25f;
+    const float zEnd = -5.25f;
+    const float maxH = 3.0f;
+    constexpr int segs = 10;
+
+    std::vector<std::vector<glm::vec3>> rings;
+    rings.reserve(segs + 1);
+    for (int i = 0; i <= segs; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(segs);
+        const float z = lerpf(zStart, zEnd, t);
+        // Gentle concave transition into crisp kicker lip
+        const float yTop = maxH * (0.62f * t + 0.38f * t * t);
+        const float yBase = 0.0f;
+        rings.push_back({
+            {-hw,         yBase,        z},
+            { hw,         yBase,        z},
+            { hw,         yTop + 0.24f, z},
+            { hw - 0.22f, yTop + 0.24f, z},
+            { hw - 0.28f, yTop,         z},
+            {-hw + 0.28f, yTop,         z},
+            {-hw + 0.22f, yTop + 0.24f, z},
+            {-hw,         yTop + 0.24f, z},
+        });
+    }
+    appendLoftedRings(m, rings, true, 0.25f);
+    computeTangentsAndBounds(m);
+    return m;
+}
+
+// Multi-part tactical pulse rifle viewmodel facing -Z forward
+MeshData createWeaponRifleMesh() {
+    MeshData m;
+    m.name = "WeaponRifle";
+    // Upper/lower beveled receiver
+    appendChamferedBox(m, {0.0f, 0.02f, -0.04f}, {0.072f, 0.105f, 0.36f}, 0.012f, 2.0f);
+    // Ventilated forward handguard shroud
+    appendChamferedBox(m, {0.0f, 0.028f, -0.34f}, {0.062f, 0.082f, 0.30f}, 0.010f, 2.0f);
+    // Heavy fluted barrel & muzzle brake extending toward -Z
+    appendBox(m, {0.0f, 0.032f, -0.58f}, {0.028f, 0.028f, 0.26f}, 3.0f);
+    appendBox(m, {0.0f, 0.032f, -0.71f}, {0.042f, 0.042f, 0.065f}, 3.0f);
+    // Under-barrel rail & angled tactical foregrip
+    appendBox(m, {0.0f, -0.055f, -0.34f}, {0.032f, 0.095f, 0.048f}, 2.0f);
+    // Curved ammo magazine
+    appendBox(m, {0.0f, -0.105f, -0.10f}, {0.042f, 0.155f, 0.072f}, 2.0f);
+    appendBox(m, {0.0f, -0.185f, -0.12f}, {0.042f, 0.055f, 0.072f}, 2.0f);
+    // Pistol grip
+    appendBox(m, {0.0f, -0.082f, 0.09f}, {0.040f, 0.125f, 0.052f}, 2.0f);
+    // Buttstock + cheek riser
+    appendBox(m, {0.0f, 0.012f, 0.23f}, {0.046f, 0.072f, 0.19f}, 2.0f);
+    appendBox(m, {0.0f, -0.008f, 0.34f}, {0.052f, 0.125f, 0.045f}, 2.0f);
+    // Top Picatinny rail + crisp holographic sight frame
+    appendBox(m, {0.0f, 0.082f, -0.12f}, {0.034f, 0.022f, 0.42f}, 3.0f);
+    appendBox(m, {0.0f, 0.106f, -0.04f}, {0.046f, 0.024f, 0.095f}, 3.0f);
+    appendBox(m, {-0.022f, 0.132f, -0.04f}, {0.008f, 0.046f, 0.080f}, 3.0f);
+    appendBox(m, { 0.022f, 0.132f, -0.04f}, {0.008f, 0.046f, 0.080f}, 3.0f);
+    appendBox(m, { 0.0f,   0.156f, -0.04f}, {0.052f, 0.009f, 0.080f}, 3.0f);
+    computeTangentsAndBounds(m);
+    return m;
+}
+
 } // namespace
 
 void generateProceduralAssets(AssetLibrary& assets) {
     const auto t0 = std::chrono::steady_clock::now();
 
     // 1. Procedural PBR Textures generated on a bounded worker pool (heaviest 1024² sets scheduled first!)
-    std::array<std::vector<TextureData>, 16> texBuckets;
+    std::array<std::vector<TextureData>, 18> texBuckets;
     {
-        const std::array<std::function<void()>, 16> jobs = {{
+        const std::array<std::function<void()>, 18> jobs = {{
             [&] { generateTravertineTextures(texBuckets[0]); },
             [&] { generateMarbleTextures(texBuckets[1]); },
             [&] { generateMossyStoneTextures(texBuckets[2]); },
@@ -1722,6 +2211,8 @@ void generateProceduralAssets(AssetLibrary& assets) {
             [&] { generateEditorGridTextures(texBuckets[8]); },
             [&] { generateFoliageTextures(texBuckets[9]); },
             [&] { generateGlowingCoalsTextures(texBuckets[6]); },
+            [&] { generateCaliforniaAsphaltTextures(texBuckets[16]); },
+            [&] { generateGlassSkyscraperTextures(texBuckets[17]); },
         }};
         const unsigned int hw = std::max(2u, std::min(12u, std::thread::hardware_concurrency()));
         const unsigned int workerCount = std::min<unsigned int>(hw, static_cast<unsigned int>(jobs.size()));
@@ -1980,6 +2471,77 @@ void generateProceduralAssets(AssetLibrary& assets) {
         m.emissiveIntensity = 18.0f;
         assets.addMaterial(std::move(m));
     }
+    // Helios v3.1 Apex City materials (appended to preserve existing material indices)
+    {
+        MaterialDesc m;
+        m.name = "CaliforniaAsphalt";
+        m.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
+        m.roughness = 1.0f;
+        m.metallic = 0.0f;
+        m.normalScale = 0.32f;
+        m.aoStrength = 1.0f;
+        m.uvScale = 1.0f;
+        m.albedoTexture = "CaliforniaAsphalt_Albedo";
+        m.normalTexture = "CaliforniaAsphalt_Normal";
+        m.ormTexture = "CaliforniaAsphalt_ORM";
+        assets.addMaterial(std::move(m));
+    }
+    {
+        MaterialDesc m;
+        m.name = "GlassSkyscraper";
+        m.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
+        m.roughness = 1.0f;
+        m.metallic = 1.0f;
+        m.normalScale = 1.0f;
+        m.aoStrength = 1.0f;
+        m.emissiveColor = {1.0f, 1.0f, 1.0f};
+        m.emissiveIntensity = 1.85f;
+        m.albedoTexture = "GlassSkyscraper_Albedo";
+        m.normalTexture = "GlassSkyscraper_Normal";
+        m.ormTexture = "GlassSkyscraper_ORM";
+        m.emissiveTexture = "GlassSkyscraper_Emissive";
+        assets.addMaterial(std::move(m));
+    }
+    auto addSolidMat = [&](const std::string& name, const glm::vec4& col, float met, float rgh,
+                           const glm::vec3& emCol = glm::vec3(0.0f), float emInt = 0.0f) {
+        MaterialDesc m;
+        m.name = name;
+        m.baseColor = col;
+        m.metallic = met;
+        m.roughness = rgh;
+        m.emissiveColor = emCol;
+        m.emissiveIntensity = emInt;
+        assets.addMaterial(std::move(m));
+    };
+    addSolidMat("CarPaintCrimson",  {0.82f, 0.08f, 0.13f, 1.0f}, 0.86f, 0.13f);
+    addSolidMat("CarPaintCyan",     {0.06f, 0.84f, 0.94f, 1.0f}, 0.88f, 0.11f);
+    addSolidMat("CarPaintGold",     {0.95f, 0.68f, 0.12f, 1.0f}, 0.90f, 0.13f);
+    addSolidMat("CarPaintPolice",   {0.07f, 0.09f, 0.14f, 1.0f}, 0.78f, 0.17f);
+    addSolidMat("CarGlass",         {0.04f, 0.08f, 0.15f, 1.0f}, 0.94f, 0.05f);
+    addSolidMat("CarCarbon",        {0.09f, 0.10f, 0.12f, 1.0f}, 0.22f, 0.58f);
+    addSolidMat("CarRubber",        {0.06f, 0.06f, 0.07f, 1.0f}, 0.00f, 0.90f);
+    addSolidMat("HeadlightEmissive",{1.00f, 0.97f, 0.88f, 1.0f}, 0.10f, 0.12f, {1.00f, 0.95f, 0.82f}, 7.5f);
+    addSolidMat("TailRedEmissive",  {1.00f, 0.10f, 0.08f, 1.0f}, 0.10f, 0.14f, {1.00f, 0.08f, 0.06f}, 6.5f);
+    addSolidMat("NeonCyanEmissive", {0.10f, 0.95f, 1.00f, 1.0f}, 0.10f, 0.14f, {0.08f, 0.90f, 1.00f}, 6.0f);
+    addSolidMat("RoadLineYellow",   {0.94f, 0.74f, 0.14f, 1.0f}, 0.00f, 0.78f);
+    addSolidMat("RoadLineWhite",    {0.90f, 0.91f, 0.92f, 1.0f}, 0.00f, 0.76f);
+    // GTA VI / Vice Bay sunset neon & luxury architectural materials
+    addSolidMat("NeonPinkEmissive",    {1.00f, 0.18f, 0.58f, 1.0f}, 0.10f, 0.14f, {1.00f, 0.14f, 0.54f}, 6.5f);
+    addSolidMat("NeonAmberEmissive",   {1.00f, 0.68f, 0.18f, 1.0f}, 0.10f, 0.14f, {1.00f, 0.58f, 0.12f}, 5.5f);
+    addSolidMat("ViceStorefrontGlass", {0.96f, 0.88f, 0.74f, 1.0f}, 0.40f, 0.12f, {1.00f, 0.82f, 0.55f}, 2.8f);
+    {
+        MaterialDesc m;
+        m.name = "SidewalkGranite";
+        m.baseColor = {0.84f, 0.80f, 0.74f, 1.0f};
+        m.roughness = 0.68f;
+        m.metallic = 0.0f;
+        m.normalScale = 0.45f;
+        m.aoStrength = 1.0f;
+        m.albedoTexture = "Travertine_Albedo";
+        m.normalTexture = "Travertine_Normal";
+        m.ormTexture = "Travertine_ORM";
+        assets.addMaterial(std::move(m));
+    }
 
     // 3. Procedural 3D Meshes
     assets.addMesh(createFlutedColumnMesh());
@@ -2039,6 +2601,13 @@ void generateProceduralAssets(AssetLibrary& assets) {
             assets.addAnimation(std::move(clip));
         }
     }
+    // Helios v3.1 Apex City sculpted meshes (facing -Z forward, appended to preserve indices)
+    assets.addMesh(createSportsCarBodyMesh());
+    assets.addMesh(createSportsCarCabinMesh());
+    assets.addMesh(createSportsCarWheelMesh());
+    assets.addMesh(createSportsCarWingMesh());
+    assets.addMesh(createStuntRampMesh());
+    assets.addMesh(createWeaponRifleMesh());
 
     const auto t1 = std::chrono::steady_clock::now();
     const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();

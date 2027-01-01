@@ -6,6 +6,14 @@ Developed and tested on an Intel Arc B580 (Windows 11, Ryzen 5 5600X). It uses o
 
 > **Status:** active hobby project. Windows + MSVC only for now. Expect rough edges.
 
+## Prebuilt Windows Download (No Build Needed)
+
+Ready-to-run Windows x64 binaries (`helios_engine.exe`, `helios_runtime.exe`, precompiled `shaders/`, and `Launch_Helios_Editor.bat`) are bundled directly in **[`assets/windows/`](assets/windows/README.md)** — download the repo and launch immediately with no Visual Studio or Vulkan SDK required:
+
+```powershell
+.\assets\windows\Launch_Helios_Editor.bat --valley
+```
+
 ## Features
 
 **Rendering**
@@ -88,11 +96,18 @@ Helios is designed to be driven by agents such as Antigravity, Claude Code, Code
 
 `scene validate` also works without a compiled binary: it structurally checks ids, parents, transforms, and render settings on any OS (asset names are only verified by the engine check).
 
-See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md), [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md) and [`ROADMAP.md`](ROADMAP.md). Ready-made configs are in `.mcp.json`, `opencode.json`, `CLAUDE.md` and `tools_configs/`.
+See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md), [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md) and [`ROADMAP.md`](ROADMAP.md). Ready-made configs are auto-discovered in `.mcp.json`, `.cursor/mcp.json`, `opencode.json`, `CLAUDE.md`, and `tools_configs/`.
+
+| AI Agent | Setup |
+| :--- | :--- |
+| **OpenCode / Claude Code / Antigravity / Cursor / Windsurf** | Open this folder directly (auto-discovered), or double-click **`Setup_AI_Agents.bat`** |
+| **Codex CLI / Hermes / Muse / Global (any folder)** | Run `Setup_AI_Agents.bat -InstallGlobal` (or `.\scripts\install_agents.ps1 -Force -InstallGlobal`) |
+| **Any shell / non-MCP agent** | Run `python tools\helios_cli.py <cmd>` (auto-uses `assets/windows/helios_engine.exe` if unbuilt) |
 
 Planned editor features are designed in [`docs/EDITOR_ASSISTANT_PLAN.md`](docs/EDITOR_ASSISTANT_PLAN.md) and [`docs/BEGINNERS_GUIDE_PLAN.md`](docs/BEGINNERS_GUIDE_PLAN.md).
 
 ```powershell
+.\Setup_AI_Agents.bat
 python tools\helios_cli.py doctor --pretty
 python tools\helios_cli.py scene lint assets\scenes\blank_starter.json
 .\scripts\install_agents.ps1

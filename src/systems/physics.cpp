@@ -608,18 +608,22 @@ void PhysicsSystem::step(Registry& registry, float dt) {
 
     int steps = 0;
     while (accumulator_ >= kFixedDt && steps < 4) {
-        // Sync kinematic bodies from ECS into Jolt
+        // Sync kinematic bodies from ECS into Jolt (use world transform for parented bodies too)
         registry.each<RigidBodyComponent>([&](EntityId entity, RigidBodyComponent& rb) {
             if (rb.type != RigidBodyType::Kinematic) return;
             auto it = entityToBodyRaw_.find(entity);
             if (it == entityToBodyRaw_.end()) return;
             auto* transform = registry.tryGet<TransformComponent>(entity);
             if (!transform) return;
-            bodyInterface.MoveKinematic(
-                JPH::BodyID(it->second),
-                toJolt(transform->position),
-                toJolt(transform->rotation),
-                kFixedDt);
+            const JPH::BodyID bid(it->second);
+            glm::vec3 worldPos = transform->position;
+            glm::quat worldRot = transform->rotation;
+            if (registry.getParent(entity) != kInvalidEntity) {
+                glm::vec3 dummyScale;
+                decomposeWorld(*transform, worldPos, worldRot, dummyScale);
+            }
+            bodyInterface.MoveKinematic(bid, toJolt(worldPos), toJolt(worldRot), kFixedDt);
+            bodyInterface.ActivateBody(bid);
         });
 
         // Apply Archimedes water buoyancy + drag to dynamic bodies inside the water basin
@@ -753,6 +757,11 @@ void PhysicsSystem::updatePlayer(
     }
 
     auto* ch = impl_->character.GetPtr();
+    // Auto-sync Jolt capsule whenever player entity is teleported externally (e.g. exiting a car)
+    if (glm::length(fromJolt(ch->GetPosition()) - t->position) > 0.85f) {
+        ch->SetPosition(toJolt(t->position));
+        ch->SetLinearVelocity(JPH::Vec3::sZero());
+    }
     ch->UpdateGroundVelocity();
 
     const bool grounded = (ch->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround);
@@ -1011,6 +1020,38 @@ void PhysicsSystem::removeChunkCollider(EntityId entity) {
     }
     bodyRawToEntity_.erase(it->second);
     entityToBodyRaw_.erase(it);
+}
+
+void PhysicsSystem::addStaticBoxCollider(EntityId entity, const glm::vec3& pos, const glm::vec3& halfExtents) {
+    if (!initialized_ || !inPlay_ || !impl_->physicsSystem || entity == kInvalidEntity) return;
+    removeChunkCollider(entity);
+    const glm::vec3 he(
+        std::max(halfExtents.x, 0.05f),
+        std::max(halfExtents.y, 0.05f),
+        std::max(halfExtents.z, 0.05f));
+    const float convexRadius = std::min({0.02f, he.x * 0.2f, he.y * 0.2f, he.z * 0.2f});
+    JPH::BoxShapeSettings shapeSettings(toJolt(he), convexRadius);
+    auto shapeRes = shapeSettings.Create();
+    if (!shapeRes.IsValid()) {
+        HELIOS_WARN("Physics", "Failed to build static BoxShape for entity {}.", entity);
+        return;
+    }
+    JPH::BodyCreationSettings settings(
+        shapeRes.Get(),
+        toJolt(pos),
+        JPH::Quat::sIdentity(),
+        JPH::EMotionType::Static,
+        Layers::NON_MOVING);
+    settings.mFriction = 0.72f;
+    settings.mRestitution = 0.05f;
+    settings.mUserData = static_cast<JPH::uint64>(entity);
+    JPH::BodyInterface& bodyInterface = impl_->physicsSystem->GetBodyInterface();
+    const JPH::BodyID id = bodyInterface.CreateAndAddBody(settings, JPH::EActivation::DontActivate);
+    if (!id.IsInvalid()) {
+        const uint32_t raw = id.GetIndexAndSequenceNumber();
+        entityToBodyRaw_[entity] = raw;
+        bodyRawToEntity_[raw] = entity;
+    }
 }
 
 } // namespace helios

@@ -109,6 +109,7 @@ public:
     virtual void setWaterLevel(float /*waterLevel*/) {}
     virtual void updateChunkCollider(EntityId /*entity*/, const MeshData& /*mesh*/) {}
     virtual void removeChunkCollider(EntityId /*entity*/) {}
+    virtual void addStaticBoxCollider(EntityId /*entity*/, const glm::vec3& /*pos*/, const glm::vec3& /*halfExtents*/) {}
 };
 
 // -----------------------------------------------------------------------------
@@ -146,6 +147,28 @@ struct ScriptBridgeCallbacks {
     std::function<void(float intensity, float duration)> cameraShake;
     std::function<void(const HudItem& item)> pushHudItem;
     std::function<void(EntityId id, const std::string& clipName, float blendSec)> playAnimation;
+    // v3.1 Apex City / FPS / Vehicle callbacks
+    std::function<bool(const std::string& keyName)> wasKeyPressed;
+    std::function<bool(int button)> isMouseDown;
+    std::function<bool(int button)> wasMousePressed;
+    std::function<glm::vec3()> getCameraPos;
+    std::function<glm::vec3()> getCameraForward;
+    std::function<glm::vec2()> getCameraYawPitch;
+    std::function<void(bool enabled)> setPlayerControlEnabled;
+    std::function<void(bool suppress)> suppressDefaultLmb;
+    std::function<void(bool enabled, const glm::vec3& pos, float yawRad, float pitchRad, float fovDeg, float rollRad)> setCameraOverride;
+    std::function<void(EntityId id, const glm::vec4& tint)> setEntityTint;
+    std::function<void(EntityId id, bool visible)> setEntityVisible;
+    std::function<float(float x, float z)> getTerrainHeight;
+    // v3.2 Sky Sanctuary Parkour / Builder / Save / UDP Multiplayer callbacks
+    std::function<EntityId(const std::string& name, const std::string& meshName, const std::string& matName, const glm::vec3& pos, const glm::vec3& scale, bool addBoxCollider)> spawnColliderEntity;
+    std::function<std::string(const std::string& relName)> readGameFile;
+    std::function<bool(const std::string& relName, const std::string& content)> writeGameFile;
+    std::function<bool(int port)> netHost;
+    std::function<bool(const std::string& host, int port)> netJoin;
+    std::function<void()> netClose;
+    std::function<bool(const std::string& msg)> netSend;
+    std::function<std::vector<std::pair<std::string, std::string>>()> netPoll;
 };
 
 class IScriptingSystem {

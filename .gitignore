@@ -10,6 +10,11 @@ out/
 *.pdb
 *.ilk
 *.spv
+!assets/windows/
+!assets/windows/*.exe
+!assets/windows/shaders/
+!assets/windows/shaders/**
+!assets/windows/shaders/**/*.spv
 
 # Runtime & editor local state
 .helios/

@@ -117,6 +117,14 @@ private:
     float playerYaw_ = 0.0f;
     float playerPitch_ = 0.0f;
     float footstepTimer_ = 0.0f;
+    bool scriptPlayerControlEnabled_ = true;
+    bool scriptSuppressDefaultLmb_ = false;
+    bool scriptCamOverride_ = false;
+    glm::vec3 scriptCamPos_{0.0f};
+    float scriptCamYaw_ = 0.0f;
+    float scriptCamPitch_ = 0.0f;
+    float scriptCamFov_ = 65.0f;
+    float scriptCamRoll_ = 0.0f;
     bool cameraTeleported_ = true;
     uint64_t uploadedAssetVersion_ = 0;
 

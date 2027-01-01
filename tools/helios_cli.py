@@ -235,7 +235,14 @@ def build_dir(config: str = "Release") -> Path:
 
 
 def exe_path(config: str = "Release") -> Path:
-    return build_dir(config) / "helios_engine.exe"
+    built = build_dir(config) / "helios_engine.exe"
+    if built.exists():
+        return built
+    if config == "Release":
+        prebuilt = ENGINE_DIR / "assets" / "windows" / "helios_engine.exe"
+        if prebuilt.exists():
+            return prebuilt
+    return built
 
 
 def atomic_write_text(path: Path, text: str) -> None:

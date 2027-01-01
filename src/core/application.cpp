@@ -6,6 +6,7 @@
 #ifndef HELIOS_RUNTIME_ONLY
 #include "editor/editor.hpp"
 #endif
+#include "renderer/mesh_manager.hpp"
 #include "renderer/renderer.hpp"
 #include "systems/animation.hpp"
 #include "systems/audio.hpp"
@@ -29,12 +30,195 @@
 #include <cstring>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <numeric>
 #include <sstream>
 #include <thread>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#endif
 
 namespace helios {
 namespace {
+
+#ifdef _WIN32
+struct UdpNetState {
+    bool wsaInit = false;
+    bool hosting = false;
+    SOCKET sock = INVALID_SOCKET;
+    bool hasServer = false;
+    sockaddr_in serverAddr{};
+    std::vector<sockaddr_in> peers;
+
+    bool ensureWsa() {
+        if (wsaInit) return true;
+        WSADATA wsa{};
+        if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
+        wsaInit = true;
+        return true;
+    }
+
+    void close() {
+        if (sock != INVALID_SOCKET) {
+            closesocket(sock);
+            sock = INVALID_SOCKET;
+        }
+        hosting = false;
+        hasServer = false;
+        peers.clear();
+    }
+
+    static bool sameAddr(const sockaddr_in& a, const sockaddr_in& b) {
+        return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
+    }
+
+    bool host(int port) {
+        close();
+        if (!ensureWsa()) return false;
+        SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (s == INVALID_SOCKET) return false;
+        u_long mode = 1;
+        ioctlsocket(s, FIONBIO, &mode);
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = INADDR_ANY;
+        addr.sin_port = htons(static_cast<u_short>(std::clamp(port, 1024, 65535)));
+        if (bind(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
+            closesocket(s);
+            return false;
+        }
+        sock = s;
+        hosting = true;
+        HELIOS_INFO("Net", "UDP host listening on port {}", port);
+        return true;
+    }
+
+    bool join(const std::string& hostStr, int port) {
+        close();
+        if (!ensureWsa()) return false;
+        SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (s == INVALID_SOCKET) return false;
+        u_long mode = 1;
+        ioctlsocket(s, FIONBIO, &mode);
+        sockaddr_in local{};
+        local.sin_family = AF_INET;
+        local.sin_addr.s_addr = INADDR_ANY;
+        local.sin_port = 0;
+        if (bind(s, reinterpret_cast<sockaddr*>(&local), sizeof(local)) == SOCKET_ERROR) {
+            closesocket(s);
+            return false;
+        }
+        sockaddr_in dst{};
+        dst.sin_family = AF_INET;
+        dst.sin_port = htons(static_cast<u_short>(std::clamp(port, 1024, 65535)));
+        if (inet_pton(AF_INET, hostStr.c_str(), &dst.sin_addr) != 1) {
+            addrinfo hints{};
+            hints.ai_family = AF_INET;
+            hints.ai_socktype = SOCK_DGRAM;
+            addrinfo* res = nullptr;
+            const std::string portStr = std::to_string(std::clamp(port, 1024, 65535));
+            if (getaddrinfo(hostStr.c_str(), portStr.c_str(), &hints, &res) != 0 || !res) {
+                closesocket(s);
+                return false;
+            }
+            dst = *reinterpret_cast<sockaddr_in*>(res->ai_addr);
+            freeaddrinfo(res);
+        }
+        sock = s;
+        serverAddr = dst;
+        hasServer = true;
+        HELIOS_INFO("Net", "UDP client targeting {}:{}", hostStr, port);
+        return true;
+    }
+
+    bool send(const std::string& msg) {
+        if (sock == INVALID_SOCKET || msg.empty() || msg.size() > 1400) return false;
+        if (hosting) {
+            for (const auto& p : peers) {
+                sendto(sock, msg.data(), static_cast<int>(msg.size()), 0,
+                       reinterpret_cast<const sockaddr*>(&p), sizeof(p));
+            }
+            return true;
+        }
+        if (hasServer) {
+            const int r = sendto(sock, msg.data(), static_cast<int>(msg.size()), 0,
+                                 reinterpret_cast<const sockaddr*>(&serverAddr), sizeof(serverAddr));
+            return r != SOCKET_ERROR;
+        }
+        return false;
+    }
+
+    std::vector<std::pair<std::string, std::string>> poll() {
+        std::vector<std::pair<std::string, std::string>> out;
+        if (sock == INVALID_SOCKET) return out;
+        char buf[1024];
+        for (int i = 0; i < 32; ++i) {
+            sockaddr_in from{};
+            int fromLen = sizeof(from);
+            const int n = recvfrom(sock, buf, sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &fromLen);
+            if (n <= 0) break;
+            if (hosting) {
+                bool known = false;
+                for (const auto& p : peers) {
+                    if (sameAddr(p, from)) { known = true; break; }
+                }
+                if (!known && peers.size() < 16) peers.push_back(from);
+            }
+            char ipBuf[64]{};
+            inet_ntop(AF_INET, &from.sin_addr, ipBuf, sizeof(ipBuf));
+            const std::string fromStr = std::string(ipBuf) + ":" + std::to_string(ntohs(from.sin_port));
+            out.emplace_back(std::string(buf, static_cast<size_t>(n)), fromStr);
+        }
+        return out;
+    }
+};
+#else
+struct UdpNetState {
+    void close() {}
+    bool host(int) { return false; }
+    bool join(const std::string&, int) { return false; }
+    bool send(const std::string&) { return false; }
+    std::vector<std::pair<std::string, std::string>> poll() { return {}; }
+};
+#endif
+
+UdpNetState gUdpNet;
+
+std::string sanitizeSaveFileName(const std::string& raw) {
+    std::string out;
+    out.reserve(raw.size());
+    for (char c : raw) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.') {
+            out.push_back(c);
+        }
+    }
+    while (out.find("..") != std::string::npos) {
+        out.erase(out.find(".."), 2);
+    }
+    if (out.empty() || out == ".") return "";
+    return out;
+}
+
+std::filesystem::path getGameSavesDir() {
+    namespace fs = std::filesystem;
+#ifdef _WIN32
+    char exeBuf[MAX_PATH]{};
+    const DWORD n = GetModuleFileNameA(nullptr, exeBuf, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) {
+        return fs::path(exeBuf).parent_path() / "saves";
+    }
+#endif
+    return fs::current_path() / "saves";
+}
 
 glm::vec3 forwardFromYawPitch(float yawRad, float pitchRad) {
     const float cp = std::cos(pitchRad);
@@ -188,7 +372,15 @@ std::string Application::resolveAssetPath(const std::string& path) const {
     namespace fs = std::filesystem;
     if (path.empty()) return path;
     if (fs::exists(path)) return path;
+    fs::path exeDir;
+#ifdef _WIN32
+    char exeBuf[MAX_PATH]{};
+    const DWORD n = GetModuleFileNameA(nullptr, exeBuf, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) exeDir = fs::path(exeBuf).parent_path();
+#endif
     const std::string candidates[] = {
+        exeDir.empty() ? path : (exeDir / path).string(),
+        exeDir.empty() ? path : (exeDir / "assets" / path).string(),
         "assets/" + path,
         "../assets/" + path,
         "../../assets/" + path
@@ -289,6 +481,7 @@ bool Application::init(const LaunchOptions& options) {
         return PrefabSystem::instantiatePrefab(prefabPath, registry_, assets_, pos);
     };
     sbc.destroyEntity = [this](EntityId id) {
+        if (physics_) physics_->removeChunkCollider(id);
         if (registry_.isAlive(id)) registry_.destroyEntity(id);
     };
     sbc.applyImpulse = [this](EntityId id, const glm::vec3& imp) {
@@ -313,6 +506,116 @@ bool Application::init(const LaunchOptions& options) {
             triggerAnimationBlend(*anim, clipName, blendSec, true);
         }
     };
+    sbc.wasKeyPressed = [this](const std::string& keyName) {
+        return window_.wasKeyNamePressed(keyName);
+    };
+    sbc.isMouseDown = [this](int button) {
+        return window_.isMouseButtonDown(button);
+    };
+    sbc.wasMousePressed = [this](int button) {
+        return window_.wasMouseButtonPressed(button);
+    };
+    sbc.getCameraPos = [this]() {
+        return buildActiveCameraState().position;
+    };
+    sbc.getCameraForward = [this]() {
+        return buildActiveCameraState().forward;
+    };
+    sbc.getCameraYawPitch = [this]() {
+        if (editor_.isPlaying) return glm::vec2(playerYaw_, playerPitch_);
+        return glm::vec2(editor_.editorCamYaw, editor_.editorCamPitch);
+    };
+    sbc.setPlayerControlEnabled = [this](bool enabled) {
+        scriptPlayerControlEnabled_ = enabled;
+    };
+    sbc.suppressDefaultLmb = [this](bool suppress) {
+        scriptSuppressDefaultLmb_ = suppress;
+    };
+    sbc.setCameraOverride = [this](bool enabled, const glm::vec3& pos, float yawRad, float pitchRad, float fovDeg, float rollRad) {
+        scriptCamOverride_ = enabled;
+        scriptCamPos_ = pos;
+        scriptCamYaw_ = yawRad;
+        scriptCamPitch_ = pitchRad;
+        scriptCamFov_ = std::clamp(fovDeg, 30.0f, 110.0f);
+        scriptCamRoll_ = std::clamp(rollRad, -0.6f, 0.6f);
+    };
+    sbc.setEntityTint = [this](EntityId id, const glm::vec4& tint) {
+        if (auto* mr = registry_.tryGet<MeshRendererComponent>(id)) {
+            mr->albedoTint = tint;
+        }
+    };
+    sbc.setEntityVisible = [this](EntityId id, bool visible) {
+        if (auto* mr = registry_.tryGet<MeshRendererComponent>(id)) {
+            mr->visible = visible;
+        }
+    };
+    sbc.getTerrainHeight = [this](float x, float z) {
+        float h = 0.0f;
+        bool found = false;
+        registry_.each<TerrainComponent>([&](EntityId id, const TerrainComponent& ter) {
+            if (!found && !ter.heights.empty()) {
+                glm::vec3 origin(0.0f);
+                if (const auto* tf = registry_.tryGet<TransformComponent>(id)) origin = tf->position;
+                h = sampleTerrainHeight(ter, origin, x, z);
+                found = true;
+            }
+        });
+        return h;
+    };
+    sbc.spawnColliderEntity = [this](const std::string& name, const std::string& meshName, const std::string& matName,
+                                     const glm::vec3& pos, const glm::vec3& scale, bool addBoxCollider) {
+        const EntityId id = registry_.createEntity(name.empty() ? "CustomBlock" : name);
+        auto& tf = registry_.get<TransformComponent>(id);
+        tf.position = pos;
+        tf.scale = scale;
+        tf.dirty = true;
+        if (!meshName.empty()) {
+            auto& mr = registry_.add<MeshRendererComponent>(id);
+            mr.meshName = meshName;
+            std::string resolvedMat = matName;
+            const int32_t mIdx = assets_.findMeshIndex(meshName);
+            if (mIdx >= 0) {
+                mr.meshHandle = static_cast<uint32_t>(mIdx + 1);
+                if (resolvedMat.empty() || resolvedMat == "__gltf__") {
+                    resolvedMat = assets_.meshes[static_cast<size_t>(mIdx)].materialName;
+                }
+            }
+            mr.materialName = resolvedMat;
+            const int32_t mtIdx = assets_.findMaterialIndex(resolvedMat);
+            if (mtIdx >= 0) mr.materialHandle = static_cast<uint32_t>(mtIdx + 1);
+        }
+        registry_.updateHierarchy();
+        if (addBoxCollider && physics_) {
+            physics_->addStaticBoxCollider(id, pos, glm::abs(scale) * 0.5f);
+        }
+        return id;
+    };
+    sbc.readGameFile = [](const std::string& relName) -> std::string {
+        const std::string safe = sanitizeSaveFileName(relName);
+        if (safe.empty()) return {};
+        const auto full = getGameSavesDir() / safe;
+        std::ifstream ifs(full, std::ios::binary);
+        if (!ifs.is_open()) return {};
+        std::ostringstream oss;
+        oss << ifs.rdbuf();
+        return oss.str();
+    };
+    sbc.writeGameFile = [](const std::string& relName, const std::string& content) -> bool {
+        const std::string safe = sanitizeSaveFileName(relName);
+        if (safe.empty()) return false;
+        const auto dir = getGameSavesDir();
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        std::ofstream ofs(dir / safe, std::ios::binary | std::ios::trunc);
+        if (!ofs.is_open()) return false;
+        ofs.write(content.data(), static_cast<std::streamsize>(content.size()));
+        return ofs.good();
+    };
+    sbc.netHost = [](int port) { return gUdpNet.host(port); };
+    sbc.netJoin = [](const std::string& host, int port) { return gUdpNet.join(host, port); };
+    sbc.netClose = []() { gUdpNet.close(); };
+    sbc.netSend = [](const std::string& msg) { return gUdpNet.send(msg); };
+    sbc.netPoll = []() { return gUdpNet.poll(); };
     scripting_->setBridgeCallbacks(sbc);
 
     loadDefaultOrRequestedScene();
@@ -381,6 +684,10 @@ void Application::loadDefaultOrRequestedScene() {
     }
     editor_.voxelWorldActive = false;
     activePlayer_ = kInvalidEntity;
+    scriptPlayerControlEnabled_ = true;
+    scriptSuppressDefaultLmb_ = false;
+    scriptCamOverride_ = false;
+    scriptCamRoll_ = 0.0f;
     cameraShake_ = CameraShakeState{};
     frameHudItems_.clear();
     assets_.clear();
@@ -426,12 +733,30 @@ void Application::loadDefaultOrRequestedScene() {
     } else if (!options_.scenePath.empty()) {
         generateProceduralAssets(assets_);
         const std::string resolved = resolveAssetPath(options_.scenePath);
+        namespace fs = std::filesystem;
+        const fs::path modelsDir = fs::path(resolved).parent_path().parent_path() / "models";
+        if (fs::exists(modelsDir) && fs::is_directory(modelsDir)) {
+            for (const auto& entry : fs::directory_iterator(modelsDir)) {
+                if (!entry.is_regular_file()) continue;
+                const std::string ext = toLower(entry.path().extension().string());
+                if (ext == ".glb" || ext == ".gltf") {
+                    loadGltfIntoAssetLibrary(entry.path().string(), assets_);
+                }
+            }
+        }
         RenderSettings loadedSettings = settings_;
         Registry loadedRegistry;
         if (SceneSerializer::loadFromFile(resolved, loadedRegistry, loadedSettings)) {
             registry_ = std::move(loadedRegistry);
             settings_ = loadedSettings;
             editor_.activeScenePath = resolved;
+            registry_.each<MeshRendererComponent>([&](EntityId, MeshRendererComponent& mr) {
+                if (mr.materialName.empty() || mr.materialName == "__gltf__") {
+                    if (const MeshData* md = assets_.findMesh(mr.meshName); md && !md->materialName.empty()) {
+                        mr.materialName = md->materialName;
+                    }
+                }
+            });
         } else {
             HELIOS_WARN("App", "Falling back to blank scene");
             buildBlankScene(registry_, assets_, settings_);
@@ -586,6 +911,10 @@ void Application::newEmptyScene() {
     if (voxelWorld_ && voxelWorld_->isActive()) voxelWorld_->shutdown(registry_, physics_.get());
     editor_.voxelWorldActive = false;
     activePlayer_ = kInvalidEntity;
+    scriptPlayerControlEnabled_ = true;
+    scriptSuppressDefaultLmb_ = false;
+    scriptCamOverride_ = false;
+    scriptCamRoll_ = 0.0f;
     cameraShake_ = CameraShakeState{};
     frameHudItems_.clear();
     undoStack_.clear();
@@ -1019,10 +1348,34 @@ void Application::loadScene(const std::string& path) {
     if (voxelWorld_ && voxelWorld_->isActive()) voxelWorld_->shutdown(registry_, physics_.get());
     editor_.voxelWorldActive = false;
     activePlayer_ = kInvalidEntity;
+    scriptPlayerControlEnabled_ = true;
+    scriptSuppressDefaultLmb_ = false;
+    scriptCamOverride_ = false;
+    scriptCamRoll_ = 0.0f;
     cameraShake_ = CameraShakeState{};
     frameHudItems_.clear();
     const std::string resolved = resolveAssetPath(path);
+    {
+        namespace fs = std::filesystem;
+        const fs::path modelsDir = fs::path(resolved).parent_path().parent_path() / "models";
+        if (fs::exists(modelsDir) && fs::is_directory(modelsDir)) {
+            for (const auto& entry : fs::directory_iterator(modelsDir)) {
+                if (!entry.is_regular_file()) continue;
+                const std::string ext = toLower(entry.path().extension().string());
+                if (ext == ".glb" || ext == ".gltf") {
+                    loadGltfIntoAssetLibrary(entry.path().string(), assets_);
+                }
+            }
+        }
+    }
     if (SceneSerializer::loadFromFile(resolved, registry_, settings_)) {
+        registry_.each<MeshRendererComponent>([&](EntityId, MeshRendererComponent& mr) {
+            if (mr.materialName.empty() || mr.materialName == "__gltf__") {
+                if (const MeshData* md = assets_.findMesh(mr.meshName); md && !md->materialName.empty()) {
+                    mr.materialName = md->materialName;
+                }
+            }
+        });
         options_.startDemo = false;
         options_.startValley = false;
         options_.startVoxel = false;
@@ -1066,7 +1419,7 @@ void Application::handleShortcuts() {
 
     // Script debugger shortcuts: F6 pause/resume, F7 step into, F8 step over,
     // Shift+F8 step out, F9 toggle breakpoint at the paused line.
-    if (scripting_ && !wantTextInput) {
+    if (scripting_ && !wantTextInput && !editor_.runtimeMode) {
         if (window_.wasKeyPressed(GLFW_KEY_F6) && (editor_.isPlaying || scripting_->debugIsPaused())) {
             if (scripting_->debugIsPaused()) dbg.requestContinue = true;
             else dbg.requestPause = true;
@@ -1369,7 +1722,7 @@ void Application::updateCameraAndControls(float dt) {
             const bool jump = !wantTextInput && window_.wasKeyPressed(GLFW_KEY_SPACE);
             const bool sprint = !wantTextInput && window_.isKeyDown(GLFW_KEY_LEFT_SHIFT);
 
-            if (physics_) {
+            if (physics_ && scriptPlayerControlEnabled_) {
                 physics_->updatePlayer(registry_, activePlayer_, wishDir, jump, sprint, dt);
                 if (physics_->isPlayerGrounded() && glm::length(wishDir) > 0.1f) {
                     footstepTimer_ -= dt * (sprint ? 1.5f : 1.0f);
@@ -1416,7 +1769,7 @@ void Application::updateCameraAndControls(float dt) {
                     physics_->launchSphere(registry_, assets_, spawnPos, cam.forward, 22.0f, 0.32f);
                     if (audio_) audio_->playSpatialOneShot("whoosh", spawnPos, 0.7f, 1.0f);
                 }
-            } else if (editor_.cursorLocked && window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT) && physics_) {
+            } else if (!scriptSuppressDefaultLmb_ && editor_.cursorLocked && window_.wasMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT) && physics_) {
                 // Non-voxel scenes: Left-click launches a physical stone/bronze sphere from camera!
                 const CameraState cam = buildActiveCameraState();
                 const glm::vec3 spawnPos = cam.position + cam.forward * 1.1f;
@@ -1477,7 +1830,23 @@ void Application::updateCameraAndControls(float dt) {
 
 CameraState Application::buildActiveCameraState() const {
     CameraState cam;
-    if (editor_.isPlaying && activePlayer_ != kInvalidEntity && registry_.isAlive(activePlayer_)) {
+    if (options_.hasCamera) {
+        cam.position = options_.camPos;
+        cam.yaw = glm::radians(options_.camYawDeg);
+        cam.pitch = glm::radians(options_.camPitchDeg);
+        cam.forward = forwardFromYawPitch(cam.yaw, cam.pitch);
+        cam.fovDeg = 58.0f;
+        cam.nearPlane = 0.1f;
+        cam.farPlane = 500.0f;
+    } else if (editor_.isPlaying && scriptCamOverride_) {
+        cam.position = scriptCamPos_;
+        cam.yaw = scriptCamYaw_;
+        cam.pitch = scriptCamPitch_;
+        cam.forward = forwardFromYawPitch(scriptCamYaw_, scriptCamPitch_);
+        cam.fovDeg = scriptCamFov_;
+        cam.nearPlane = 0.1f;
+        cam.farPlane = 500.0f;
+    } else if (editor_.isPlaying && activePlayer_ != kInvalidEntity && registry_.isAlive(activePlayer_)) {
         if (const auto* tf = registry_.tryGet<TransformComponent>(activePlayer_)) {
             const auto* pc = registry_.tryGet<PlayerControllerComponent>(activePlayer_);
             const float eye = pc ? pc->eyeHeight : 1.62f;
@@ -1501,6 +1870,10 @@ CameraState Application::buildActiveCameraState() const {
         cam.farPlane = 450.0f;
     }
     cam.up = glm::vec3(0.0f, 1.0f, 0.0f);
+    if (editor_.isPlaying && scriptCamOverride_ && !options_.hasCamera && std::abs(scriptCamRoll_) > 1e-4f) {
+        cam.up = glm::normalize(glm::vec3(
+            glm::rotate(glm::mat4(1.0f), scriptCamRoll_, cam.forward) * glm::vec4(0.0f, 1.0f, 0.0f, 0.0f)));
+    }
     if (cameraShake_.elapsed < cameraShake_.duration && cameraShake_.intensity > 1e-4f) {
         const float remain = 1.0f - (cameraShake_.elapsed / std::max(cameraShake_.duration, 0.001f));
         const float amp = cameraShake_.intensity * remain * remain;
@@ -1891,6 +2264,7 @@ void Application::shutdown() {
         scripting_->shutdown();
         scripting_.reset();
     }
+    gUdpNet.close();
     if (audio_) {
         audio_->shutdown();
         audio_.reset();

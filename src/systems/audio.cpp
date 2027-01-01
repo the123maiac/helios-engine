@@ -390,6 +390,245 @@ void AudioSystem::generateProceduralClips() {
         clips_["relic_hum"] = std::move(buf);
     }
 
+    // 8. Gunshots, explosion, hitmarker, cash chime, horn & nitro SFX (v3.1)
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.22f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp; OnePoleHP hp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float crack = lp.process(hp.process(dist(rng), 480.0f), 6800.0f) * std::exp(-t * 48.0f);
+            const float thump = std::sin(kTwoPi * (145.0f * std::exp(-t * 28.0f) + 52.0f) * t) * std::exp(-t * 26.0f);
+            buf[i] = crack * 0.72f + thump * 0.65f;
+        }
+        normalizePeak(buf, 0.88f);
+        clips_["gun_pistol"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.16f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp; OnePoleHP hp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float crack = lp.process(hp.process(dist(rng), 620.0f), 8200.0f) * std::exp(-t * 58.0f);
+            const float punch = std::sin(kTwoPi * (185.0f * std::exp(-t * 36.0f) + 64.0f) * t) * std::exp(-t * 34.0f);
+            buf[i] = crack * 0.78f + punch * 0.58f;
+        }
+        normalizePeak(buf, 0.86f);
+        clips_["gun_rifle"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.42f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float blast = lp.process(dist(rng), 2800.0f * std::exp(-t * 5.0f) + 320.0f) * std::exp(-t * 14.0f);
+            const float boom = std::sin(kTwoPi * (92.0f * std::exp(-t * 18.0f) + 38.0f) * t) * std::exp(-t * 12.0f);
+            buf[i] = blast * 0.85f + boom * 0.80f;
+        }
+        normalizePeak(buf, 0.94f);
+        clips_["gun_shotgun"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.55f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp; OnePoleHP hp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float thump = std::sin(kTwoPi * (110.0f * std::exp(-t * 12.0f) + 42.0f) * t) * std::exp(-t * 14.0f);
+            const float hiss = lp.process(hp.process(dist(rng), 240.0f), 2600.0f) * std::exp(-t * 4.5f);
+            buf[i] = thump * 0.82f + hiss * 0.65f;
+        }
+        normalizePeak(buf, 0.90f);
+        clips_["gun_rpg"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 1.15f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float rumble = lp.process(dist(rng), 950.0f * std::exp(-t * 3.0f) + 120.0f) * std::exp(-t * 3.2f);
+            const float sub = std::sin(kTwoPi * (68.0f * std::exp(-t * 6.0f) + 28.0f) * t) * std::exp(-t * 3.8f);
+            buf[i] = rumble * 0.90f + sub * 0.78f;
+        }
+        normalizePeak(buf, 0.96f);
+        clips_["explosion"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.07f);
+        std::vector<float> buf(n, 0.0f);
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            buf[i] = (std::sin(kTwoPi * 2400.0f * t) + 0.5f * std::sin(kTwoPi * 3600.0f * t)) * std::exp(-t * 65.0f);
+        }
+        normalizePeak(buf, 0.62f);
+        clips_["hitmarker"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.45f);
+        std::vector<float> buf(n, 0.0f);
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float f = (t < 0.09f) ? 987.77f : 1318.51f;
+            const float env = (t < 0.09f) ? std::exp(-t * 14.0f) : std::exp(-(t - 0.09f) * 9.0f);
+            buf[i] = (std::sin(kTwoPi * f * t) + 0.25f * std::sin(kTwoPi * f * 2.0f * t)) * env;
+        }
+        normalizePeak(buf, 0.58f);
+        clips_["cash_chime"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.35f);
+        std::vector<float> buf(n, 0.0f);
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float u = t / 0.35f;
+            const float env = std::min(1.0f, u * 18.0f) * std::min(1.0f, (1.0f - u) * 10.0f);
+            const float tone = std::sin(kTwoPi * 392.0f * t) + 0.9f * std::sin(kTwoPi * 493.88f * t) + 0.25f * std::sin(kTwoPi * 784.0f * t);
+            buf[i] = std::tanh(tone * 0.7f) * env;
+        }
+        normalizePeak(buf, 0.65f);
+        clips_["car_horn"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.45f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp; OnePoleHP hp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float u = t / 0.45f;
+            const float env = std::sin(u * 3.14159265f);
+            const float sweep = 420.0f + 2200.0f * u;
+            buf[i] = lp.process(hp.process(dist(rng), 220.0f), sweep) * env;
+        }
+        normalizePeak(buf, 0.72f);
+        clips_["nitro_whoosh"] = std::move(buf);
+    }
+
+    // 9. Sky Sanctuary Parkour / Builder SFX (v3.2)
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.22f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp;
+        float phase = 0.0f;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float u = t / 0.22f;
+            const float env = std::sin(std::min(1.0f, u * 4.0f) * 1.5707963f) * std::exp(-u * 3.8f);
+            phase += kTwoPi * (320.0f + 560.0f * u) / static_cast<float>(kSampleRate);
+            const float air = lp.process(dist(rng), 650.0f + 2200.0f * u) * 0.65f;
+            buf[i] = (air + std::sin(phase) * 0.35f) * env;
+        }
+        normalizePeak(buf, 0.62f);
+        clips_["jump_double"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.12f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp; OnePoleHP hp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float click = std::sin(kTwoPi * (260.0f - t * 900.0f) * t) * std::exp(-t * 48.0f);
+            const float rustle = lp.process(hp.process(dist(rng), 800.0f), 3200.0f) * std::exp(-t * 28.0f);
+            buf[i] = click * 0.55f + rustle * 0.45f;
+        }
+        normalizePeak(buf, 0.52f);
+        clips_["wallrun_step"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.38f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleLP lp; OnePoleHP hp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float u = t / 0.38f;
+            const float env = std::sin(u * 3.14159265f);
+            buf[i] = lp.process(hp.process(dist(rng), 350.0f), 1900.0f - 950.0f * u) * env;
+        }
+        normalizePeak(buf, 0.56f);
+        clips_["slide_whoosh"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.26f);
+        std::vector<float> buf(n, 0.0f);
+        float phase = 0.0f;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float u = t / 0.26f;
+            const float latch = std::sin(kTwoPi * 1640.0f * t) * std::exp(-t * 55.0f) * 0.7f;
+            phase += kTwoPi * (480.0f + 1320.0f * u * u) / static_cast<float>(kSampleRate);
+            const float zip = std::sin(phase) * std::exp(-u * 2.6f) * 0.55f;
+            buf[i] = latch + zip + dist(rng) * std::exp(-t * 40.0f) * 0.25f;
+        }
+        normalizePeak(buf, 0.66f);
+        clips_["grapple_fire"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.18f);
+        std::vector<float> buf(n, 0.0f);
+        float phase = 0.0f;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float u = t / 0.18f;
+            phase += kTwoPi * (980.0f - 620.0f * u) / static_cast<float>(kSampleRate);
+            buf[i] = (std::sin(phase) * 0.65f + dist(rng) * 0.35f) * std::exp(-u * 8.0f);
+        }
+        normalizePeak(buf, 0.56f);
+        clips_["grapple_release"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.42f);
+        std::vector<float> buf(n, 0.0f);
+        float phase = 0.0f;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float u = t / 0.42f;
+            phase += kTwoPi * (220.0f + 540.0f * u) / static_cast<float>(kSampleRate);
+            const float env = std::min(1.0f, u * 16.0f) * std::exp(-u * 3.2f);
+            const float chord = 0.45f * std::sin(kTwoPi * 329.63f * t) + 0.35f * std::sin(kTwoPi * 493.88f * t);
+            buf[i] = (std::sin(phase) * 0.55f + chord * 0.55f) * env;
+        }
+        normalizePeak(buf, 0.70f);
+        clips_["jump_pad"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.55f);
+        std::vector<float> buf(n, 0.0f);
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float f1 = std::sin(kTwoPi * 523.25f * t) * std::exp(-t * 5.0f);
+            const float f2 = (t > 0.07f) ? std::sin(kTwoPi * 659.25f * (t - 0.07f)) * std::exp(-(t - 0.07f) * 4.8f) : 0.0f;
+            const float f3 = (t > 0.14f) ? std::sin(kTwoPi * 783.99f * (t - 0.14f)) * std::exp(-(t - 0.14f) * 4.0f) : 0.0f;
+            buf[i] = f1 * 0.55f + f2 * 0.65f + f3 * 0.80f;
+        }
+        normalizePeak(buf, 0.66f);
+        clips_["checkpoint_chime"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.14f);
+        std::vector<float> buf(n, 0.0f);
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            buf[i] = (std::sin(kTwoPi * (190.0f - t * 650.0f) * t) * 0.75f + dist(rng) * 0.25f) * std::exp(-t * 32.0f);
+        }
+        normalizePeak(buf, 0.58f);
+        clips_["block_place"] = std::move(buf);
+    }
+    {
+        const size_t n = static_cast<size_t>(kSampleRate * 0.16f);
+        std::vector<float> buf(n, 0.0f);
+        OnePoleHP hp;
+        for (size_t i = 0; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
+            const float crack = hp.process(dist(rng), 1200.0f) * std::exp(-t * 34.0f);
+            const float thud = std::sin(kTwoPi * 310.0f * t) * std::exp(-t * 42.0f);
+            buf[i] = crack * 0.65f + thud * 0.35f;
+        }
+        normalizePeak(buf, 0.56f);
+        clips_["block_break"] = std::move(buf);
+    }
+
     aliases_["wind"] = "wind_ambience";
     aliases_["ambience"] = "wind_ambience";
     aliases_["fire"] = "fire_brazier";

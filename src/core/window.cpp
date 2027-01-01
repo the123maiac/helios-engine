@@ -48,6 +48,7 @@ int mapKeyName(const std::string& raw) {
     if (k == "f9") return GLFW_KEY_F9;
     if (k == "f10") return GLFW_KEY_F10;
     if (k == "f11") return GLFW_KEY_F11;
+    if (k == "backspace") return GLFW_KEY_BACKSPACE;
     return GLFW_KEY_UNKNOWN;
 }
 
@@ -182,6 +183,11 @@ bool Window::wasKeyPressed(int glfwKey) const {
 bool Window::isKeyNameDown(const std::string& keyName) const {
     const int key = mapKeyName(keyName);
     return key != GLFW_KEY_UNKNOWN && isKeyDown(key);
+}
+
+bool Window::wasKeyNamePressed(const std::string& keyName) const {
+    const int key = mapKeyName(keyName);
+    return key != GLFW_KEY_UNKNOWN && wasKeyPressed(key);
 }
 
 bool Window::isMouseButtonDown(int button) const {

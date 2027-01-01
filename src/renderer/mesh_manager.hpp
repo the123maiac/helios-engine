@@ -145,4 +145,8 @@ private:
     std::vector<uint32_t> dirtyBlasMeshes_;
 };
 
+// Preload all meshes, PBR materials (incl. KHR_materials_emissive_strength & ORM),
+// and embedded textures from a .glb/.gltf directly into AssetLibrary by Blender mesh name.
+bool loadGltfIntoAssetLibrary(const std::string& path, AssetLibrary& assets);
+
 } // namespace helios

@@ -40,6 +40,7 @@ public:
     bool isKeyDown(int glfwKey) const;
     bool wasKeyPressed(int glfwKey) const;
     bool isKeyNameDown(const std::string& keyName) const;
+    bool wasKeyNamePressed(const std::string& keyName) const;
 
     bool isMouseButtonDown(int button) const;
     bool wasMouseButtonPressed(int button) const;

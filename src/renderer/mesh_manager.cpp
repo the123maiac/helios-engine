@@ -1306,4 +1306,189 @@ bool MeshManager::loadGltf(const VkContext& ctx, const std::string& path, Regist
     return true;
 }
 
+bool loadGltfIntoAssetLibrary(const std::string& path, AssetLibrary& assets) {
+    namespace fs = std::filesystem;
+    if (!fs::exists(path)) {
+        HELIOS_ERROR("glTF", "File not found: '{}'", path);
+        return false;
+    }
+
+    tinygltf::Model model;
+    tinygltf::TinyGLTF loader;
+    std::string err, warn;
+    const std::string ext = fs::path(path).extension().string();
+    bool ok = (ext == ".glb" || ext == ".GLB")
+        ? loader.LoadBinaryFromFile(&model, &err, &warn, path)
+        : loader.LoadASCIIFromFile(&model, &err, &warn, path);
+
+    if (!warn.empty()) HELIOS_WARN("glTF", "{}: {}", path, warn);
+    if (!ok) {
+        HELIOS_ERROR("glTF", "Failed to preload '{}': {}", path, err);
+        return false;
+    }
+
+    const std::string stem = fs::path(path).stem().string();
+
+    std::vector<std::string> imageNames(model.images.size());
+    for (size_t i = 0; i < model.images.size(); ++i) {
+        const auto& img = model.images[i];
+        TextureData td;
+        td.name = stem + "_tex_" + std::to_string(i);
+        td.width = static_cast<uint32_t>(img.width);
+        td.height = static_cast<uint32_t>(img.height);
+        td.channels = static_cast<uint32_t>(img.component > 0 ? img.component : 4);
+        td.srgb = false;
+        td.pixels = img.image;
+        imageNames[i] = td.name;
+        assets.addTexture(std::move(td));
+    }
+
+    std::vector<std::string> matNames(model.materials.size());
+    for (size_t i = 0; i < model.materials.size(); ++i) {
+        const auto& gm = model.materials[i];
+        MaterialDesc md;
+        md.name = stem + "_mat_" + (gm.name.empty() ? std::to_string(i) : gm.name);
+        const auto& pbr = gm.pbrMetallicRoughness;
+        md.baseColor = glm::vec4(
+            static_cast<float>(pbr.baseColorFactor[0]),
+            static_cast<float>(pbr.baseColorFactor[1]),
+            static_cast<float>(pbr.baseColorFactor[2]),
+            static_cast<float>(pbr.baseColorFactor[3]));
+        md.roughness = static_cast<float>(pbr.roughnessFactor);
+        md.metallic = static_cast<float>(pbr.metallicFactor);
+        md.emissiveColor = glm::vec3(
+            static_cast<float>(gm.emissiveFactor[0]),
+            static_cast<float>(gm.emissiveFactor[1]),
+            static_cast<float>(gm.emissiveFactor[2]));
+        float emissiveStrength = glm::length(md.emissiveColor) > 0.0f ? 1.0f : 0.0f;
+        if (auto extIt = gm.extensions.find("KHR_materials_emissive_strength"); extIt != gm.extensions.end() && extIt->second.IsObject()) {
+            if (extIt->second.Has("emissiveStrength")) {
+                emissiveStrength = static_cast<float>(extIt->second.Get("emissiveStrength").GetNumberAsDouble());
+            }
+        }
+        md.emissiveIntensity = emissiveStrength;
+        md.doubleSided = gm.doubleSided;
+        md.alphaCutout = (gm.alphaMode == "MASK");
+        md.alphaCutoff = static_cast<float>(gm.alphaCutoff);
+
+        if (pbr.baseColorTexture.index >= 0 && pbr.baseColorTexture.index < static_cast<int>(model.textures.size())) {
+            int src = model.textures[pbr.baseColorTexture.index].source;
+            if (src >= 0 && src < static_cast<int>(imageNames.size())) {
+                md.albedoTexture = imageNames[src];
+                if (auto* t = const_cast<TextureData*>(assets.findTexture(md.albedoTexture))) t->srgb = true;
+            }
+        }
+        if (gm.normalTexture.index >= 0 && gm.normalTexture.index < static_cast<int>(model.textures.size())) {
+            int src = model.textures[gm.normalTexture.index].source;
+            if (src >= 0 && src < static_cast<int>(imageNames.size())) {
+                md.normalTexture = imageNames[src];
+            }
+        }
+        if (pbr.metallicRoughnessTexture.index >= 0 && pbr.metallicRoughnessTexture.index < static_cast<int>(model.textures.size())) {
+            int src = model.textures[pbr.metallicRoughnessTexture.index].source;
+            if (src >= 0 && src < static_cast<int>(imageNames.size())) {
+                md.ormTexture = imageNames[src];
+            }
+        }
+        if (gm.emissiveTexture.index >= 0 && gm.emissiveTexture.index < static_cast<int>(model.textures.size())) {
+            int src = model.textures[gm.emissiveTexture.index].source;
+            if (src >= 0 && src < static_cast<int>(imageNames.size())) {
+                md.emissiveTexture = imageNames[src];
+                if (auto* t = const_cast<TextureData*>(assets.findTexture(md.emissiveTexture))) t->srgb = true;
+            }
+        }
+        matNames[i] = md.name;
+        assets.addMaterial(std::move(md));
+    }
+
+    uint32_t addedMeshes = 0;
+    for (size_t mi = 0; mi < model.meshes.size(); ++mi) {
+        const auto& m = model.meshes[mi];
+        const std::string baseName = m.name.empty() ? (stem + "_mesh_" + std::to_string(mi)) : m.name;
+        for (size_t pi = 0; pi < m.primitives.size(); ++pi) {
+            const auto& prim = m.primitives[pi];
+            if (prim.mode != TINYGLTF_MODE_TRIANGLES && prim.mode != -1) continue;
+            auto posIt = prim.attributes.find("POSITION");
+            if (posIt == prim.attributes.end()) continue;
+
+            const auto& posAcc = model.accessors[posIt->second];
+            const auto& posView = model.bufferViews[posAcc.bufferView];
+            const uint8_t* posBase = model.buffers[posView.buffer].data.data() + posView.byteOffset + posAcc.byteOffset;
+            const size_t posStride = posAcc.ByteStride(posView) ? static_cast<size_t>(posAcc.ByteStride(posView)) : 12;
+
+            const uint8_t* nrmBase = nullptr; size_t nrmStride = 12;
+            if (auto it = prim.attributes.find("NORMAL"); it != prim.attributes.end()) {
+                const auto& a = model.accessors[it->second];
+                const auto& v = model.bufferViews[a.bufferView];
+                nrmBase = model.buffers[v.buffer].data.data() + v.byteOffset + a.byteOffset;
+                nrmStride = a.ByteStride(v) ? static_cast<size_t>(a.ByteStride(v)) : 12;
+            }
+            const uint8_t* uvBase = nullptr; size_t uvStride = 8;
+            if (auto it = prim.attributes.find("TEXCOORD_0"); it != prim.attributes.end()) {
+                const auto& a = model.accessors[it->second];
+                const auto& v = model.bufferViews[a.bufferView];
+                uvBase = model.buffers[v.buffer].data.data() + v.byteOffset + a.byteOffset;
+                uvStride = a.ByteStride(v) ? static_cast<size_t>(a.ByteStride(v)) : 8;
+            }
+            const uint8_t* tanBase = nullptr; size_t tanStride = 16;
+            if (auto it = prim.attributes.find("TANGENT"); it != prim.attributes.end()) {
+                const auto& a = model.accessors[it->second];
+                const auto& v = model.bufferViews[a.bufferView];
+                tanBase = model.buffers[v.buffer].data.data() + v.byteOffset + a.byteOffset;
+                tanStride = a.ByteStride(v) ? static_cast<size_t>(a.ByteStride(v)) : 16;
+            }
+
+            MeshData md;
+            md.name = (m.primitives.size() == 1) ? baseName : (baseName + "_" + std::to_string(pi));
+            md.vertices.resize(posAcc.count);
+            for (size_t vi = 0; vi < posAcc.count; ++vi) {
+                Vertex vert{};
+                std::memcpy(&vert.pos, posBase + vi * posStride, 12);
+                if (nrmBase) std::memcpy(&vert.normal, nrmBase + vi * nrmStride, 12);
+                else vert.normal = glm::vec3(0.0f, 1.0f, 0.0f);
+                if (uvBase) std::memcpy(&vert.uv, uvBase + vi * uvStride, 8);
+                if (tanBase) {
+                    std::memcpy(&vert.tangent, tanBase + vi * tanStride, 16);
+                } else {
+                    const glm::vec3 n = glm::length(vert.normal) > 1e-6f ? glm::normalize(vert.normal) : glm::vec3(0.0f, 1.0f, 0.0f);
+                    vert.normal = n;
+                    const glm::vec3 ref = (std::abs(n.y) < 0.99f) ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
+                    vert.tangent = glm::vec4(glm::normalize(glm::cross(ref, n)), 1.0f);
+                }
+                md.vertices[vi] = vert;
+            }
+
+            if (prim.indices >= 0) {
+                const auto& idxAcc = model.accessors[prim.indices];
+                const auto& idxView = model.bufferViews[idxAcc.bufferView];
+                const uint8_t* idxBase = model.buffers[idxView.buffer].data.data() + idxView.byteOffset + idxAcc.byteOffset;
+                md.indices.resize(idxAcc.count);
+                for (size_t ii = 0; ii < idxAcc.count; ++ii) {
+                    if (idxAcc.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT) {
+                        uint32_t v = 0; std::memcpy(&v, idxBase + ii * 4, 4); md.indices[ii] = v;
+                    } else if (idxAcc.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT) {
+                        uint16_t v = 0; std::memcpy(&v, idxBase + ii * 2, 2); md.indices[ii] = v;
+                    } else if (idxAcc.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE) {
+                        md.indices[ii] = idxBase[ii];
+                    }
+                }
+            } else {
+                md.indices.resize(posAcc.count);
+                for (size_t ii = 0; ii < posAcc.count; ++ii) md.indices[ii] = static_cast<uint32_t>(ii);
+            }
+
+            md.computeBounds();
+            if (prim.material >= 0 && prim.material < static_cast<int>(matNames.size())) {
+                md.materialName = matNames[prim.material];
+            }
+            assets.addMesh(std::move(md));
+            ++addedMeshes;
+        }
+    }
+
+    HELIOS_INFO("glTF", "Preloaded '{}' into AssetLibrary ({} meshes, {} materials, {} textures)",
+                path, addedMeshes, model.materials.size(), model.images.size());
+    return true;
+}
+
 } // namespace helios

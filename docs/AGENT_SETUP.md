@@ -10,17 +10,35 @@ All project paths below are relative to `<path-to-helios-engine>`. Templates in 
 
 ## One-Shot Setup (Recommended)
 
+**Fastest (Windows, no build needed):** double-click **`Setup_AI_Agents.bat`** in the repo root (calls `scripts/install_agents.ps1 -Force`). Add `-InstallGlobal` to also register Helios into your user-level OpenCode, Cursor, and Codex configs so you can control Helios from any folder.
+
 From `engine/`:
 
 ```powershell
-.\scripts\install.ps1 -DryRun          # preview missing toolchain prerequisites
-.\scripts\install.ps1 -Yes             # install VS Build Tools, CMake, Ninja, Vulkan SDK, Python
-.\scripts\install_agents.ps1 -Force    # detect Python, self-test CLI/MCP, write local agent configs
+.\scripts\install.ps1 -DryRun                   # preview missing toolchain prerequisites
+.\scripts\install.ps1 -Yes                      # install VS Build Tools, CMake, Ninja, Vulkan SDK, Python
+.\scripts\install_agents.ps1 -Force             # detect Python, self-test CLI/MCP, write local agent configs
+.\scripts\install_agents.ps1 -Force -InstallGlobal  # also register OpenCode / Cursor / Codex globally
 ```
 
-`install_agents.ps1` writes absolute-path configs to `.helios/agent-configs/` (gitignored): `mcp.json`, `claude_mcp.json`, `hermes_mcp.json`, `opencode.json`, `codex_config.toml`, `muse_agent.md`, `claude_mcp_add.txt`, and a short `README.md`. Use `-Json` for machine-readable output, `-OutDir <dir>` to change the destination, or `-SkipSelfTest` to skip the CLI/MCP smoke check.
+`install_agents.ps1` writes absolute-path configs to `.helios/agent-configs/` (gitignored): `mcp.json`, `claude_mcp.json`, `hermes_mcp.json`, `cursor_mcp.json`, `opencode.json`, `codex_config.toml`, `muse_agent.md`, `claude_mcp_add.txt`, and a short `README.md`. Use `-Json` for machine-readable output, `-OutDir <dir>` to change the destination, or `-SkipSelfTest` to skip the CLI/MCP smoke check.
+
+`tools/helios_cli.py` automatically falls back to the prebuilt **`assets/windows/helios_engine.exe`** when `build/Release/helios_engine.exe` is not present, so agents can run `launch`, `capture`, `playtest`, `list-assets`, and `validate-scene` right after downloading the repo.
 
 The MCP server exposes **31 tools** (including the offline `helios_scene_lint`), and the CLI mirrors them under `python tools/helios_cli.py` for agents without MCP support. See [`ROADMAP.md`](../ROADMAP.md) for planned tooling work.
+
+### Agent Quick-Reference Matrix
+
+| Agent | Auto-Discovered File | Global / Manual Setup |
+| :--- | :--- | :--- |
+| **OpenCode** | `opencode.json` + `AGENTS.md` | `Setup_AI_Agents.bat -InstallGlobal` (updates `~/.config/opencode/opencode.json`) |
+| **Claude Code** | `.mcp.json` + `CLAUDE.md` | `claude mcp add helios -- python tools/helios_mcp.py` |
+| **Antigravity (AGY)** | `.agents/skills/helios-engine/SKILL.md` + `AGENTS.md` | Point MCP config at `.helios/agent-configs/claude_mcp.json` |
+| **Cursor / Windsurf / VS Code** | `.cursor/mcp.json` | `Setup_AI_Agents.bat -InstallGlobal` (updates `~/.cursor/mcp.json`) |
+| **Codex CLI** | `AGENTS.md` | `Setup_AI_Agents.bat -InstallGlobal` (appends to `~/.codex/config.toml`) |
+| **Hermes Agent** | `AGENTS.md` | Merge `.helios/agent-configs/hermes_mcp.json` |
+| **Muse** | `tools_configs/muse_agent.md` + `AGENTS.md` | Use `.helios/agent-configs/muse_agent.md` + stdio MCP |
+| **Any other agent** | `AGENTS.md` | `python tools/helios_cli.py <cmd>` (JSON stdout) |
 
 ---
 
@@ -116,6 +134,14 @@ claude mcp add helios -- python "<path-to-helios-engine>\tools\helios_mcp.py"
 1. Load **`tools_configs/muse_agent.md`** (or `AGENTS.md`) as Muse's workspace instruction file with cwd `<path-to-helios-engine>\`.
 2. **MCP Server:** Add `python tools/helios_mcp.py` as a local stdio MCP server with `cwd` set to `<path-to-helios-engine>`.
 3. **CLI fallback:** Use `python tools/helios_cli.py <cmd>` — returns machine-readable JSON on stdout with exit code `0` on success and non-zero on failure.
+
+---
+
+## 7. Cursor / Windsurf / VS Code
+
+1. Open `<path-to-helios-engine>\` directly — **`.cursor/mcp.json`** is auto-discovered and starts `python tools/helios_mcp.py`.
+2. For global access from any folder, run `.\Setup_AI_Agents.bat -InstallGlobal` (safely merges `helios` into `~/.cursor/mcp.json`) or copy `.helios/agent-configs/cursor_mcp.json`.
+3. **CLI fallback:** Run `python tools/helios_cli.py <cmd>` in the integrated terminal.
 
 ---
 
