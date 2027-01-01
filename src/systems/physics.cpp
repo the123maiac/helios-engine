@@ -655,9 +655,13 @@ void PhysicsSystem::step(Registry& registry, float dt) {
         ++steps;
     }
 
-    // Sync dynamic bodies back to ECS
+    // Sync dynamic bodies back to ECS and reap orphaned bodies for entities destroyed mid-Play
+    std::vector<EntityId> deadEntities;
     for (const auto& [entity, raw] : entityToBodyRaw_) {
-        if (!registry.isAlive(entity)) continue;
+        if (!registry.isAlive(entity)) {
+            deadEntities.push_back(entity);
+            continue;
+        }
         auto* rb = registry.tryGet<RigidBodyComponent>(entity);
         auto* t = registry.tryGet<TransformComponent>(entity);
         if (!rb || !t || rb->type != RigidBodyType::Dynamic) continue;
@@ -672,6 +676,17 @@ void PhysicsSystem::step(Registry& registry, float dt) {
 
         rb->linearVelocity = fromJolt(bodyInterface.GetLinearVelocity(id));
         rb->angularVelocity = fromJolt(bodyInterface.GetAngularVelocity(id));
+    }
+    for (EntityId dead : deadEntities) {
+        auto it = entityToBodyRaw_.find(dead);
+        if (it == entityToBodyRaw_.end()) continue;
+        const JPH::BodyID id(it->second);
+        if (!id.IsInvalid()) {
+            bodyInterface.RemoveBody(id);
+            bodyInterface.DestroyBody(id);
+        }
+        bodyRawToEntity_.erase(it->second);
+        entityToBodyRaw_.erase(it);
     }
 
     // Dispatch top 8 loudest contact events outside physics lock
@@ -914,6 +929,88 @@ glm::vec3 PhysicsSystem::getLinearVelocity(EntityId entity) const {
     auto it = entityToBodyRaw_.find(entity);
     if (it == entityToBodyRaw_.end()) return glm::vec3(0.0f);
     return fromJolt(impl_->physicsSystem->GetBodyInterface().GetLinearVelocity(JPH::BodyID(it->second)));
+}
+
+void PhysicsSystem::updateChunkCollider(EntityId entity, const MeshData& mesh) {
+    if (!initialized_ || !inPlay_ || !impl_->physicsSystem || entity == kInvalidEntity) return;
+
+    JPH::BodyInterface& bodyInterface = impl_->physicsSystem->GetBodyInterface();
+    auto removeExisting = [&]() {
+        auto it = entityToBodyRaw_.find(entity);
+        if (it != entityToBodyRaw_.end()) {
+            const JPH::BodyID oldId(it->second);
+            if (!oldId.IsInvalid()) {
+                bodyInterface.RemoveBody(oldId);
+                bodyInterface.DestroyBody(oldId);
+            }
+            bodyRawToEntity_.erase(it->second);
+            entityToBodyRaw_.erase(it);
+        }
+    };
+
+    if (mesh.vertices.empty() || mesh.indices.size() < 3) {
+        removeExisting();
+        return;
+    }
+
+    JPH::TriangleList tris;
+    tris.reserve(mesh.indices.size() / 3);
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        const uint32_t i0 = mesh.indices[i];
+        const uint32_t i1 = mesh.indices[i + 1];
+        const uint32_t i2 = mesh.indices[i + 2];
+        if (i0 >= mesh.vertices.size() || i1 >= mesh.vertices.size() || i2 >= mesh.vertices.size()) continue;
+        const glm::vec3 p0 = mesh.vertices[i0].pos;
+        const glm::vec3 p1 = mesh.vertices[i1].pos;
+        const glm::vec3 p2 = mesh.vertices[i2].pos;
+        const glm::vec3 cross = glm::cross(p1 - p0, p2 - p0);
+        if (glm::dot(cross, cross) < 1e-10f) continue;
+        tris.emplace_back(toJolt(p0), toJolt(p1), toJolt(p2));
+    }
+    if (tris.empty()) {
+        removeExisting();
+        return;
+    }
+
+    JPH::MeshShapeSettings shapeSettings(tris);
+    auto shapeRes = shapeSettings.Create();
+    if (!shapeRes.IsValid()) {
+        HELIOS_WARN("Physics", "Failed to build chunk MeshShape for entity {}.", entity);
+        return;
+    }
+
+    removeExisting();
+
+    JPH::BodyCreationSettings settings(
+        shapeRes.Get(),
+        JPH::RVec3::sZero(),
+        JPH::Quat::sIdentity(),
+        JPH::EMotionType::Static,
+        Layers::NON_MOVING);
+    settings.mFriction = 0.72f;
+    settings.mRestitution = 0.05f;
+    settings.mUserData = static_cast<JPH::uint64>(entity);
+
+    const JPH::BodyID id = bodyInterface.CreateAndAddBody(settings, JPH::EActivation::DontActivate);
+    if (!id.IsInvalid()) {
+        const uint32_t raw = id.GetIndexAndSequenceNumber();
+        entityToBodyRaw_[entity] = raw;
+        bodyRawToEntity_[raw] = entity;
+    }
+}
+
+void PhysicsSystem::removeChunkCollider(EntityId entity) {
+    if (!initialized_ || !impl_->physicsSystem || entity == kInvalidEntity) return;
+    auto it = entityToBodyRaw_.find(entity);
+    if (it == entityToBodyRaw_.end()) return;
+    JPH::BodyInterface& bodyInterface = impl_->physicsSystem->GetBodyInterface();
+    const JPH::BodyID oldId(it->second);
+    if (!oldId.IsInvalid()) {
+        bodyInterface.RemoveBody(oldId);
+        bodyInterface.DestroyBody(oldId);
+    }
+    bodyRawToEntity_.erase(it->second);
+    entityToBodyRaw_.erase(it);
 }
 
 } // namespace helios

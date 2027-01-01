@@ -422,11 +422,19 @@ VkPipeline createGraphicsPipeline(VkDevice device, const GraphicsPipelineDesc& d
     posUvAttrs[0] = attrs[0];
     posUvAttrs[1] = attrs[2];
 
+    VkVertexInputAttributeDescription posUvTanAttrs[3]{};
+    posUvTanAttrs[0] = attrs[0];
+    posUvTanAttrs[1] = attrs[2];
+    posUvTanAttrs[2] = attrs[3];
+
     VkPipelineVertexInputStateCreateInfo vertexInput{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
     if (desc.useVertexInput) {
         vertexInput.vertexBindingDescriptionCount = 1;
         vertexInput.pVertexBindingDescriptions = &binding;
-        if (desc.onlyPosUv) {
+        if (desc.onlyPosUvTan) {
+            vertexInput.vertexAttributeDescriptionCount = 3;
+            vertexInput.pVertexAttributeDescriptions = posUvTanAttrs;
+        } else if (desc.onlyPosUv) {
             vertexInput.vertexAttributeDescriptionCount = 2;
             vertexInput.pVertexAttributeDescriptions = posUvAttrs;
         } else {

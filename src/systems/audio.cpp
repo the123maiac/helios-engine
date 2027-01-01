@@ -148,17 +148,20 @@ struct SchroederReverbNode {
         ma_uint32* pFrameCountIn,
         float** ppFramesOut,
         ma_uint32* pFrameCountOut) {
+        if (!pNode || !pFrameCountIn || !pFrameCountOut || !ppFramesOut || !ppFramesOut[0]) return;
         auto* self = reinterpret_cast<SchroederReverbNode*>(pNode);
-        const float* in = ppFramesIn[0];
+        const float* in = (ppFramesIn && ppFramesIn[0]) ? ppFramesIn[0] : nullptr;
         float* out = ppFramesOut[0];
         const ma_uint32 frames = std::min(*pFrameCountIn, *pFrameCountOut);
-        const float wetTarget = self->targetWet.load(std::memory_order_relaxed);
-        const float fb = self->targetFeedback.load(std::memory_order_relaxed);
+        const float wetTarget = std::clamp(self->targetWet.load(std::memory_order_relaxed), 0.0f, 0.85f);
+        const float fb = std::clamp(self->targetFeedback.load(std::memory_order_relaxed), 0.0f, 0.90f);
 
         for (ma_uint32 i = 0; i < frames; ++i) {
             self->currentWet += (wetTarget - self->currentWet) * 0.002f;
-            const float inL = in[i * 2 + 0];
-            const float inR = in[i * 2 + 1];
+            float inL = in ? in[i * 2 + 0] : 0.0f;
+            float inR = in ? in[i * 2 + 1] : 0.0f;
+            if (!std::isfinite(inL)) inL = 0.0f;
+            if (!std::isfinite(inR)) inR = 0.0f;
 
             if (self->currentWet < 0.0005f) {
                 out[i * 2 + 0] = inL;
@@ -174,10 +177,12 @@ struct SchroederReverbNode {
             }
             wL = self->apL[1].process(self->apL[0].process(wL));
             wR = self->apR[1].process(self->apR[0].process(wR));
+            if (!std::isfinite(wL)) wL = 0.0f;
+            if (!std::isfinite(wR)) wR = 0.0f;
 
             const float w = self->currentWet;
-            out[i * 2 + 0] = inL * (1.0f - w * 0.25f) + wL * w;
-            out[i * 2 + 1] = inR * (1.0f - w * 0.25f) + wR * w;
+            out[i * 2 + 0] = std::clamp(inL * (1.0f - w * 0.25f) + wL * w, -2.0f, 2.0f);
+            out[i * 2 + 1] = std::clamp(inR * (1.0f - w * 0.25f) + wR * w, -2.0f, 2.0f);
         }
         *pFrameCountIn = frames;
         *pFrameCountOut = frames;
@@ -591,15 +596,13 @@ void AudioSystem::update(
                 ma_sound_set_position(&voice->sound, wp.x, wp.y, wp.z);
             }
 
-            // Raycast wall-occlusion check (smooth LPF cutoff + volume dip)
-            float targetOcc = 0.0f;
+            // Raycast wall-occlusion check (smooth LPF cutoff + volume dip; avoid redundant live node reinit)
             if (updateOcclusion && src.spatial && allowOcclusion && occlusionCb_) {
-                if (occlusionCb_(listenerPos, wp)) {
-                    targetOcc = 1.0f;
-                }
+                const float targetOcc = occlusionCb_(listenerPos, wp) ? 1.0f : 0.0f;
+                const float prevOcc = voice->currentOcclusion;
                 voice->currentOcclusion += (targetOcc - voice->currentOcclusion) * 0.45f;
-                if (voice->lpfInit) {
-                    const double cutoff = 18000.0 - static_cast<double>(voice->currentOcclusion) * 16800.0;
+                if (voice->lpfInit && std::abs(voice->currentOcclusion - prevOcc) > 0.02f) {
+                    const double cutoff = std::clamp(18000.0 - static_cast<double>(voice->currentOcclusion) * 16800.0, 400.0, 18000.0);
                     ma_lpf_config cfg = ma_lpf_config_init(ma_format_f32, 2, kSampleRate, cutoff, 2);
                     ma_lpf_node_reinit(&cfg, &voice->lpf);
                 }

@@ -35,7 +35,7 @@ vec3 softThreshold(vec3 col, float threshold, float knee) {
 
 void main() {
     ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dim = ivec2(round(1.0 / max(pc.dstInvSize, vec2(1e-6))));
+    ivec2 dim = imageSize(uDst);
     if (gid.x >= dim.x || gid.y >= dim.y) {
         return;
     }
@@ -85,6 +85,9 @@ void main() {
                + (j + k + l + m) * 0.125;
     }
 
-    outCol = clamp(max(outCol, vec3(0.0)), vec3(0.0), vec3(32.0));
+    if (any(isnan(outCol)) || any(isinf(outCol))) {
+        outCol = vec3(0.0);
+    }
+    outCol = clamp(outCol, vec3(0.0), vec3(32.0));
     imageStore(uDst, gid, vec4(outCol, 1.0));
 }

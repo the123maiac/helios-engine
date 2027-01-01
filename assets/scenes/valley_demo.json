@@ -2192,15 +2192,15 @@
       "foliage": {
         "alignToSlope": true,
         "castShadows": false,
-        "density": 2.5999999046325684,
-        "materialName": "FoliageGrass",
-        "maxInstances": 4096,
+        "density": 4.800000190734863,
+        "materialName": "GrassTuftCard",
+        "maxInstances": 9500,
         "maxScale": 1.4800000190734863,
         "meshName": "GrassTuft",
         "minScale": 0.7200000286102295,
-        "radius": 44.0,
+        "radius": 46.0,
         "seed": 1337,
-        "windStrength": 0.47999998927116394
+        "windStrength": 0.4399999976158142
       },
       "id": 41,
       "name": "ValleyGrass",
@@ -2232,15 +2232,15 @@
       "foliage": {
         "alignToSlope": true,
         "castShadows": false,
-        "density": 0.8999999761581421,
-        "materialName": "WildflowerFoliage",
-        "maxInstances": 1200,
-        "maxScale": 1.25,
+        "density": 1.399999976158142,
+        "materialName": "WildflowerCard",
+        "maxInstances": 1800,
+        "maxScale": 1.2799999713897705,
         "meshName": "WildflowerTuft",
         "minScale": 0.7799999713897705,
-        "radius": 34.0,
+        "radius": 36.0,
         "seed": 2027,
-        "windStrength": 0.41999998688697815
+        "windStrength": 0.4000000059604645
       },
       "id": 42,
       "name": "ValleyWildflowers",
@@ -2271,18 +2271,58 @@
     {
       "foliage": {
         "alignToSlope": true,
-        "castShadows": true,
-        "density": 0.8500000238418579,
-        "materialName": "OliveFoliage",
-        "maxInstances": 260,
-        "maxScale": 1.25,
-        "meshName": "MediterraneanShrub",
-        "minScale": 0.699999988079071,
-        "radius": 40.0,
-        "seed": 3037,
-        "windStrength": 0.23999999463558197
+        "castShadows": false,
+        "density": 1.0,
+        "materialName": "FernCard",
+        "maxInstances": 580,
+        "maxScale": 1.3200000524520874,
+        "meshName": "FernClump",
+        "minScale": 0.7400000095367432,
+        "radius": 32.0,
+        "seed": 2609,
+        "windStrength": 0.2800000011920929
       },
       "id": 43,
+      "name": "ValleyFerns",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "foliage": {
+        "alignToSlope": true,
+        "castShadows": true,
+        "density": 1.0,
+        "materialName": "OliveLeafCard",
+        "maxInstances": 260,
+        "maxScale": 1.2400000095367432,
+        "meshName": "MediterraneanShrub",
+        "minScale": 0.7200000286102295,
+        "radius": 42.0,
+        "seed": 3037,
+        "windStrength": 0.20000000298023224
+      },
+      "id": 44,
       "name": "ValleyShrubs",
       "transform": {
         "position": [
@@ -2312,18 +2352,18 @@
       "foliage": {
         "alignToSlope": false,
         "castShadows": true,
-        "density": 1.2999999523162842,
-        "materialName": "CypressFoliage",
-        "maxInstances": 110,
+        "density": 1.350000023841858,
+        "materialName": "MediterraneanBark",
+        "maxInstances": 115,
         "maxScale": 1.3200000524520874,
-        "meshName": "CypressTree",
+        "meshName": "CypressTreeTrunk",
         "minScale": 0.8500000238418579,
         "radius": 52.0,
         "seed": 4049,
-        "windStrength": 0.1599999964237213
+        "windStrength": 0.019999999552965164
       },
-      "id": 44,
-      "name": "ValleyCypresses",
+      "id": 45,
+      "name": "ValleyCypressTrunks",
       "transform": {
         "position": [
           0.0,
@@ -2352,167 +2392,102 @@
       "foliage": {
         "alignToSlope": false,
         "castShadows": true,
-        "density": 0.8999999761581421,
-        "materialName": "OliveFoliage",
-        "maxInstances": 80,
+        "density": 1.350000023841858,
+        "materialName": "CypressLeafCard",
+        "maxInstances": 115,
+        "maxScale": 1.3200000524520874,
+        "meshName": "CypressTreeLeaves",
+        "minScale": 0.8500000238418579,
+        "radius": 52.0,
+        "seed": 4049,
+        "windStrength": 0.14000000059604645
+      },
+      "id": 46,
+      "name": "ValleyCypressLeaves",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "foliage": {
+        "alignToSlope": false,
+        "castShadows": true,
+        "density": 0.949999988079071,
+        "materialName": "MediterraneanBark",
+        "maxInstances": 85,
         "maxScale": 1.2200000286102295,
-        "meshName": "OliveTree",
+        "meshName": "OliveTreeTrunk",
+        "minScale": 0.800000011920929,
+        "radius": 46.0,
+        "seed": 5059,
+        "windStrength": 0.019999999552965164
+      },
+      "id": 47,
+      "name": "ValleyOliveTrunks",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "foliage": {
+        "alignToSlope": false,
+        "castShadows": true,
+        "density": 0.949999988079071,
+        "materialName": "OliveLeafCard",
+        "maxInstances": 85,
+        "maxScale": 1.2200000286102295,
+        "meshName": "OliveTreeLeaves",
         "minScale": 0.800000011920929,
         "radius": 46.0,
         "seed": 5059,
         "windStrength": 0.20000000298023224
       },
-      "id": 45,
-      "name": "ValleyOlives",
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "rotationDeg": [
-          0.0,
-          -0.0,
-          0.0
-        ],
-        "rotationQuat": [
-          1.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "scale": [
-          1.0,
-          1.0,
-          1.0
-        ]
-      }
-    },
-    {
-      "id": 46,
-      "name": "LanternNetwork",
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "rotationDeg": [
-          0.0,
-          -0.0,
-          0.0
-        ],
-        "rotationQuat": [
-          1.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "scale": [
-          1.0,
-          1.0,
-          1.0
-        ]
-      }
-    },
-    {
-      "collider": {
-        "halfExtents": [
-          0.25999999046325684,
-          0.949999988079071,
-          0.25999999046325684
-        ],
-        "height": 1.7999999523162842,
-        "offset": [
-          0.0,
-          0.949999988079071,
-          0.0
-        ],
-        "radius": 0.5,
-        "type": 0
-      },
-      "id": 47,
-      "meshRenderer": {
-        "albedoTint": [
-          1.0,
-          1.0,
-          1.0,
-          1.0
-        ],
-        "castShadows": true,
-        "emissiveMul": 1.0,
-        "materialName": "CarvedLimestone",
-        "meshName": "StoneLantern",
-        "metallicMul": 1.0,
-        "roughnessMul": 1.0,
-        "visible": true
-      },
-      "name": "StoneLantern_1",
-      "parent": 46,
-      "rigidBody": {
-        "angularVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "enabled": true,
-        "friction": 0.6499999761581421,
-        "linearVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "mass": 1.0,
-        "restitution": 0.10000000149011612,
-        "type": 0
-      },
-      "transform": {
-        "position": [
-          -5.599999904632568,
-          -0.003859012620523572,
-          -1.2000000476837158
-        ],
-        "rotationDeg": [
-          0.0,
-          -0.0,
-          0.0
-        ],
-        "rotationQuat": [
-          1.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "scale": [
-          1.0,
-          1.0,
-          1.0
-        ]
-      }
-    },
-    {
       "id": 48,
-      "meshRenderer": {
-        "albedoTint": [
-          1.0,
-          1.0,
-          1.0,
-          1.0
-        ],
-        "castShadows": false,
-        "emissiveMul": 1.0,
-        "materialName": "LanternEmissive",
-        "meshName": "LanternCore",
-        "metallicMul": 1.0,
-        "roughnessMul": 1.0,
-        "visible": true
-      },
-      "name": "LanternCore_1",
-      "parent": 47,
+      "name": "ValleyOliveLeaves",
       "transform": {
         "position": [
           0.0,
-          1.4199999570846558,
+          0.0,
           0.0
         ],
         "rotationDeg": [
@@ -2534,26 +2509,25 @@
       }
     },
     {
+      "foliage": {
+        "alignToSlope": true,
+        "castShadows": false,
+        "density": 0.800000011920929,
+        "materialName": "FernCard",
+        "maxInstances": 4096,
+        "maxScale": 1.350000023841858,
+        "meshName": "FernClump",
+        "minScale": 0.75,
+        "radius": 48.0,
+        "seed": 1337,
+        "windStrength": 0.23999999463558197
+      },
       "id": 49,
-      "light": {
-        "castShadows": false,
-        "color": [
-          1.0,
-          0.6200000047683716,
-          0.23999999463558197
-        ],
-        "innerConeDeg": 20.0,
-        "intensity": 17.5,
-        "outerConeDeg": 35.0,
-        "range": 10.5,
-        "type": 1
-      },
-      "name": "LanternLight_1",
-      "parent": 47,
+      "name": "PoolEdgeFerns",
       "transform": {
         "position": [
           0.0,
-          1.4800000190734863,
+          0.0,
           0.0
         ],
         "rotationDeg": [
@@ -2575,61 +2549,13 @@
       }
     },
     {
-      "collider": {
-        "halfExtents": [
-          0.25999999046325684,
-          0.949999988079071,
-          0.25999999046325684
-        ],
-        "height": 1.7999999523162842,
-        "offset": [
-          0.0,
-          0.949999988079071,
-          0.0
-        ],
-        "radius": 0.5,
-        "type": 0
-      },
       "id": 50,
-      "meshRenderer": {
-        "albedoTint": [
-          1.0,
-          1.0,
-          1.0,
-          1.0
-        ],
-        "castShadows": true,
-        "emissiveMul": 1.0,
-        "materialName": "CarvedLimestone",
-        "meshName": "StoneLantern",
-        "metallicMul": 1.0,
-        "roughnessMul": 1.0,
-        "visible": true
-      },
-      "name": "StoneLantern_2",
-      "parent": 46,
-      "rigidBody": {
-        "angularVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "enabled": true,
-        "friction": 0.6499999761581421,
-        "linearVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "mass": 1.0,
-        "restitution": 0.10000000149011612,
-        "type": 0
-      },
+      "name": "SteppingStonePath",
       "transform": {
         "position": [
-          5.599999904632568,
-          -0.0038591993506997824,
-          -1.2000000476837158
+          0.0,
+          0.0,
+          0.0
         ],
         "rotationDeg": [
           0.0,
@@ -2660,19 +2586,19 @@
         ],
         "castShadows": false,
         "emissiveMul": 1.0,
-        "materialName": "LanternEmissive",
-        "meshName": "LanternCore",
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
         "metallicMul": 1.0,
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_2",
+      "name": "SteppingStone_1",
       "parent": 50,
       "transform": {
         "position": [
           0.0,
-          1.4199999570846558,
-          0.0
+          -0.05204392224550247,
+          9.75
         ],
         "rotationDeg": [
           0.0,
@@ -2686,69 +2612,56 @@
           0.0
         ],
         "scale": [
+          0.9200000166893005,
           1.0,
-          1.0,
-          1.0
+          0.9200000166893005
         ]
       }
     },
     {
       "id": 52,
-      "light": {
-        "castShadows": false,
-        "color": [
+      "meshRenderer": {
+        "albedoTint": [
           1.0,
-          0.6200000047683716,
-          0.23999999463558197
-        ],
-        "innerConeDeg": 20.0,
-        "intensity": 17.5,
-        "outerConeDeg": 35.0,
-        "range": 10.5,
-        "type": 1
-      },
-      "name": "LanternLight_2",
-      "parent": 50,
-      "transform": {
-        "position": [
-          0.0,
-          1.4800000190734863,
-          0.0
-        ],
-        "rotationDeg": [
-          0.0,
-          -0.0,
-          0.0
-        ],
-        "rotationQuat": [
-          1.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "scale": [
           1.0,
           1.0,
           1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "SteppingStone_2",
+      "parent": 50,
+      "transform": {
+        "position": [
+          0.2541782855987549,
+          -0.009999999776482582,
+          11.430000305175781
+        ],
+        "rotationDeg": [
+          0.0,
+          8.672025680541992,
+          0.0
+        ],
+        "rotationQuat": [
+          0.9971379041671753,
+          0.0,
+          0.07560547441244125,
+          0.0
+        ],
+        "scale": [
+          1.0600000619888306,
+          1.0,
+          1.0600000619888306
         ]
       }
     },
     {
-      "collider": {
-        "halfExtents": [
-          0.25999999046325684,
-          0.949999988079071,
-          0.25999999046325684
-        ],
-        "height": 1.7999999523162842,
-        "offset": [
-          0.0,
-          0.949999988079071,
-          0.0
-        ],
-        "radius": 0.5,
-        "type": 0
-      },
       "id": 53,
       "meshRenderer": {
         "albedoTint": [
@@ -2757,54 +2670,37 @@
           1.0,
           1.0
         ],
-        "castShadows": true,
+        "castShadows": false,
         "emissiveMul": 1.0,
-        "materialName": "CarvedLimestone",
-        "meshName": "StoneLantern",
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
         "metallicMul": 1.0,
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_3",
-      "parent": 46,
-      "rigidBody": {
-        "angularVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "enabled": true,
-        "friction": 0.6499999761581421,
-        "linearVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "mass": 1.0,
-        "restitution": 0.10000000149011612,
-        "type": 0
-      },
+      "name": "SteppingStone_3",
+      "parent": 50,
       "transform": {
         "position": [
-          -5.599999904632568,
-          -0.016778627410531044,
-          1.8999998569488525
+          0.40469443798065186,
+          -0.009999999776482582,
+          13.109999656677246
         ],
         "rotationDeg": [
           0.0,
-          -0.0,
+          4.63951301574707,
           0.0
         ],
         "rotationQuat": [
-          1.0,
+          0.9991804957389832,
           0.0,
-          0.0,
+          0.04047632962465286,
           0.0
         ],
         "scale": [
+          0.9200000166893005,
           1.0,
-          1.0,
-          1.0
+          0.9200000166893005
         ]
       }
     },
@@ -2819,95 +2715,82 @@
         ],
         "castShadows": false,
         "emissiveMul": 1.0,
-        "materialName": "LanternEmissive",
-        "meshName": "LanternCore",
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
         "metallicMul": 1.0,
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_3",
-      "parent": 53,
+      "name": "SteppingStone_4",
+      "parent": 50,
       "transform": {
         "position": [
-          0.0,
-          1.4199999570846558,
-          0.0
+          0.3901630640029907,
+          -0.009961532428860664,
+          14.789999961853027
         ],
         "rotationDeg": [
           0.0,
-          -0.0,
+          -6.189894676208496,
           0.0
         ],
         "rotationQuat": [
-          1.0,
+          0.9985414147377014,
           0.0,
-          0.0,
+          -0.05399075895547867,
           0.0
         ],
         "scale": [
+          1.0600000619888306,
           1.0,
-          1.0,
-          1.0
+          1.0600000619888306
         ]
       }
     },
     {
       "id": 55,
-      "light": {
-        "castShadows": false,
-        "color": [
+      "meshRenderer": {
+        "albedoTint": [
           1.0,
-          0.6200000047683716,
-          0.23999999463558197
-        ],
-        "innerConeDeg": 20.0,
-        "intensity": 17.5,
-        "outerConeDeg": 35.0,
-        "range": 10.5,
-        "type": 1
-      },
-      "name": "LanternLight_3",
-      "parent": 53,
-      "transform": {
-        "position": [
-          0.0,
-          1.4800000190734863,
-          0.0
-        ],
-        "rotationDeg": [
-          0.0,
-          -0.0,
-          0.0
-        ],
-        "rotationQuat": [
-          1.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "scale": [
           1.0,
           1.0,
           1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "SteppingStone_5",
+      "parent": 50,
+      "transform": {
+        "position": [
+          0.2165105938911438,
+          0.013828955590724945,
+          16.469999313354492
+        ],
+        "rotationDeg": [
+          0.0,
+          -7.95109224319458,
+          0.0
+        ],
+        "rotationQuat": [
+          0.9975937604904175,
+          0.0,
+          -0.06933070719242096,
+          0.0
+        ],
+        "scale": [
+          0.9200000166893005,
+          1.0,
+          0.9200000166893005
         ]
       }
     },
     {
-      "collider": {
-        "halfExtents": [
-          0.25999999046325684,
-          0.949999988079071,
-          0.25999999046325684
-        ],
-        "height": 1.7999999523162842,
-        "offset": [
-          0.0,
-          0.949999988079071,
-          0.0
-        ],
-        "radius": 0.5,
-        "type": 0
-      },
       "id": 56,
       "meshRenderer": {
         "albedoTint": [
@@ -2916,54 +2799,37 @@
           1.0,
           1.0
         ],
-        "castShadows": true,
+        "castShadows": false,
         "emissiveMul": 1.0,
-        "materialName": "CarvedLimestone",
-        "meshName": "StoneLantern",
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
         "metallicMul": 1.0,
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_4",
-      "parent": 46,
-      "rigidBody": {
-        "angularVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "enabled": true,
-        "friction": 0.6499999761581421,
-        "linearVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "mass": 1.0,
-        "restitution": 0.10000000149011612,
-        "type": 0
-      },
+      "name": "SteppingStone_6",
+      "parent": 50,
       "transform": {
         "position": [
-          5.599999904632568,
-          -0.01677943952381611,
-          1.8999998569488525
+          -0.04544195532798767,
+          0.12214287370443344,
+          18.149999618530273
         ],
         "rotationDeg": [
           0.0,
-          -0.0,
+          1.9360800981521606,
           0.0
         ],
         "rotationQuat": [
-          1.0,
+          0.9998573660850525,
           0.0,
-          0.0,
+          0.016894681379199028,
           0.0
         ],
         "scale": [
+          1.0600000619888306,
           1.0,
-          1.0,
-          1.0
+          1.0600000619888306
         ]
       }
     },
@@ -2978,95 +2844,82 @@
         ],
         "castShadows": false,
         "emissiveMul": 1.0,
-        "materialName": "LanternEmissive",
-        "meshName": "LanternCore",
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
         "metallicMul": 1.0,
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_4",
-      "parent": 56,
+      "name": "SteppingStone_7",
+      "parent": 50,
       "transform": {
         "position": [
-          0.0,
-          1.4199999570846558,
-          0.0
+          -0.2888617515563965,
+          0.2311968058347702,
+          19.829999923706055
         ],
         "rotationDeg": [
           0.0,
-          -0.0,
+          8.986889839172363,
           0.0
         ],
         "rotationQuat": [
-          1.0,
+          0.9969263076782227,
           0.0,
-          0.0,
+          0.07834503799676895,
           0.0
         ],
         "scale": [
+          0.9200000166893005,
           1.0,
-          1.0,
-          1.0
+          0.9200000166893005
         ]
       }
     },
     {
       "id": 58,
-      "light": {
-        "castShadows": false,
-        "color": [
+      "meshRenderer": {
+        "albedoTint": [
           1.0,
-          0.6200000047683716,
-          0.23999999463558197
-        ],
-        "innerConeDeg": 20.0,
-        "intensity": 17.5,
-        "outerConeDeg": 35.0,
-        "range": 10.5,
-        "type": 1
-      },
-      "name": "LanternLight_4",
-      "parent": 56,
-      "transform": {
-        "position": [
-          0.0,
-          1.4800000190734863,
-          0.0
-        ],
-        "rotationDeg": [
-          0.0,
-          -0.0,
-          0.0
-        ],
-        "rotationQuat": [
-          1.0,
-          0.0,
-          0.0,
-          0.0
-        ],
-        "scale": [
           1.0,
           1.0,
           1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "SteppingStone_8",
+      "parent": 50,
+      "transform": {
+        "position": [
+          -0.41447439789772034,
+          0.31125137209892273,
+          21.509998321533203
+        ],
+        "rotationDeg": [
+          0.0,
+          2.871890068054199,
+          0.0
+        ],
+        "rotationQuat": [
+          0.9996859431266785,
+          0.0,
+          0.025059346109628677,
+          0.0
+        ],
+        "scale": [
+          1.0600000619888306,
+          1.0,
+          1.0600000619888306
         ]
       }
     },
     {
-      "collider": {
-        "halfExtents": [
-          0.25999999046325684,
-          0.949999988079071,
-          0.25999999046325684
-        ],
-        "height": 1.7999999523162842,
-        "offset": [
-          0.0,
-          0.949999988079071,
-          0.0
-        ],
-        "radius": 0.5,
-        "type": 0
-      },
       "id": 59,
       "meshRenderer": {
         "albedoTint": [
@@ -3075,54 +2928,37 @@
           1.0,
           1.0
         ],
-        "castShadows": true,
+        "castShadows": false,
         "emissiveMul": 1.0,
-        "materialName": "CarvedLimestone",
-        "meshName": "StoneLantern",
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
         "metallicMul": 1.0,
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_5",
-      "parent": 46,
-      "rigidBody": {
-        "angularVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "enabled": true,
-        "friction": 0.6499999761581421,
-        "linearVelocity": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "mass": 1.0,
-        "restitution": 0.10000000149011612,
-        "type": 0
-      },
+      "name": "SteppingStone_9",
+      "parent": 50,
       "transform": {
         "position": [
-          -5.599999904632568,
-          -0.016778627410531044,
-          5.0
+          -0.37105098366737366,
+          0.38686904311180115,
+          23.189998626708984
         ],
         "rotationDeg": [
           0.0,
-          -0.0,
+          -7.450437068939209,
           0.0
         ],
         "rotationQuat": [
-          1.0,
+          0.997887134552002,
           0.0,
-          0.0,
+          -0.06497152894735336,
           0.0
         ],
         "scale": [
+          0.9200000166893005,
           1.0,
-          1.0,
-          1.0
+          0.9200000166893005
         ]
       }
     },
@@ -3137,59 +2973,45 @@
         ],
         "castShadows": false,
         "emissiveMul": 1.0,
-        "materialName": "LanternEmissive",
-        "meshName": "LanternCore",
+        "materialName": "TravertineFlagstone",
+        "meshName": "SteppingStone",
         "metallicMul": 1.0,
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_5",
-      "parent": 59,
+      "name": "SteppingStone_10",
+      "parent": 50,
       "transform": {
         "position": [
-          0.0,
-          1.4199999570846558,
-          0.0
+          -0.17630091309547424,
+          0.4299878180027008,
+          24.869998931884766
         ],
         "rotationDeg": [
           0.0,
-          -0.0,
+          -6.857853412628174,
           0.0
         ],
         "rotationQuat": [
-          1.0,
+          0.9982097744941711,
           0.0,
-          0.0,
+          -0.059810344129800797,
           0.0
         ],
         "scale": [
+          1.0600000619888306,
           1.0,
-          1.0,
-          1.0
+          1.0600000619888306
         ]
       }
     },
     {
       "id": 61,
-      "light": {
-        "castShadows": false,
-        "color": [
-          1.0,
-          0.6200000047683716,
-          0.23999999463558197
-        ],
-        "innerConeDeg": 20.0,
-        "intensity": 17.5,
-        "outerConeDeg": 35.0,
-        "range": 10.5,
-        "type": 1
-      },
-      "name": "LanternLight_5",
-      "parent": 59,
+      "name": "LanternNetwork",
       "transform": {
         "position": [
           0.0,
-          1.4800000190734863,
+          0.0,
           0.0
         ],
         "rotationDeg": [
@@ -3242,8 +3064,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_6",
-      "parent": 46,
+      "name": "StoneLantern_1",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -3263,9 +3085,9 @@
       },
       "transform": {
         "position": [
-          5.599999904632568,
-          -0.01677943952381611,
-          5.0
+          -5.599999904632568,
+          -0.003859012620523572,
+          -1.2000000476837158
         ],
         "rotationDeg": [
           0.0,
@@ -3302,7 +3124,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_6",
+      "name": "LanternCore_1",
       "parent": 62,
       "transform": {
         "position": [
@@ -3343,7 +3165,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_6",
+      "name": "LanternLight_1",
       "parent": 62,
       "transform": {
         "position": [
@@ -3401,8 +3223,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_7",
-      "parent": 46,
+      "name": "StoneLantern_2",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -3422,9 +3244,9 @@
       },
       "transform": {
         "position": [
-          -5.599999904632568,
-          -0.015562141314148903,
-          8.09999942779541
+          5.599999904632568,
+          -0.0038591993506997824,
+          -1.2000000476837158
         ],
         "rotationDeg": [
           0.0,
@@ -3461,7 +3283,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_7",
+      "name": "LanternCore_2",
       "parent": 65,
       "transform": {
         "position": [
@@ -3502,7 +3324,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_7",
+      "name": "LanternLight_2",
       "parent": 65,
       "transform": {
         "position": [
@@ -3560,8 +3382,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_8",
-      "parent": 46,
+      "name": "StoneLantern_3",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -3581,9 +3403,9 @@
       },
       "transform": {
         "position": [
-          5.599999904632568,
-          -0.015562893822789192,
-          8.09999942779541
+          -5.599999904632568,
+          -0.016778627410531044,
+          1.8999998569488525
         ],
         "rotationDeg": [
           0.0,
@@ -3620,7 +3442,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_8",
+      "name": "LanternCore_3",
       "parent": 68,
       "transform": {
         "position": [
@@ -3661,7 +3483,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_8",
+      "name": "LanternLight_3",
       "parent": 68,
       "transform": {
         "position": [
@@ -3719,8 +3541,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_9",
-      "parent": 46,
+      "name": "StoneLantern_4",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -3740,9 +3562,9 @@
       },
       "transform": {
         "position": [
-          -5.599999904632568,
-          0.0,
-          11.199999809265137
+          5.599999904632568,
+          -0.01677943952381611,
+          1.8999998569488525
         ],
         "rotationDeg": [
           0.0,
@@ -3779,7 +3601,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_9",
+      "name": "LanternCore_4",
       "parent": 71,
       "transform": {
         "position": [
@@ -3820,7 +3642,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_9",
+      "name": "LanternLight_4",
       "parent": 71,
       "transform": {
         "position": [
@@ -3878,8 +3700,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_10",
-      "parent": 46,
+      "name": "StoneLantern_5",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -3899,9 +3721,9 @@
       },
       "transform": {
         "position": [
-          5.599999904632568,
-          0.0,
-          11.199999809265137
+          -5.599999904632568,
+          -0.016778627410531044,
+          5.0
         ],
         "rotationDeg": [
           0.0,
@@ -3938,7 +3760,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_10",
+      "name": "LanternCore_5",
       "parent": 74,
       "transform": {
         "position": [
@@ -3979,7 +3801,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_10",
+      "name": "LanternLight_5",
       "parent": 74,
       "transform": {
         "position": [
@@ -4037,8 +3859,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_11",
-      "parent": 46,
+      "name": "StoneLantern_6",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -4058,9 +3880,9 @@
       },
       "transform": {
         "position": [
-          -3.4000000953674316,
-          0.0,
-          12.600000381469727
+          5.599999904632568,
+          -0.01677943952381611,
+          5.0
         ],
         "rotationDeg": [
           0.0,
@@ -4097,7 +3919,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_11",
+      "name": "LanternCore_6",
       "parent": 77,
       "transform": {
         "position": [
@@ -4138,7 +3960,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_11",
+      "name": "LanternLight_6",
       "parent": 77,
       "transform": {
         "position": [
@@ -4196,8 +4018,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_12",
-      "parent": 46,
+      "name": "StoneLantern_7",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -4217,9 +4039,9 @@
       },
       "transform": {
         "position": [
-          3.4000000953674316,
-          0.0,
-          12.600000381469727
+          -5.599999904632568,
+          -0.015562141314148903,
+          8.09999942779541
         ],
         "rotationDeg": [
           0.0,
@@ -4256,7 +4078,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_12",
+      "name": "LanternCore_7",
       "parent": 80,
       "transform": {
         "position": [
@@ -4297,7 +4119,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_12",
+      "name": "LanternLight_7",
       "parent": 80,
       "transform": {
         "position": [
@@ -4355,8 +4177,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_13",
-      "parent": 46,
+      "name": "StoneLantern_8",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -4376,9 +4198,9 @@
       },
       "transform": {
         "position": [
-          -3.4000000953674316,
-          0.017573462799191475,
-          16.0
+          5.599999904632568,
+          -0.015562893822789192,
+          8.09999942779541
         ],
         "rotationDeg": [
           0.0,
@@ -4415,7 +4237,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_13",
+      "name": "LanternCore_8",
       "parent": 83,
       "transform": {
         "position": [
@@ -4456,7 +4278,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_13",
+      "name": "LanternLight_8",
       "parent": 83,
       "transform": {
         "position": [
@@ -4514,8 +4336,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_14",
-      "parent": 46,
+      "name": "StoneLantern_9",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -4535,9 +4357,9 @@
       },
       "transform": {
         "position": [
-          3.4000000953674316,
-          0.019028494134545326,
-          16.0
+          -5.599999904632568,
+          0.0,
+          11.199999809265137
         ],
         "rotationDeg": [
           0.0,
@@ -4574,7 +4396,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_14",
+      "name": "LanternCore_9",
       "parent": 86,
       "transform": {
         "position": [
@@ -4615,7 +4437,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_14",
+      "name": "LanternLight_9",
       "parent": 86,
       "transform": {
         "position": [
@@ -4673,8 +4495,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_15",
-      "parent": 46,
+      "name": "StoneLantern_10",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -4694,9 +4516,9 @@
       },
       "transform": {
         "position": [
-          -3.4000000953674316,
-          0.23886427283287048,
-          19.400001525878906
+          5.599999904632568,
+          0.0,
+          11.199999809265137
         ],
         "rotationDeg": [
           0.0,
@@ -4733,7 +4555,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_15",
+      "name": "LanternCore_10",
       "parent": 89,
       "transform": {
         "position": [
@@ -4774,7 +4596,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_15",
+      "name": "LanternLight_10",
       "parent": 89,
       "transform": {
         "position": [
@@ -4832,8 +4654,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_16",
-      "parent": 46,
+      "name": "StoneLantern_11",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -4853,9 +4675,9 @@
       },
       "transform": {
         "position": [
-          3.4000000953674316,
-          0.271626740694046,
-          19.400001525878906
+          -3.4000000953674316,
+          0.0,
+          12.600000381469727
         ],
         "rotationDeg": [
           0.0,
@@ -4892,7 +4714,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_16",
+      "name": "LanternCore_11",
       "parent": 92,
       "transform": {
         "position": [
@@ -4933,7 +4755,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_16",
+      "name": "LanternLight_11",
       "parent": 92,
       "transform": {
         "position": [
@@ -4991,8 +4813,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_17",
-      "parent": 46,
+      "name": "StoneLantern_12",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -5012,9 +4834,9 @@
       },
       "transform": {
         "position": [
-          -3.4000000953674316,
-          0.42199134826660156,
-          22.80000114440918
+          3.4000000953674316,
+          0.0,
+          12.600000381469727
         ],
         "rotationDeg": [
           0.0,
@@ -5051,7 +4873,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_17",
+      "name": "LanternCore_12",
       "parent": 95,
       "transform": {
         "position": [
@@ -5092,7 +4914,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_17",
+      "name": "LanternLight_12",
       "parent": 95,
       "transform": {
         "position": [
@@ -5150,8 +4972,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_18",
-      "parent": 46,
+      "name": "StoneLantern_13",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -5171,9 +4993,9 @@
       },
       "transform": {
         "position": [
-          3.4000000953674316,
-          0.4343355596065521,
-          22.80000114440918
+          -3.4000000953674316,
+          0.017573462799191475,
+          16.0
         ],
         "rotationDeg": [
           0.0,
@@ -5210,7 +5032,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_18",
+      "name": "LanternCore_13",
       "parent": 98,
       "transform": {
         "position": [
@@ -5251,7 +5073,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_18",
+      "name": "LanternLight_13",
       "parent": 98,
       "transform": {
         "position": [
@@ -5309,8 +5131,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_19",
-      "parent": 46,
+      "name": "StoneLantern_14",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -5330,9 +5152,9 @@
       },
       "transform": {
         "position": [
-          -3.4000000953674316,
-          0.4546344578266144,
-          26.200000762939453
+          3.4000000953674316,
+          0.019028494134545326,
+          16.0
         ],
         "rotationDeg": [
           0.0,
@@ -5369,7 +5191,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_19",
+      "name": "LanternCore_14",
       "parent": 101,
       "transform": {
         "position": [
@@ -5410,7 +5232,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_19",
+      "name": "LanternLight_14",
       "parent": 101,
       "transform": {
         "position": [
@@ -5468,8 +5290,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_20",
-      "parent": 46,
+      "name": "StoneLantern_15",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -5489,9 +5311,9 @@
       },
       "transform": {
         "position": [
-          3.4000000953674316,
-          0.5439058542251587,
-          26.200000762939453
+          -3.4000000953674316,
+          0.23886427283287048,
+          19.400001525878906
         ],
         "rotationDeg": [
           0.0,
@@ -5528,7 +5350,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_20",
+      "name": "LanternCore_15",
       "parent": 104,
       "transform": {
         "position": [
@@ -5569,7 +5391,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_20",
+      "name": "LanternLight_15",
       "parent": 104,
       "transform": {
         "position": [
@@ -5627,8 +5449,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_21",
-      "parent": 46,
+      "name": "StoneLantern_16",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -5648,9 +5470,9 @@
       },
       "transform": {
         "position": [
-          18.8446044921875,
-          0.4335465431213379,
-          5.013071060180664
+          3.4000000953674316,
+          0.271626740694046,
+          19.400001525878906
         ],
         "rotationDeg": [
           0.0,
@@ -5687,7 +5509,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_21",
+      "name": "LanternCore_16",
       "parent": 107,
       "transform": {
         "position": [
@@ -5728,7 +5550,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_21",
+      "name": "LanternLight_16",
       "parent": 107,
       "transform": {
         "position": [
@@ -5786,8 +5608,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_22",
-      "parent": 46,
+      "name": "StoneLantern_17",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -5807,9 +5629,9 @@
       },
       "transform": {
         "position": [
-          13.813371658325195,
-          0.21512562036514282,
-          13.763748168945313
+          -3.4000000953674316,
+          0.42199134826660156,
+          22.80000114440918
         ],
         "rotationDeg": [
           0.0,
@@ -5846,7 +5668,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_22",
+      "name": "LanternCore_17",
       "parent": 110,
       "transform": {
         "position": [
@@ -5887,7 +5709,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_22",
+      "name": "LanternLight_17",
       "parent": 110,
       "transform": {
         "position": [
@@ -5945,8 +5767,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_23",
-      "parent": 46,
+      "name": "StoneLantern_18",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -5966,9 +5788,9 @@
       },
       "transform": {
         "position": [
-          5.080854892730713,
-          0.23645542562007904,
-          18.82644271850586
+          3.4000000953674316,
+          0.4343355596065521,
+          22.80000114440918
         ],
         "rotationDeg": [
           0.0,
@@ -6005,7 +5827,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_23",
+      "name": "LanternCore_18",
       "parent": 113,
       "transform": {
         "position": [
@@ -6046,7 +5868,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_23",
+      "name": "LanternLight_18",
       "parent": 113,
       "transform": {
         "position": [
@@ -6104,8 +5926,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_24",
-      "parent": 46,
+      "name": "StoneLantern_19",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -6125,9 +5947,9 @@
       },
       "transform": {
         "position": [
-          -5.013071537017822,
-          0.19482727348804474,
-          18.8446044921875
+          -3.4000000953674316,
+          0.4546344578266144,
+          26.200000762939453
         ],
         "rotationDeg": [
           0.0,
@@ -6164,7 +5986,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_24",
+      "name": "LanternCore_19",
       "parent": 116,
       "transform": {
         "position": [
@@ -6205,7 +6027,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_24",
+      "name": "LanternLight_19",
       "parent": 116,
       "transform": {
         "position": [
@@ -6263,8 +6085,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_25",
-      "parent": 46,
+      "name": "StoneLantern_20",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -6284,9 +6106,9 @@
       },
       "transform": {
         "position": [
-          -13.763750076293945,
-          0.13133679330348969,
-          13.813369750976563
+          3.4000000953674316,
+          0.5439058542251587,
+          26.200000762939453
         ],
         "rotationDeg": [
           0.0,
@@ -6323,7 +6145,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_25",
+      "name": "LanternCore_20",
       "parent": 119,
       "transform": {
         "position": [
@@ -6364,7 +6186,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_25",
+      "name": "LanternLight_20",
       "parent": 119,
       "transform": {
         "position": [
@@ -6422,8 +6244,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_26",
-      "parent": 46,
+      "name": "StoneLantern_21",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -6443,9 +6265,9 @@
       },
       "transform": {
         "position": [
-          -18.826440811157227,
-          0.32728511095046997,
-          5.080856800079346
+          18.8446044921875,
+          0.4335465431213379,
+          5.013071060180664
         ],
         "rotationDeg": [
           0.0,
@@ -6482,7 +6304,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_26",
+      "name": "LanternCore_21",
       "parent": 122,
       "transform": {
         "position": [
@@ -6523,7 +6345,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_26",
+      "name": "LanternLight_21",
       "parent": 122,
       "transform": {
         "position": [
@@ -6581,8 +6403,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_27",
-      "parent": 46,
+      "name": "StoneLantern_22",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -6602,9 +6424,9 @@
       },
       "transform": {
         "position": [
-          -18.8446044921875,
-          0.31229156255722046,
-          -5.0130720138549805
+          13.813371658325195,
+          0.21512562036514282,
+          13.763748168945313
         ],
         "rotationDeg": [
           0.0,
@@ -6641,7 +6463,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_27",
+      "name": "LanternCore_22",
       "parent": 125,
       "transform": {
         "position": [
@@ -6682,7 +6504,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_27",
+      "name": "LanternLight_22",
       "parent": 125,
       "transform": {
         "position": [
@@ -6740,8 +6562,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_28",
-      "parent": 46,
+      "name": "StoneLantern_23",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -6761,9 +6583,9 @@
       },
       "transform": {
         "position": [
-          -13.813371658325195,
-          0.23105764389038086,
-          -13.763748168945313
+          5.080854892730713,
+          0.23645542562007904,
+          18.82644271850586
         ],
         "rotationDeg": [
           0.0,
@@ -6800,7 +6622,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_28",
+      "name": "LanternCore_23",
       "parent": 128,
       "transform": {
         "position": [
@@ -6841,7 +6663,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_28",
+      "name": "LanternLight_23",
       "parent": 128,
       "transform": {
         "position": [
@@ -6899,8 +6721,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_29",
-      "parent": 46,
+      "name": "StoneLantern_24",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -6920,9 +6742,9 @@
       },
       "transform": {
         "position": [
-          -5.0808491706848145,
-          0.32270145416259766,
-          -18.82644271850586
+          -5.013071537017822,
+          0.19482727348804474,
+          18.8446044921875
         ],
         "rotationDeg": [
           0.0,
@@ -6959,7 +6781,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_29",
+      "name": "LanternCore_24",
       "parent": 131,
       "transform": {
         "position": [
@@ -7000,7 +6822,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_29",
+      "name": "LanternLight_24",
       "parent": 131,
       "transform": {
         "position": [
@@ -7058,8 +6880,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_30",
-      "parent": 46,
+      "name": "StoneLantern_25",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -7079,9 +6901,9 @@
       },
       "transform": {
         "position": [
-          5.013075351715088,
-          0.4245685040950775,
-          -18.844602584838867
+          -13.763750076293945,
+          0.13133679330348969,
+          13.813369750976563
         ],
         "rotationDeg": [
           0.0,
@@ -7118,7 +6940,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_30",
+      "name": "LanternCore_25",
       "parent": 134,
       "transform": {
         "position": [
@@ -7159,7 +6981,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_30",
+      "name": "LanternLight_25",
       "parent": 134,
       "transform": {
         "position": [
@@ -7217,8 +7039,8 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "StoneLantern_31",
-      "parent": 46,
+      "name": "StoneLantern_26",
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -7238,9 +7060,9 @@
       },
       "transform": {
         "position": [
-          13.763751029968262,
-          0.4876933693885803,
-          -13.813368797302246
+          -18.826440811157227,
+          0.32728511095046997,
+          5.080856800079346
         ],
         "rotationDeg": [
           0.0,
@@ -7277,7 +7099,7 @@
         "roughnessMul": 1.0,
         "visible": true
       },
-      "name": "LanternCore_31",
+      "name": "LanternCore_26",
       "parent": 137,
       "transform": {
         "position": [
@@ -7318,7 +7140,7 @@
         "range": 10.5,
         "type": 1
       },
-      "name": "LanternLight_31",
+      "name": "LanternLight_26",
       "parent": 137,
       "transform": {
         "position": [
@@ -7376,8 +7198,803 @@
         "roughnessMul": 1.0,
         "visible": true
       },
+      "name": "StoneLantern_27",
+      "parent": 61,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -18.8446044921875,
+          0.31229156255722046,
+          -5.0130720138549805
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 141,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_27",
+      "parent": 140,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 142,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_27",
+      "parent": 140,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 143,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_28",
+      "parent": 61,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -13.813371658325195,
+          0.23105764389038086,
+          -13.763748168945313
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 144,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_28",
+      "parent": 143,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 145,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_28",
+      "parent": 143,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 146,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_29",
+      "parent": 61,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          -5.0808491706848145,
+          0.32270145416259766,
+          -18.82644271850586
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 147,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_29",
+      "parent": 146,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 148,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_29",
+      "parent": 146,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 149,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_30",
+      "parent": 61,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          5.013075351715088,
+          0.4245685040950775,
+          -18.844602584838867
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 150,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_30",
+      "parent": 149,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 151,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_30",
+      "parent": 149,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 152,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "StoneLantern_31",
+      "parent": 61,
+      "rigidBody": {
+        "angularVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "enabled": true,
+        "friction": 0.6499999761581421,
+        "linearVelocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mass": 1.0,
+        "restitution": 0.10000000149011612,
+        "type": 0
+      },
+      "transform": {
+        "position": [
+          13.763751029968262,
+          0.4876933693885803,
+          -13.813368797302246
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 153,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": false,
+        "emissiveMul": 1.0,
+        "materialName": "LanternEmissive",
+        "meshName": "LanternCore",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
+      "name": "LanternCore_31",
+      "parent": 152,
+      "transform": {
+        "position": [
+          0.0,
+          1.4199999570846558,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": 154,
+      "light": {
+        "castShadows": false,
+        "color": [
+          1.0,
+          0.6200000047683716,
+          0.23999999463558197
+        ],
+        "innerConeDeg": 20.0,
+        "intensity": 17.5,
+        "outerConeDeg": 35.0,
+        "range": 10.5,
+        "type": 1
+      },
+      "name": "LanternLight_31",
+      "parent": 152,
+      "transform": {
+        "position": [
+          0.0,
+          1.4800000190734863,
+          0.0
+        ],
+        "rotationDeg": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "rotationQuat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "collider": {
+        "halfExtents": [
+          0.25999999046325684,
+          0.949999988079071,
+          0.25999999046325684
+        ],
+        "height": 1.7999999523162842,
+        "offset": [
+          0.0,
+          0.949999988079071,
+          0.0
+        ],
+        "radius": 0.5,
+        "type": 0
+      },
+      "id": 155,
+      "meshRenderer": {
+        "albedoTint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "castShadows": true,
+        "emissiveMul": 1.0,
+        "materialName": "CarvedLimestone",
+        "meshName": "StoneLantern",
+        "metallicMul": 1.0,
+        "roughnessMul": 1.0,
+        "visible": true
+      },
       "name": "StoneLantern_32",
-      "parent": 46,
+      "parent": 61,
       "rigidBody": {
         "angularVelocity": [
           0.0,
@@ -7420,7 +8037,7 @@
       }
     },
     {
-      "id": 141,
+      "id": 156,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -7437,7 +8054,7 @@
         "visible": true
       },
       "name": "LanternCore_32",
-      "parent": 140,
+      "parent": 155,
       "transform": {
         "position": [
           0.0,
@@ -7463,7 +8080,7 @@
       }
     },
     {
-      "id": 142,
+      "id": 157,
       "light": {
         "castShadows": false,
         "color": [
@@ -7478,7 +8095,7 @@
         "type": 1
       },
       "name": "LanternLight_32",
-      "parent": 140,
+      "parent": 155,
       "transform": {
         "position": [
           0.0,
@@ -7512,7 +8129,7 @@
         "speed": 1.0,
         "time": 0.0
       },
-      "id": 143,
+      "id": 158,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -8056,7 +8673,7 @@
         "radius": 0.5,
         "type": 0
       },
-      "id": 144,
+      "id": 159,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -8130,7 +8747,7 @@
         "radius": 0.5,
         "type": 0
       },
-      "id": 145,
+      "id": 160,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -8204,7 +8821,7 @@
         "radius": 0.5,
         "type": 0
       },
-      "id": 146,
+      "id": 161,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -8278,7 +8895,7 @@
         "radius": 0.5,
         "type": 0
       },
-      "id": 147,
+      "id": 162,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -8352,7 +8969,7 @@
         "radius": 0.5,
         "type": 0
       },
-      "id": 148,
+      "id": 163,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -8426,7 +9043,7 @@
         "radius": 0.5,
         "type": 0
       },
-      "id": 149,
+      "id": 164,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -8500,7 +9117,7 @@
         "radius": 0.5,
         "type": 1
       },
-      "id": 150,
+      "id": 165,
       "joint": {
         "anchorLocal": [
           0.0,
@@ -8592,7 +9209,7 @@
         "radius": 0.5,
         "type": 0
       },
-      "id": 151,
+      "id": 166,
       "meshRenderer": {
         "albedoTint": [
           1.0,
@@ -8651,7 +9268,7 @@
       }
     },
     {
-      "id": 152,
+      "id": 167,
       "name": "HudController",
       "script": {
         "enabled": true,
@@ -8697,7 +9314,7 @@
         "nearPlane": 0.10000000149011612,
         "primary": true
       },
-      "id": 153,
+      "id": 168,
       "name": "Player",
       "playerController": {
         "eyeHeight": 1.6200000047683716,

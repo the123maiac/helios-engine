@@ -81,8 +81,8 @@ vec3 clipAABB(vec3 boxMin, vec3 boxMax, vec3 history) {
 
 void main() {
     ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
-    vec2 texSize = round(1.0 / max(pc.invSize, vec2(1e-6)));
-    ivec2 dim = ivec2(texSize);
+    ivec2 dim = imageSize(uOutHdr);
+    vec2 texSize = vec2(dim);
     if (gid.x >= dim.x || gid.y >= dim.y) {
         return;
     }
@@ -130,8 +130,8 @@ void main() {
     vec2 motion = textureLod(uMotion, closestUv, 0.0).rg;
     vec2 prevUv = uv - motion;
 
-    // Out-of-screen disocclusion -> accept current frame cleanly
-    if (prevUv.x < 0.0 || prevUv.x > 1.0 || prevUv.y < 0.0 || prevUv.y > 1.0) {
+    // Out-of-screen or NaN/Inf motion disocclusion -> accept current frame cleanly
+    if (!(prevUv.x >= 0.0 && prevUv.x <= 1.0 && prevUv.y >= 0.0 && prevUv.y <= 1.0)) {
         imageStore(uOutHdr, gid, vec4(curr, 1.0));
         return;
     }

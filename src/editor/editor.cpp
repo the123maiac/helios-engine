@@ -497,6 +497,26 @@ std::string sanitizeFilename(const std::string& raw) {
     return out.empty() ? std::string("entity") : out;
 }
 
+std::string trimAscii(const std::string& s) {
+    size_t start = 0;
+    while (start < s.size() && std::isspace(static_cast<unsigned char>(s[start]))) ++start;
+    size_t end = s.size();
+    while (end > start && std::isspace(static_cast<unsigned char>(s[end - 1]))) --end;
+    return s.substr(start, end - start);
+}
+
+bool containsAnyChar(const std::string& s, const char* chars) {
+    return s.find_first_of(chars) != std::string::npos;
+}
+
+glm::quat safeNormalizeQuat(const glm::quat& q) {
+    const float lenSq = glm::dot(q, q);
+    if (!std::isfinite(lenSq) || lenSq <= 1e-8f) {
+        return glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+    }
+    return q / std::sqrt(lenSq);
+}
+
 } // namespace
 
 // -----------------------------------------------------------------------------
@@ -764,6 +784,17 @@ void EditorUI::sanitizeSelection(const Registry& registry, EditorState& editor) 
         renameTarget_ = kInvalidEntity;
         renameModal_ = false;
     }
+    if (prefabTarget_ != kInvalidEntity && !registry.isAlive(prefabTarget_)) {
+        prefabTarget_ = kInvalidEntity;
+        savePrefabModal_ = false;
+    }
+    if (seqEntity_ != kInvalidEntity && !registry.isAlive(seqEntity_)) {
+        seqEntity_ = kInvalidEntity;
+        entityKeys_.clear();
+    }
+    if (editor.isPlaying && seqPlaying_) {
+        seqPlaying_ = false;
+    }
 }
 
 void EditorUI::handleShortcuts(Registry& registry, EditorState& editor) {
@@ -825,6 +856,9 @@ void EditorUI::drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderS
         }
         if (ImGui::MenuItem("Open Temple Courtyard Demo")) {
             editor.requestResetScene = true;
+        }
+        if (ImGui::MenuItem("Open Voxel Open World")) {
+            editor.requestOpenVoxel = true;
         }
         if (ImGui::MenuItem("Open Scene...")) {
             refreshContentEntries(true);
@@ -1441,6 +1475,10 @@ void EditorUI::drawViewport(
                 }
             }
         }
+    } else if (gizmoWasUsing_) {
+        // Close dangling undo edit bracket if gizmo became unavailable mid-drag (e.g., Delete, F5, resize)
+        gizmoWasUsing_ = false;
+        editor.requestCommitUndoEdit = true;
     }
 
     // Left-click entity picking inside viewport (never fight gizmo or RMB fly camera)
@@ -1481,6 +1519,18 @@ void EditorUI::drawViewport(
         dl->AddRectFilled(bMin, bMax, toU32(kBgDeepest, 0.72f), 5.0f);
         dl->AddRect(bMin, bMax, toU32(kBorderSubtle, 0.55f), 5.0f);
         dl->AddText(ImVec2(bMin.x + 7.0f, bMin.y + 3.5f), toU32(kTextPrimary, 0.92f), badge);
+        if (editor.voxelWorldActive && !editor.isPlaying) {
+            char voxBadge[128];
+            const char* biome = editor.voxelBiomeName.empty() ? "Unknown" : editor.voxelBiomeName.c_str();
+            std::snprintf(voxBadge, sizeof(voxBadge), "VOXEL  |  %s  |  %u chunks  |  -%.0f%% greedy",
+                biome, editor.voxelLoadedChunks, editor.voxelGreedyReductionPct);
+            const ImVec2 vts = ImGui::CalcTextSize(voxBadge);
+            const ImVec2 vMin(bMin.x, bMax.y + 6.0f);
+            const ImVec2 vMax(vMin.x + vts.x + 14.0f, vMin.y + vts.y + 7.0f);
+            dl->AddRectFilled(vMin, vMax, toU32(ImVec4(0.06f, 0.12f, 0.08f, 0.78f)), 5.0f);
+            dl->AddRect(vMin, vMax, toU32(kColorGreen, 0.65f), 5.0f);
+            dl->AddText(ImVec2(vMin.x + 7.0f, vMin.y + 3.5f), toU32(kColorGreen, 0.96f), voxBadge);
+        }
     }
 
     // Top-right badge: Telemetry micro-pill
@@ -1515,7 +1565,9 @@ void EditorUI::drawViewport(
         } else if (editor.isPlaying) {
             hint = editor.isPaused
                 ? "PAUSED - Click Resume or F5 to Stop"
-                : "PLAYING - Esc to release cursor, LMB launch sphere";
+                : (editor.voxelWorldActive
+                    ? "PLAYING VOXEL - LMB break | RMB place | 1-9 block | G sphere | Esc cursor"
+                    : "PLAYING - Esc to release cursor, LMB launch sphere");
         } else {
             hint = "RMB+WASD Fly  |  Q/W/E/R Gizmo  |  F Focus  |  F5 Play";
         }
@@ -1580,7 +1632,7 @@ void EditorUI::drawFullscreenPlayOverlay(EditorState& editor, const FrameStats& 
     editor.viewportHovered = true;
     editor.viewportFocused = true;
 
-    if (editor.viewportTextureId != 0) {
+    if (editor.viewportTextureId != 0 && size.x >= 2.0f && size.y >= 2.0f) {
         ImGui::Image(toImTextureID(editor.viewportTextureId), size, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f));
     }
 
@@ -1925,16 +1977,29 @@ void EditorUI::drawDetailsInspector(Registry& registry, AssetLibrary& assets, Ed
         return;
     }
 
-    // Sync inspector text buffers when selection switches
-    if (lastSelectedForRename_ != ent) {
+    // Sync inspector text buffers on selection change OR external edits (Undo/Redo/IPC) when idle
+    const bool selectionChanged = (lastSelectedForRename_ != ent);
+    if (selectionChanged || !ImGui::IsAnyItemActive()) {
         lastSelectedForRename_ = ent;
-        copyToBuffer(inspectorNameBuf_.data(), inspectorNameBuf_.size(), registry.getName(ent));
+        const std::string liveName = registry.getName(ent);
+        if (selectionChanged || liveName != inspectorNameBuf_.data()) {
+            copyToBuffer(inspectorNameBuf_.data(), inspectorNameBuf_.size(), liveName);
+        }
         const auto* tag = registry.tryGet<TagComponent>(ent);
-        copyToBuffer(inspectorTagBuf_.data(), inspectorTagBuf_.size(), tag ? tag->tag : "");
+        const std::string liveTag = tag ? tag->tag : "";
+        if (selectionChanged || liveTag != inspectorTagBuf_.data()) {
+            copyToBuffer(inspectorTagBuf_.data(), inspectorTagBuf_.size(), liveTag);
+        }
         const auto* aud = registry.tryGet<AudioSourceComponent>(ent);
-        copyToBuffer(inspectorAudioClipBuf_.data(), inspectorAudioClipBuf_.size(), aud ? aud->clipName : "");
+        const std::string liveClip = aud ? aud->clipName : "";
+        if (selectionChanged || liveClip != inspectorAudioClipBuf_.data()) {
+            copyToBuffer(inspectorAudioClipBuf_.data(), inspectorAudioClipBuf_.size(), liveClip);
+        }
         const auto* sc = registry.tryGet<ScriptComponent>(ent);
-        copyToBuffer(inspectorScriptPathBuf_.data(), inspectorScriptPathBuf_.size(), sc ? sc->scriptPath : "");
+        const std::string liveScript = sc ? sc->scriptPath : "";
+        if (selectionChanged || liveScript != inspectorScriptPathBuf_.data()) {
+            copyToBuffer(inspectorScriptPathBuf_.data(), inspectorScriptPathBuf_.size(), liveScript);
+        }
     }
 
     // Header: Name + Entity ID pill + quick actions
@@ -2002,11 +2067,14 @@ void EditorUI::drawDetailsInspector(Registry& registry, AssetLibrary& assets, Ed
                 registry.updateHierarchy();
             }
 
-            // Gimbal-safe Euler cache
-            const float quatDot = std::fabs(glm::dot(glm::normalize(tr->rotation), glm::normalize(cachedRotQuat_)));
+            // Gimbal-safe Euler cache (guards zero/NaN quaternions)
+            const glm::quat safeRot = safeNormalizeQuat(tr->rotation);
+            const glm::quat safeCached = safeNormalizeQuat(cachedRotQuat_);
+            const float quatDot = std::fabs(glm::dot(safeRot, safeCached));
             if (cachedRotEntity_ != ent || quatDot < 0.9995f) {
+                tr->rotation = safeRot;
                 cachedRotEntity_ = ent;
-                cachedRotQuat_ = glm::normalize(tr->rotation);
+                cachedRotQuat_ = safeRot;
                 cachedRotEulerDeg_ = tr->eulerDegrees();
             }
             if (drawVec3Control("Rotation", cachedRotEulerDeg_, 0.0f, 0.35f, "%.1f deg")) {
@@ -2764,6 +2832,49 @@ void EditorUI::drawEnvironmentPanel(RenderSettings& settings, EditorState& edito
         ImGui::EndTable();
     }
 
+    if (editor.voxelWorldActive) {
+        drawSectionHeader("VOXEL OPEN WORLD");
+        const char* biome = editor.voxelBiomeName.empty() ? "Unknown" : editor.voxelBiomeName.c_str();
+        drawPillBadge(biome, ImVec4(0.24f, 0.77f, 0.49f, 0.20f), kColorGreen, ImVec2(8.0f, 3.0f));
+        ImGui::SameLine();
+        char vStat[96];
+        std::snprintf(vStat, sizeof(vStat), "Loaded: %u  |  Cached: %u  |  Greedy Savings: %.1f%%",
+            editor.voxelLoadedChunks, editor.voxelCachedMeshes, editor.voxelGreedyReductionPct);
+        ImGui::TextColored(kTextMuted, "%s", vStat);
+
+        if (ImGui::BeginTable("##VoxelControls", 3, ImGuiTableFlags_SizingStretchSame)) {
+            ImGui::TableNextColumn();
+            ImGui::BeginDisabled(editor.isPlaying);
+            int seedInt = static_cast<int>(editor.voxelSeed);
+            if (ImGui::InputInt("Seed##Vox", &seedInt)) {
+                editor.voxelSeed = static_cast<uint32_t>(std::max(0, seedInt));
+            }
+            ImGui::SliderInt("Render Dist##Vox", &editor.voxelRenderDistance, 2, 10, "%d chunks");
+            ImGui::EndDisabled();
+
+            ImGui::TableNextColumn();
+            ImGui::BeginDisabled(editor.isPlaying);
+            ImGui::Checkbox("Greedy Meshing##Vox", &editor.voxelGreedyMeshing);
+            ImGui::SliderFloat("AO Strength##Vox", &editor.voxelAoStrength, 0.0f, 1.0f, "%.2f");
+            ImGui::EndDisabled();
+
+            ImGui::TableNextColumn();
+            int blk = static_cast<int>(editor.voxelSelectedBlock);
+            if (ImGui::SliderInt("Play Block##Vox", &blk, 1, 9, "Slot %d")) {
+                editor.voxelSelectedBlock = static_cast<uint32_t>(std::clamp(blk, 1, 9));
+            }
+            ImGui::BeginDisabled(editor.isPlaying);
+            if (ImGui::Button("Regenerate World", ImVec2(150.0f, 0.0f))) {
+                editor.requestVoxelRegenerate = true;
+            }
+            if (editor.isPlaying && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("Stop Play mode before regenerating the voxel world.");
+            }
+            ImGui::EndDisabled();
+            ImGui::EndTable();
+        }
+    }
+
     ImGui::End();
 }
 
@@ -2976,7 +3087,10 @@ void EditorUI::evaluateSequencer(Registry& registry, RenderSettings& settings) {
                         const float span = std::max(0.0001f, entityKeys_[i].time - entityKeys_[i - 1].time);
                         const float t = (seqTime_ - entityKeys_[i - 1].time) / span;
                         tr->position = glm::mix(entityKeys_[i - 1].position, entityKeys_[i].position, t);
-                        tr->rotation = glm::normalize(glm::slerp(entityKeys_[i - 1].rotation, entityKeys_[i].rotation, t));
+                        tr->rotation = safeNormalizeQuat(glm::slerp(
+                            safeNormalizeQuat(entityKeys_[i - 1].rotation),
+                            safeNormalizeQuat(entityKeys_[i].rotation),
+                            t));
                         tr->scale = glm::mix(entityKeys_[i - 1].scale, entityKeys_[i].scale, t);
                         break;
                     }
@@ -2990,6 +3104,11 @@ void EditorUI::evaluateSequencer(Registry& registry, RenderSettings& settings) {
 
 void EditorUI::drawSequencerPanel(Registry& registry, RenderSettings& settings, EditorState& editor) {
     ImGui::Begin("Sequencer");
+
+    if (!std::isfinite(seqDuration_) || seqDuration_ < 0.1f) {
+        seqDuration_ = 20.0f;
+    }
+    seqTime_ = std::clamp(std::isfinite(seqTime_) ? seqTime_ : 0.0f, 0.0f, seqDuration_);
 
     if (seqPlaying_) {
         seqTime_ += ImGui::GetIO().DeltaTime * seqSpeed_;
@@ -3758,11 +3877,18 @@ void EditorUI::drawPopupsAndModals(Registry& registry, EditorState& editor) {
         ImGui::Text("Output PNG path:");
         ImGui::SetNextItemWidth(420.0f);
         ImGui::InputText("##ShotPath", screenshotPathBuf_.data(), screenshotPathBuf_.size());
+        const std::string shotPath = trimAscii(screenshotPathBuf_.data());
+        const bool shotValid = !shotPath.empty() && !containsAnyChar(shotPath, "<>\"|?*");
+        if (!shotValid) {
+            ImGui::TextColored(kColorRed, "Enter a valid output PNG file path.");
+        }
+        ImGui::BeginDisabled(!shotValid);
         if (ImGui::Button("Capture", ImVec2(100.0f, 0.0f))) {
-            editor.screenshotPath = screenshotPathBuf_.data();
+            editor.screenshotPath = shotPath;
             editor.requestCaptureScreenshot = true;
             ImGui::CloseCurrentPopup();
         }
+        ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button("Cancel", ImVec2(100.0f, 0.0f))) {
             ImGui::CloseCurrentPopup();
@@ -3836,13 +3962,27 @@ void EditorUI::drawPopupsAndModals(Registry& registry, EditorState& editor) {
         ImGui::SetNextItemWidth(380.0f);
         ImGui::InputText("Output Dir", exportDirBuf_.data(), exportDirBuf_.size());
         ImGui::TextColored(kTextMuted, "Scene: %s", editor.activeScenePath.empty() ? "<current in-memory scene>" : editor.activeScenePath.c_str());
+
+        const std::string titleTrim = trimAscii(exportTitleBuf_.data());
+        const std::string dirTrim = trimAscii(exportDirBuf_.data());
+        const char* exportErr = nullptr;
+        if (titleTrim.empty()) exportErr = "Game Title cannot be empty.";
+        else if (containsAnyChar(titleTrim, "<>:\"/\\|?*")) exportErr = "Game Title contains invalid filename characters.";
+        else if (dirTrim.empty()) exportErr = "Output Dir cannot be empty.";
+        else if (containsAnyChar(dirTrim, "<>\"|?*")) exportErr = "Output Dir contains invalid path characters.";
+        if (exportErr) {
+            ImGui::TextColored(kColorRed, "%s", exportErr);
+        }
+
         ImGui::Spacing();
+        ImGui::BeginDisabled(exportErr != nullptr);
         if (ImGui::Button("Export", ImVec2(100.0f, 0.0f))) {
-            editor.exportGameTitle = exportTitleBuf_.data();
-            editor.exportGameDir = exportDirBuf_.data();
+            editor.exportGameTitle = titleTrim;
+            editor.exportGameDir = dirTrim;
             editor.requestExportGame = true;
             ImGui::CloseCurrentPopup();
         }
+        ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button("Cancel", ImVec2(100.0f, 0.0f))) {
             ImGui::CloseCurrentPopup();
@@ -3858,14 +3998,22 @@ void EditorUI::drawPopupsAndModals(Registry& registry, EditorState& editor) {
         ImGui::Text("Save entity hierarchy as .prefab.json:");
         ImGui::SetNextItemWidth(400.0f);
         ImGui::InputText("##PrefabPath", prefabPathBuf_.data(), prefabPathBuf_.size());
+        const std::string pPath = trimAscii(prefabPathBuf_.data());
+        const bool pTargetAlive = prefabTarget_ != kInvalidEntity && registry.isAlive(prefabTarget_);
+        const bool pValid = pTargetAlive && !pPath.empty() && !containsAnyChar(pPath, "<>\"|?*");
+        if (!pTargetAlive) {
+            ImGui::TextColored(kColorRed, "Target entity no longer exists.");
+        } else if (!pValid) {
+            ImGui::TextColored(kColorRed, "Enter a valid prefab output path.");
+        }
+        ImGui::BeginDisabled(!pValid);
         if (ImGui::Button("Save Prefab", ImVec2(110.0f, 0.0f))) {
-            if (prefabTarget_ != kInvalidEntity && registry.isAlive(prefabTarget_)) {
-                editor.pendingPrefabEntity = prefabTarget_;
-                editor.pendingPrefabPath = prefabPathBuf_.data();
-                editor.requestSavePrefab = true;
-            }
+            editor.pendingPrefabEntity = prefabTarget_;
+            editor.pendingPrefabPath = pPath;
+            editor.requestSavePrefab = true;
             ImGui::CloseCurrentPopup();
         }
+        ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button("Cancel", ImVec2(100.0f, 0.0f))) {
             ImGui::CloseCurrentPopup();

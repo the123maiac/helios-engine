@@ -15,11 +15,15 @@ namespace helios {
 struct MeshAllocation {
     uint32_t meshInfoIndex = 0;
     uint32_t indexCount = 0;
+    uint32_t indexCapacity = 0;
     uint32_t firstIndex = 0;
     int32_t  vertexOffset = 0;
     uint32_t vertexCount = 0;
+    uint32_t vertexCapacity = 0;
     uint32_t firstMeshlet = 0;
     uint32_t meshletCount = 0;
+    uint32_t meshletCapacity = 0;
+    uint64_t signature = 0;
     bool     hasSkinning = false;
     uint32_t skinAttrOffset = 0; // in vertices inside skinAttrBuffer_
     AABB     bounds{};
@@ -28,11 +32,11 @@ struct MeshAllocation {
 
 class MeshManager {
 public:
-    static constexpr VkDeviceSize kStaticVertexBytes  = 24ULL * 1024 * 1024; // ~524k static verts
+    static constexpr VkDeviceSize kStaticVertexBytes  = 32ULL * 1024 * 1024; // ~699k static verts (250+ voxel chunks)
     static constexpr VkDeviceSize kDynamicVertexBytes =  8ULL * 1024 * 1024; // ~174k skinned verts
     static constexpr VkDeviceSize kVertexBufferBytes  = kStaticVertexBytes + kDynamicVertexBytes;
     static constexpr uint32_t     kDynamicVertexBase  = static_cast<uint32_t>(kStaticVertexBytes / sizeof(gpu::Vertex));
-    static constexpr VkDeviceSize kIndexBufferBytes   = 24ULL * 1024 * 1024; // ~6M indices (terrain+valley+foliage)
+    static constexpr VkDeviceSize kIndexBufferBytes   = 32ULL * 1024 * 1024; // ~8M indices
     static constexpr VkDeviceSize kSkinAttrBytes      =  8ULL * 1024 * 1024; // ~262k skinned verts
     static constexpr uint32_t     kMaxStaticMeshes    = gpu::kMaxMeshes - gpu::kMaxSkinnedEntities;
 
@@ -76,6 +80,17 @@ public:
     uint32_t meshCount() const { return static_cast<uint32_t>(meshes_.size()); }
     uint32_t meshletCount() const { return static_cast<uint32_t>(meshlets_.size()); }
 
+    bool takeAllBlasDirty() {
+        bool v = allBlasDirty_;
+        allBlasDirty_ = false;
+        return v;
+    }
+    std::vector<uint32_t> takeDirtyBlasMeshes() {
+        std::vector<uint32_t> out;
+        out.swap(dirtyBlasMeshes_);
+        return out;
+    }
+
 private:
     bool createBindlessSet(const VkContext& ctx);
     void createDefaultTextures(const VkContext& ctx);
@@ -83,7 +98,9 @@ private:
     uint32_t uploadTextureRaw(const VkContext& ctx, const std::string& name, const TextureData& tex);
     void buildMeshlets(const MeshData& mesh, uint32_t meshInfoIdx, int32_t vertexOffset,
                        uint32_t firstIndex, std::vector<uint32_t>& outReorderedIndices,
-                       uint32_t& outFirstMeshlet, uint32_t& outMeshletCount);
+                       std::vector<gpu::GpuMeshlet>& outMeshlets);
+    void updateMeshInPlaceOrRealloc(const VkContext& ctx, uint32_t meshInfoIdx, const MeshData& mesh, uint64_t newSig);
+    void compactAllMeshes(const VkContext& ctx, const AssetLibrary& assets);
 
     // Mega-buffers
     GpuBuffer vertexBuffer_;
@@ -124,6 +141,8 @@ private:
     size_t syncedTexCount_ = 0;
     size_t syncedMatCount_ = 0;
     size_t syncedMeshCount_ = 0;
+    bool allBlasDirty_ = false;
+    std::vector<uint32_t> dirtyBlasMeshes_;
 };
 
 } // namespace helios

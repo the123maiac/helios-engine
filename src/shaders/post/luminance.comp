@@ -67,8 +67,13 @@ void main() {
     }
 
     if (tid == 0u) {
+        float minL = min(pc.minLogLum, pc.maxLogLum);
+        float maxL = max(pc.minLogLum, pc.maxLogLum);
         float targetLogLum = sSumLogLum[0] / max(sSumWeight[0], 1e-4);
-        targetLogLum = clamp(targetLogLum, pc.minLogLum, pc.maxLogLum);
+        if (isnan(targetLogLum) || isinf(targetLogLum)) {
+            targetLogLum = 0.0;
+        }
+        targetLogLum = clamp(targetLogLum, minL, maxL);
 
         float adaptedLog = uExp.avgLogLum;
         if (pc.resetAdaptation != 0u || isnan(adaptedLog) || isinf(adaptedLog)) {

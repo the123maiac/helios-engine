@@ -50,7 +50,7 @@ float sampleSunShadowFast(vec3 worldPos, float viewDepth) {
 
 void main() {
     ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 dim = ivec2(round(1.0 / max(pc.invSize, vec2(1e-6))));
+    ivec2 dim = imageSize(uOutFog);
     if (gid.x >= dim.x || gid.y >= dim.y) {
         return;
     }
@@ -73,9 +73,12 @@ void main() {
     float maxDist = clamp(pc.maxDistance, 20.0, 200.0);
     float marchDist = min(fullDist, maxDist);
 
-    uint steps = clamp(pc.steps, 8u, 32u);
-    float dt = marchDist / float(steps);
+    // Exponential depth distribution gives crisp near-camera god-rays in fewer steps!
+    uint steps = clamp(pc.steps, 8u, 20u);
     float jitter = interleavedGradientNoise(vec2(gid), float(pc.frameIndex & 31u));
+    const float kNearFrac = 0.015;
+    float expRatio = max(1.0 / kNearFrac, 2.0);
+    float invSteps = 1.0 / float(steps);
 
     vec3 sunL = safeNormalize(uFrame.sunDir.xyz, vec3(0.4, 0.6, 0.6));
     float sunHorizon = smoothstep(-0.08, 0.14, sunL.y);
@@ -97,9 +100,16 @@ void main() {
     float transmittance = 1.0;
 
     uint lightCount = min(uFrame.lightCount, 64u);
+    float prevDist = 0.0;
 
     for (uint i = 0u; i < steps; ++i) {
-        float t = (float(i) + jitter) * dt;
+        float u0 = float(i) * invSteps;
+        float u1 = float(i + 1u) * invSteps;
+        float d0 = (i == 0u) ? 0.0 : (marchDist * kNearFrac * pow(expRatio, u0));
+        float d1 = marchDist * kNearFrac * pow(expRatio, u1);
+        float dt = max(d1 - prevDist, 1e-4);
+        float t = mix(d0, d1, jitter);
+        prevDist = d1;
         vec3 p = ro + rd * t;
 
         // Height-exponential atmospheric haze anchored gently around courtyard floor

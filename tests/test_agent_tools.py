@@ -206,7 +206,7 @@ def test_cli_scene_lint(tmp: Path) -> None:
                 "renderSettings": {
                     "timeOfDay": 25.0,
                     "renderScale": 2.0,
-                    "sunIntensity": float("nan"),
+                    "sunIntensity": 1.5,
                     "unknownSetting": 1,
                 },
                 "entities": [
@@ -250,7 +250,6 @@ def test_cli_scene_lint(tmp: Path) -> None:
             "invalid collider.type",
             "invalid light.type",
             "invalid light intensity",
-            "Non-finite renderSettings.sunIntensity",
         )
     )
     ok = (
@@ -269,6 +268,26 @@ def test_cli_scene_lint(tmp: Path) -> None:
         "cli scene lint reports structural errors and warnings offline",
         ok,
         f"rc={p.returncode}, errors={len(errors)}, warnings={len(warnings)}",
+    )
+
+    nan_scene = tmp / "nan_scene.json"
+    nan_scene.write_text(
+        json.dumps({
+            "version": 1,
+            "renderSettings": {"sunIntensity": float("nan")},
+            "entities": [],
+        }, allow_nan=True),
+        encoding="utf-8",
+    )
+    p_nan, d_nan = run_cli("scene", "lint", str(nan_scene))
+    nan_errors = (d_nan or {}).get("errors", []) if isinstance(d_nan, dict) else []
+    record(
+        "cli scene lint rejects non-standard NaN JSON",
+        p_nan.returncode != 0
+        and isinstance(d_nan, dict)
+        and d_nan.get("ok") is False
+        and any("Non-standard JSON constant" in e for e in nan_errors),
+        f"rc={p_nan.returncode}, errors={nan_errors[:1]}",
     )
 
     missing = tmp / "nope.json"
@@ -535,6 +554,107 @@ def test_docs_and_configs() -> None:
         record(f"doc updated {rel}", not missing, f"missing={missing}" if missing else "ok")
 
 
+def test_open_world(tmp: Path) -> None:
+    p, d = run_cli("world", "voxel")
+    streaming = (d or {}).get("streaming", {}) if isinstance(d, dict) else {}
+    ok = (
+        p.returncode == 0 and isinstance(d, dict) and d.get("ok") is True
+        and d.get("blockCount", 0) >= 15 and d.get("biomeCount", 0) >= 6
+        and streaming.get("desiredChunkCount") == 197  # circular r=8
+        and streaming.get("simulatedChunkCount") == 13
+        and (d.get("rendering") or {}).get("meshing") == "greedy"
+        and (d.get("rendering") or {}).get("ambientOcclusion") is True
+    )
+    record("cli world voxel default config + streaming preview", ok,
+           f"rc={p.returncode}, desired={streaming.get('desiredChunkCount')}")
+
+    custom = json.loads((ENGINE_DIR / "assets" / "world" / "default_open_world.json").read_text(encoding="utf-8"))
+    custom["streaming"]["renderDistanceChunks"] = 4
+    custom["streaming"]["simulationDistanceChunks"] = 2
+    custom["blocks"].append({"id": 100, "name": "ruby_block", "displayName": "Ruby Block",
+                              "materialName": "VoxelRuby", "hardness": 5.0, "lightEmission": 4})
+    custom["biomes"][0]["surfaceBlock"] = "ruby_block"
+    custom["rendering"] = {"meshing": "naive", "aoStrength": 0.4, "maxCachedChunkMeshes": 64}
+    custom_path = tmp / "custom_world.json"
+    custom_path.write_text(json.dumps(custom), encoding="utf-8")
+    p, d = run_cli("world", "voxel", "--world-config", str(custom_path), "--center-chunk", "12,-4")
+    streaming = (d or {}).get("streaming", {}) if isinstance(d, dict) else {}
+    ok = (
+        p.returncode == 0 and isinstance(d, dict) and d.get("ok") is True
+        and streaming.get("desiredChunkCount") == 49  # circular r=4
+        and streaming.get("nearestChunks", [{}])[0].get("coord") == [12, -4]
+        and "ruby_block" in (d or {}).get("blocks", [])
+        and (d.get("rendering") or {}).get("meshing") == "naive"
+        and (d.get("rendering") or {}).get("maxCachedChunkMeshes") == 64
+    )
+    record("cli world voxel custom config (render distance, block, biome)", ok, f"rc={p.returncode}")
+
+    custom["biomes"][0]["surfaceBlock"] = "does_not_exist"
+    custom_path.write_text(json.dumps(custom), encoding="utf-8")
+    p, d = run_cli("world", "voxel", "--world-config", str(custom_path))
+    ok = p.returncode != 0 and isinstance(d, dict) and d.get("ok") is False and bool(d.get("errors"))
+    record("cli world voxel rejects unknown biome block", ok, f"rc={p.returncode}")
+
+    custom["biomes"][0]["surfaceBlock"] = "grass"
+    custom["rendering"] = {"meshing": "ultra", "aoStrength": 2.0}
+    custom_path.write_text(json.dumps(custom), encoding="utf-8")
+    p, d = run_cli("world", "voxel", "--world-config", str(custom_path))
+    ok = p.returncode != 0 and isinstance(d, dict) and d.get("ok") is False and len(d.get("errors", [])) >= 2
+    record("cli world voxel rejects invalid rendering config", ok, f"rc={p.returncode}")
+
+    compiler = next((shutil.which(c) for c in ("g++", "clang++", "c++") if shutil.which(c)), None)
+    if compiler is None:
+        record("open_world C++ core tests", True, "skipped: no C++ compiler on PATH")
+        return
+    exe = tmp / "test_open_world.exe"
+    build = run_cmd([compiler, "-std=c++20", "-I", str(ENGINE_DIR / "src"),
+                     str(ENGINE_DIR / "tests" / "test_open_world.cpp"),
+                     str(ENGINE_DIR / "src" / "systems" / "open_world.cpp"),
+                     "-o", str(exe)], timeout=180)
+    run = run_cmd([str(exe)]) if build.returncode == 0 else build
+    record("open_world C++ core tests",
+           build.returncode == 0 and run.returncode == 0 and "all passed" in run.stdout,
+           (run.stdout or run.stderr).strip()[:200])
+
+
+def test_offline_scene_validation(tmp: Path) -> None:
+    # Shipped scenes validate with no compiled binary (structural mode).
+    for rel in ("assets/scenes/blank_starter.json", "assets/scenes/valley_demo.json"):
+        p, d = run_cli("scene", "validate", rel)
+        val = (d or {}).get("validation", {}) if isinstance(d, dict) else {}
+        record(f"offline validate shipped {Path(rel).name}",
+               p.returncode == 0 and val.get("valid") is True and val.get("errors") == [],
+               f"rc={p.returncode}, mode={(d or {}).get('mode') if isinstance(d, dict) else None}")
+
+    broken = tmp / "broken.json"
+    broken.write_text(json.dumps({
+        "version": 1,
+        "renderSettings": {"timeOfDay": 25, "renderScale": 2.0},
+        "entities": [
+            {"id": 1, "name": "A", "parent": 2, "transform": {"scale": [1, 0, 1]}},
+            {"id": 3, "name": "B", "parent": 99},
+            {"id": 2, "name": "C", "parent": 1},
+            {"id": 2, "name": "D"},
+        ],
+    }), encoding="utf-8")
+    p, d = run_cli("scene", "validate", str(broken))
+    errs = " | ".join((d or {}).get("validation", {}).get("errors", [])) if isinstance(d, dict) else ""
+    record("offline validate catches dup id/parent/cycle/settings",
+           p.returncode != 0 and all(k in errs for k in ("duplicate entity id", "missing parent", "cycle", "timeOfDay", "scale")),
+           errs[:160])
+
+    # NaN/Infinity must never reach scene JSON (invalid for the C++ loader).
+    scene = tmp / "finite.json"
+    run_cli("scene", "create", str(scene), "--template", "blank")
+    before = scene.read_text(encoding="utf-8")
+    p, d = run_cli("scene", "add-entity", str(scene), "--name", "Bad", "--pos", "nan,0,0")
+    record("cli rejects non-finite position, scene unchanged",
+           p.returncode != 0 and scene.read_text(encoding="utf-8") == before, f"rc={p.returncode}")
+    p, d = run_cli("scene", "set-settings", str(scene), "--key", "timeOfDay", "--value", "inf")
+    record("cli rejects non-finite setting, scene unchanged",
+           p.returncode != 0 and scene.read_text(encoding="utf-8") == before, f"rc={p.returncode}")
+
+
 def main() -> int:
     test_cli_global_flags()
     with tempfile.TemporaryDirectory(prefix="helios_agent_offline_") as td:
@@ -546,6 +666,8 @@ def main() -> int:
         test_cli_script_content_and_attach(tmp / "scripts")
         test_installers(tmp)
         test_mcp_offline(tmp / "mcp")
+        test_open_world(tmp)
+        test_offline_scene_validation(tmp / "scene")
     test_docs_and_configs()
 
     out_path = ENGINE_DIR / "tests" / "agent_offline_results.json"

@@ -61,6 +61,7 @@ const uint HELIOS_MAT_HAS_ORM       = 1u << 4;
 const uint HELIOS_MAT_HAS_EMISSIVE  = 1u << 5;
 const uint HELIOS_MAT_IS_GRID       = 1u << 6; // procedural anti-aliased studio grid (EditorGrid)
 const uint HELIOS_MAT_IS_FOLIAGE    = 1u << 7; // wind sway + backlit SSS translucency
+const uint HELIOS_MAT_IS_VOXEL_ATLAS = 1u << 8; // 16x16 voxel block PBR atlas + baked AO in tangent.xyz + tileIdx in tangent.w
 
 // Light types (GpuLight.positionType.w)
 const int HELIOS_LIGHT_DIR   = 0;

@@ -107,6 +107,8 @@ public:
     virtual void setLinearVelocity(EntityId /*entity*/, const glm::vec3& /*velocity*/) {}
     virtual glm::vec3 getLinearVelocity(EntityId /*entity*/) const { return glm::vec3(0.0f); }
     virtual void setWaterLevel(float /*waterLevel*/) {}
+    virtual void updateChunkCollider(EntityId /*entity*/, const MeshData& /*mesh*/) {}
+    virtual void removeChunkCollider(EntityId /*entity*/) {}
 };
 
 // -----------------------------------------------------------------------------
@@ -192,6 +194,66 @@ public:
         RenderSettings& settings,
         EditorState& editor,
         const FrameStats& stats) = 0;
+};
+
+// -----------------------------------------------------------------------------
+// Voxel Open World Runtime Interface (src/systems/voxel_world_runtime.hpp/.cpp)
+// -----------------------------------------------------------------------------
+class IVoxelWorldRuntime {
+public:
+    virtual ~IVoxelWorldRuntime() = default;
+
+    virtual bool init(
+        const std::string& configPath,
+        Registry& registry,
+        AssetLibrary& assets,
+        RenderSettings& settings) = 0;
+    virtual void shutdown(Registry& registry, IPhysicsSystem* physics = nullptr) = 0;
+    virtual void update(
+        const glm::vec3& cameraPos,
+        Registry& registry,
+        AssetLibrary& assets,
+        IPhysicsSystem* physics,
+        EditorState& editor) = 0;
+
+    virtual bool breakBlock(
+        const glm::vec3& rayOrigin,
+        const glm::vec3& rayDir,
+        Registry& registry,
+        AssetLibrary& assets,
+        IPhysicsSystem* physics,
+        IAudioSystem* audio) = 0;
+    virtual bool placeBlock(
+        const glm::vec3& rayOrigin,
+        const glm::vec3& rayDir,
+        uint32_t blockId,
+        const glm::vec3& playerPos,
+        Registry& registry,
+        AssetLibrary& assets,
+        IPhysicsSystem* physics,
+        IAudioSystem* audio) = 0;
+    virtual bool setBlock(
+        int32_t x,
+        int32_t y,
+        int32_t z,
+        const std::string& blockName,
+        Registry& registry,
+        AssetLibrary& assets,
+        IPhysicsSystem* physics) = 0;
+    virtual std::string getBlockName(int32_t x, int32_t y, int32_t z) const = 0;
+    virtual bool regenerate(
+        uint32_t seed,
+        int renderDist,
+        bool greedy,
+        float aoStrength,
+        Registry& registry,
+        AssetLibrary& assets,
+        IPhysicsSystem* physics) = 0;
+
+    virtual bool isActive() const = 0;
+    virtual glm::vec3 getSpawnPoint() const = 0;
+    virtual std::vector<std::string> getHotbarNames() const = 0;
+    virtual std::string getStatsJson() const = 0;
 };
 
 } // namespace helios

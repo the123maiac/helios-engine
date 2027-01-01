@@ -7,10 +7,8 @@
     .\engine\scripts\export_game.ps1 -Scene assets\scenes\sunlit_valley.json -OutDir dist\ValleyGame -Title "Valley Game" -Json
 #>
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$Scene,
-    [Parameter(Mandatory = $true)]
-    [string]$OutDir,
+    [string]$Scene = '',
+    [string]$OutDir = '',
     [string]$Title = 'Helios Game',
     [ValidateSet('Release', 'Debug', 'RelWithDebInfo')]
     [string]$Config = 'Release',
@@ -18,6 +16,8 @@ param(
     [int]$Height = 900,
     [switch]$Fullscreen,
     [switch]$Vsync,
+    [switch]$Voxel,
+    [string]$WorldConfig = '',
     [switch]$SkipBuild,
     [switch]$Json
 )
@@ -109,6 +109,28 @@ $BuildDir = Join-Path $EngineDir "build\$Config"
 $RuntimeExe = Join-Path $BuildDir 'helios_runtime.exe'
 $ShadersSrc = Join-Path $BuildDir 'shaders'
 
+if ([string]::IsNullOrWhiteSpace($OutDir)) {
+    $err = "Missing required -OutDir parameter."
+    if ($Json) {
+        @{ ok = $false; error = $err } | ConvertTo-Json -Compress
+        exit 1
+    }
+    throw $err
+}
+
+if ([string]::IsNullOrWhiteSpace($Scene)) {
+    if ($Voxel) {
+        $Scene = 'assets\scenes\blank_starter.json'
+    } else {
+        $err = "Missing required -Scene parameter (or pass -Voxel to default to blank_starter.json)."
+        if ($Json) {
+            @{ ok = $false; error = $err } | ConvertTo-Json -Compress
+            exit 1
+        }
+        throw $err
+    }
+}
+
 $ScenePath = Resolve-EngineFile -RawPath $Scene -EngineDir $EngineDir -DefaultSubDir 'assets\scenes'
 if (-not (Test-Path -LiteralPath $ScenePath -PathType Leaf)) {
     $err = "Scene file not found: $ScenePath"
@@ -123,6 +145,32 @@ $OutPath = if ([System.IO.Path]::IsPathRooted($OutDir)) {
     [System.IO.Path]::GetFullPath($OutDir)
 } else {
     [System.IO.Path]::GetFullPath((Join-Path $EngineDir $OutDir))
+}
+
+# Safety guard: never wipe drive root, engine root, parent of engine, or protected source/asset dirs
+$normOut = $OutPath.TrimEnd('\')
+$normRoot = [System.IO.Path]::GetPathRoot($OutPath).TrimEnd('\')
+$normEngine = [System.IO.Path]::GetFullPath($EngineDir).TrimEnd('\')
+$protectedDirs = @(
+    $normRoot,
+    $normEngine,
+    (Join-Path $normEngine 'src'),
+    (Join-Path $normEngine 'assets'),
+    (Join-Path $normEngine 'scripts'),
+    (Join-Path $normEngine 'tools'),
+    (Join-Path $normEngine 'build'),
+    (Join-Path $normEngine 'docs'),
+    (Join-Path $normEngine 'tests')
+)
+$isUnsafeOut = ($protectedDirs | Where-Object { $normOut -ieq $_ }).Count -gt 0 -or
+    $normEngine.StartsWith($normOut + '\', [StringComparison]::OrdinalIgnoreCase)
+if ($isUnsafeOut) {
+    $err = "Refusing to wipe unsafe OutDir: $OutPath"
+    if ($Json) {
+        @{ ok = $false; error = $err } | ConvertTo-Json -Compress
+        exit 1
+    }
+    throw $err
 }
 
 if (-not (Test-Path -LiteralPath $RuntimeExe)) {
@@ -193,8 +241,8 @@ while ($queue.Count -gt 0) {
     if ($visitedJson.ContainsKey($curJsonPath)) { continue }
     $visitedJson[$curJsonPath] = $true
 
-    $rawText = Get-Content -LiteralPath $curJsonPath -Raw -Encoding UTF8
     try {
+        $rawText = Get-Content -LiteralPath $curJsonPath -Raw -Encoding UTF8
         $doc = $rawText | ConvertFrom-Json
     } catch {
         continue
@@ -209,21 +257,55 @@ while ($queue.Count -gt 0) {
         if ($assetExts -notcontains $ext) { continue }
         $fallback = switch ($ext) {
             '.luau' { 'assets\scripts' }
-            '.json' { 'assets\prefabs' }
+            '.json' { if ($s -match '(?i)world') { 'assets\world' } else { 'assets\prefabs' } }
             default { 'assets' }
         }
         $copiedSrc = Copy-AssetIfPresent -RefPath $s -EngineDir $EngineDir -OutAssetsDir $OutAssets -FallbackSubDir $fallback -CopiedSet $copiedAssets
         if ($copiedSrc -and $ext -eq '.luau') {
             # Scan Luau script for spawnPrefab("...") references
-            $luauText = Get-Content -LiteralPath $copiedSrc -Raw -Encoding UTF8
-            $matches = [regex]::Matches($luauText, 'spawnPrefab\s*\(\s*["'']([^"'']+)["'']')
-            foreach ($m in $matches) {
-                $prefabRef = $m.Groups[1].Value
-                $prefabSrc = Copy-AssetIfPresent -RefPath $prefabRef -EngineDir $EngineDir -OutAssetsDir $OutAssets -FallbackSubDir 'assets\prefabs' -CopiedSet $copiedAssets
-                if ($prefabSrc) { $queue.Enqueue($prefabSrc) }
+            try {
+                $luauText = Get-Content -LiteralPath $copiedSrc -Raw -Encoding UTF8
+                $rxMatches = [regex]::Matches($luauText, 'spawnPrefab\s*\(\s*["'']([^"'']+)["'']')
+                foreach ($m in $rxMatches) {
+                    $prefabRef = $m.Groups[1].Value
+                    $prefabSrc = Copy-AssetIfPresent -RefPath $prefabRef -EngineDir $EngineDir -OutAssetsDir $OutAssets -FallbackSubDir 'assets\prefabs' -CopiedSet $copiedAssets
+                    if ($prefabSrc) { $queue.Enqueue($prefabSrc) }
+                }
+            } catch {
+                # Skip unreadable script safely
             }
         } elseif ($copiedSrc -and $ext -eq '.json') {
             $queue.Enqueue($copiedSrc)
+        }
+    }
+}
+
+# 3b. Copy voxel world config if requested or referenced in assets/world/
+$voxelConfigRel = $null
+if ($WorldConfig) {
+    $wcCopied = Copy-AssetIfPresent -RefPath $WorldConfig -EngineDir $EngineDir -OutAssetsDir $OutAssets -FallbackSubDir 'assets\world' -CopiedSet $copiedAssets
+    if ($wcCopied) {
+        $assetsRoot = [System.IO.Path]::GetFullPath((Join-Path $EngineDir 'assets')).TrimEnd('\') + '\'
+        if ($wcCopied.StartsWith($assetsRoot, [StringComparison]::OrdinalIgnoreCase)) {
+            $voxelConfigRel = 'assets/' + $wcCopied.Substring($assetsRoot.Length).Replace('\', '/')
+        } else {
+            $voxelConfigRel = 'assets/world/' + [System.IO.Path]::GetFileName($wcCopied)
+        }
+    }
+} elseif ($Voxel) {
+    $defaultWorldSrc = Join-Path $EngineDir 'assets\world\default_open_world.json'
+    if (Test-Path -LiteralPath $defaultWorldSrc -PathType Leaf) {
+        $null = Copy-AssetIfPresent -RefPath $defaultWorldSrc -EngineDir $EngineDir -OutAssetsDir $OutAssets -FallbackSubDir 'assets\world' -CopiedSet $copiedAssets
+        $voxelConfigRel = 'assets/world/default_open_world.json'
+    }
+} else {
+    foreach ($dstKey in @($copiedAssets.Keys)) {
+        if ($dstKey -match '(?i)\\assets\\world\\.*\.json$') {
+            $outAssetsRoot = [System.IO.Path]::GetFullPath($OutAssets).TrimEnd('\') + '\'
+            if ($dstKey.StartsWith($outAssetsRoot, [StringComparison]::OrdinalIgnoreCase)) {
+                $voxelConfigRel = 'assets/' + $dstKey.Substring($outAssetsRoot.Length).Replace('\', '/')
+                break
+            }
         }
     }
 }
@@ -238,6 +320,9 @@ $gameManifest = [ordered]@{
     height     = $Height
     fullscreen = [bool]$Fullscreen
     vsync      = [bool]$Vsync
+}
+if ($voxelConfigRel) {
+    $gameManifest['voxelWorldConfig'] = $voxelConfigRel
 }
 $ManifestPath = Join-Path $OutPath 'game.json'
 [System.IO.File]::WriteAllText($ManifestPath, ($gameManifest | ConvertTo-Json -Depth 4) + "`n", $utf8NoBom)

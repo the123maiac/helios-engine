@@ -32,6 +32,9 @@ tests/prefab_*
 tests/custom_*
 tests/test_cli_scene.json
 tests/cli_*
+tests/r[0-9]*_*.json
+tests/opt_stress_*.json
+tests/bughunt_*
 
 # Secrets & OS files
 .env

@@ -32,9 +32,13 @@ bool RayTracingContext::init(const VkContext& ctx) {
     }
     scratchAlign_ = std::max<uint32_t>(ctx.features().asScratchAlignment, 128u);
 
-    // Pre-allocate empty TLAS slots for both frames-in-flight so descriptors are valid from Frame 0
+    // Pre-allocate TLAS slots cleanly (4096 initial cap avoids mid-scene reallocation)
     for (uint32_t i = 0; i < gpu::kMaxFramesInFlight; ++i) {
-        tlasInstanceCap_[i] = 256;
+        tlasInstanceCap_[i] = 1024;
+        prevTlasCount_[i] = UINT32_MAX;
+        prevTlasTopologySig_[i] = 0;
+        prevTlasTransformSig_[i] = 0;
+        tlasBuilt_[i] = false;
         if (!tlasInstanceBuf_[i].create(
                 ctx,
                 static_cast<VkDeviceSize>(tlasInstanceCap_[i]) * sizeof(VkAccelerationStructureInstanceKHR),
@@ -84,6 +88,21 @@ void RayTracingContext::destroyBlas(const VkContext& ctx, BlasEntry& entry) {
     }
     entry.buffer.destroy(ctx);
     entry.deviceAddress = 0;
+}
+
+void RayTracingContext::invalidateStaticBlas(const VkContext& ctx, uint32_t meshIdx) {
+    auto it = staticBlas_.find(meshIdx);
+    if (it != staticBlas_.end()) {
+        destroyBlas(ctx, it->second);
+        staticBlas_.erase(it);
+    }
+}
+
+void RayTracingContext::invalidateAllStaticBlas(const VkContext& ctx) {
+    for (auto& [k, entry] : staticBlas_) {
+        destroyBlas(ctx, entry);
+    }
+    staticBlas_.clear();
 }
 
 bool RayTracingContext::ensureScratch(const VkContext& ctx, GpuBuffer& scratch, VkDeviceSize requiredBytes,
@@ -306,8 +325,29 @@ void RayTracingContext::buildTlas(
     const uint32_t count = static_cast<uint32_t>(instances.size());
     lastTlasInstances_ = count;
 
+    // Fast FNV-1a signatures: topology (BLAS addr + customIndex + mask) vs transforms
+    uint64_t topoSig = 14695981039346656037ULL;
+    uint64_t xformSig = 14695981039346656037ULL;
+    auto mix = [](uint64_t& h, uint64_t v) { h = (h ^ v) * 1099511628211ULL; };
+    mix(topoSig, count);
+    for (uint32_t i = 0; i < count; ++i) {
+        mix(topoSig, instances[i].blasAddress);
+        mix(topoSig, (static_cast<uint64_t>(instances[i].instanceCustomIndex) << 8) | instances[i].mask);
+        uint64_t raw[8];
+        std::memcpy(raw, &instances[i].model[0][0], sizeof(raw));
+        for (int k = 0; k < 8; ++k) mix(xformSig, raw[k]);
+    }
+
+    auto& tlasEntry = tlas_[frameIdx];
+    const bool sameTopo = tlasBuilt_[frameIdx] && tlasEntry.handle != VK_NULL_HANDLE &&
+                          prevTlasCount_[frameIdx] == count && prevTlasTopologySig_[frameIdx] == topoSig;
+    if (sameTopo && prevTlasTransformSig_[frameIdx] == xformSig) {
+        // Scene static for this frame slot — skip TLAS build completely!
+        return;
+    }
+
     if (count > tlasInstanceCap_[frameIdx]) {
-        const uint32_t newCap = std::max(count * 2u, 256u);
+        const uint32_t newCap = std::max(count * 2u, 1024u);
         if (!tlasInstanceBuf_[frameIdx].create(
                 ctx,
                 static_cast<VkDeviceSize>(newCap) * sizeof(VkAccelerationStructureInstanceKHR),
@@ -347,11 +387,14 @@ void RayTracingContext::buildTlas(
     geom.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
     geom.geometry.instances = instData;
 
+    const bool doUpdate = sameTopo && (count > 0);
     VkAccelerationStructureBuildGeometryInfoKHR bgi{
         VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR};
     bgi.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
-    bgi.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
-    bgi.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+    bgi.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR |
+                VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR;
+    bgi.mode = doUpdate ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR
+                        : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
     bgi.geometryCount = 1;
     bgi.pGeometries = &geom;
 
@@ -360,7 +403,7 @@ void RayTracingContext::buildTlas(
     vkGetAccelerationStructureBuildSizesKHR(
         ctx.device(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &bgi, &count, &sizes);
 
-    auto& tlasEntry = tlas_[frameIdx];
+    bool recreated = false;
     if (tlasEntry.handle == VK_NULL_HANDLE || tlasEntry.buffer.size < sizes.accelerationStructureSize) {
         destroyBlas(ctx, tlasEntry);
         const VkDeviceSize allocSize = std::max<VkDeviceSize>(sizes.accelerationStructureSize, 65536);
@@ -381,13 +424,23 @@ void RayTracingContext::buildTlas(
             VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR};
         dai.accelerationStructure = tlasEntry.handle;
         tlasEntry.deviceAddress = vkGetAccelerationStructureDeviceAddressKHR(ctx.device(), &dai);
+        ++tlasGen_[frameIdx];
+        recreated = true;
     }
 
+    const VkDeviceSize reqScratch = doUpdate && !recreated ? sizes.updateScratchSize : sizes.buildScratchSize;
     uint64_t scratchAddr = 0;
-    if (!ensureScratch(ctx, tlasScratch_[frameIdx], sizes.buildScratchSize, scratchAddr)) {
+    if (!ensureScratch(ctx, tlasScratch_[frameIdx], reqScratch, scratchAddr)) {
         return;
     }
 
+    if (doUpdate && !recreated) {
+        bgi.srcAccelerationStructure = tlasEntry.handle;
+        bgi.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR;
+    } else {
+        bgi.srcAccelerationStructure = VK_NULL_HANDLE;
+        bgi.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+    }
     bgi.dstAccelerationStructure = tlasEntry.handle;
     bgi.scratchData.deviceAddress = scratchAddr;
 
@@ -395,6 +448,11 @@ void RayTracingContext::buildTlas(
     range.primitiveCount = count;
     const VkAccelerationStructureBuildRangeInfoKHR* pRange = &range;
     vkCmdBuildAccelerationStructuresKHR(cmd, 1, &bgi, &pRange);
+
+    prevTlasCount_[frameIdx] = count;
+    prevTlasTopologySig_[frameIdx] = topoSig;
+    prevTlasTransformSig_[frameIdx] = xformSig;
+    tlasBuilt_[frameIdx] = true;
 
     rg::memoryBarrier(cmd,
         VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,

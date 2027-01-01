@@ -117,6 +117,8 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
                     "scene": {"type": "string", "description": "Optional scene JSON path to validate."},
                     "demo": {"type": "boolean", "default": False},
                     "valley": {"type": "boolean", "default": False},
+                    "voxel": {"type": "boolean", "default": False},
+                    "worldConfig": {"type": "string", "description": "Optional voxel world config JSON path."},
                     "frames": {"type": "integer", "default": 20},
                     "skipShaders": {"type": "boolean", "default": False},
                     "skipVulkan": {"type": "boolean", "default": False},
@@ -128,6 +130,8 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
             scene=a.get("scene"),
             demo=bool(a.get("demo", False)),
             valley=bool(a.get("valley", False)),
+            voxel=bool(a.get("voxel", False)),
+            world_config=a.get("worldConfig"),
             frames=int(a.get("frames", 20) or 20),
             skip_shaders=bool(a.get("skipShaders", False)),
             skip_vulkan=bool(a.get("skipVulkan", False)),
@@ -444,6 +448,8 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
                     "scene": {"type": "string"},
                     "demo": {"type": "boolean", "default": False},
                     "valley": {"type": "boolean", "default": False},
+                    "voxel": {"type": "boolean", "default": False},
+                    "worldConfig": {"type": "string", "description": "Optional voxel world config JSON path."},
                     "screenshot": {"type": "string"},
                     "frames": {"type": "integer", "default": 90},
                     "res": {"type": "string", "default": "1920x1080"},
@@ -463,6 +469,8 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
             scene=a.get("scene"),
             demo=bool(a.get("demo", False)),
             valley=bool(a.get("valley", False)),
+            voxel=bool(a.get("voxel", False)),
+            world_config=a.get("worldConfig"),
             screenshot=a.get("screenshot"),
             frames=int(a.get("frames", 90) or 90),
             res=a.get("res", "1920x1080"),
@@ -485,6 +493,8 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
                     "scene": {"type": "string"},
                     "demo": {"type": "boolean", "default": False},
                     "valley": {"type": "boolean", "default": False},
+                    "voxel": {"type": "boolean", "default": False},
+                    "worldConfig": {"type": "string", "description": "Optional voxel world config JSON path."},
                     "res": {"type": "string", "default": "1600x900"},
                     "ipcDir": {"type": "string"},
                     "waitSec": {"type": "number", "default": 15.0},
@@ -497,6 +507,8 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
             scene=a.get("scene"),
             demo=bool(a.get("demo", False)),
             valley=bool(a.get("valley", False)),
+            voxel=bool(a.get("voxel", False)),
+            world_config=a.get("worldConfig"),
             res=a.get("res", "1600x900"),
             ipc_dir=a.get("ipcDir"),
             wait_sec=float(a.get("waitSec", 15.0) or 15.0),
@@ -528,7 +540,7 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
     (
         {
             "name": "helios_live_command",
-            "description": "Send a live IPC command JSON object (e.g. spawn_entity, modify_entity, delete_entity, set_camera, set_setting, play, pause, stop, launch_sphere, screenshot, get_logs, save_scene, load_scene, reload_shaders, reload_scripts, quit) to a running Helios Editor.",
+            "description": "Send a live IPC command JSON object (e.g. spawn_entity, modify_entity, delete_entity, set_camera, set_setting, play, pause, stop, launch_sphere, screenshot, get_logs, save_scene, load_scene, load_voxel, voxel_set_block, voxel_get_block, voxel_stats, undo, redo, reload_shaders, reload_scripts, quit) to a running Helios Editor.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -813,6 +825,8 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
                     "height": {"type": "integer", "default": 900},
                     "fullscreen": {"type": "boolean", "default": False},
                     "vsync": {"type": "boolean", "default": False},
+                    "voxel": {"type": "boolean", "default": False},
+                    "worldConfig": {"type": "string", "description": "Optional voxel world config JSON to bundle into assets/world/."},
                     "skipBuild": {"type": "boolean", "default": False},
                     "config": {"type": "string", "enum": ["Release", "Debug", "RelWithDebInfo"], "default": "Release"},
                 },
@@ -828,6 +842,8 @@ TOOLS: list[tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] =
             height=int(a.get("height", 900)),
             fullscreen=bool(a.get("fullscreen", False)),
             vsync=bool(a.get("vsync", False)),
+            voxel=bool(a.get("voxel", False)),
+            world_config=a.get("worldConfig"),
             skip_build=bool(a.get("skipBuild", False)),
         ),
     ),
@@ -839,11 +855,31 @@ TOOL_MAP: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {t["name"]: fn
 def handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
     method = msg.get("method")
     req_id = msg.get("id")
-    params = msg.get("params") or {}
+    raw_params = msg.get("params")
+
+    if not isinstance(method, str) or not method:
+        if req_id is None:
+            return None
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32600, "message": "Invalid Request: 'method' must be a non-empty string"},
+        }
 
     # Notifications have no id and require no response
     if req_id is None:
         return None
+
+    if raw_params is None:
+        params: dict[str, Any] = {}
+    elif isinstance(raw_params, dict):
+        params = raw_params
+    else:
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32602, "message": "Invalid params: expected JSON object"},
+        }
 
     if method == "initialize":
         requested = params.get("protocolVersion")
@@ -870,7 +906,23 @@ def handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
 
     if method == "tools/call":
         name = params.get("name")
-        args = params.get("arguments") or {}
+        if not isinstance(name, str) or not name:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: 'name' must be a non-empty string"},
+            }
+        raw_args = params.get("arguments")
+        if raw_args is None:
+            args: dict[str, Any] = {}
+        elif isinstance(raw_args, dict):
+            args = raw_args
+        else:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: 'arguments' must be a JSON object"},
+            }
         fn = TOOL_MAP.get(name)
         if fn is None:
             return {
@@ -882,6 +934,12 @@ def handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
             res = fn(args)
             is_err = isinstance(res, dict) and (res.get("ok") is False)
             return {"jsonrpc": "2.0", "id": req_id, "result": _tool_result(res, is_error=is_err)}
+        except KeyError as exc:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": f"Missing required argument: {exc}"},
+            }
         except Exception as exc:
             _log(f"Tool '{name}' failed: {exc}\n{traceback.format_exc()}")
             return {
@@ -898,6 +956,12 @@ def handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def main() -> int:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     _log(f"{SERVER_NAME} {SERVER_VERSION} ready on stdio ({len(TOOLS)} tools)")
     for raw_line in sys.stdin:
         line = raw_line.strip()

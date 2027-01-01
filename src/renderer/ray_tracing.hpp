@@ -48,6 +48,9 @@ public:
         uint32_t indexCount,
         uint32_t firstIndex);
 
+    void invalidateStaticBlas(const VkContext& ctx, uint32_t meshIdx);
+    void invalidateAllStaticBlas(const VkContext& ctx);
+
     // Rebuilds or updates a dynamic BLAS for a skinned entity inside the command buffer.
     // Returns BLAS device address (0 on failure). Caller must insert AS_BUILD -> AS_READ barrier
     // (or let buildTlas insert it before TLAS build).
@@ -73,6 +76,9 @@ public:
     VkAccelerationStructureKHR tlas(uint32_t frameIdx) const {
         return (frameIdx < gpu::kMaxFramesInFlight) ? tlas_[frameIdx].handle : VK_NULL_HANDLE;
     }
+    uint64_t tlasGeneration(uint32_t frameIdx) const {
+        return (frameIdx < gpu::kMaxFramesInFlight) ? tlasGen_[frameIdx] : 0;
+    }
     uint32_t blasCount() const {
         return static_cast<uint32_t>(staticBlas_.size() + dynamicBlas_[0].size());
     }
@@ -93,6 +99,11 @@ private:
     GpuBuffer tlasInstanceBuf_[gpu::kMaxFramesInFlight];
     GpuBuffer tlasScratch_[gpu::kMaxFramesInFlight];
     uint32_t tlasInstanceCap_[gpu::kMaxFramesInFlight]{};
+    uint32_t prevTlasCount_[gpu::kMaxFramesInFlight]{};
+    uint64_t prevTlasTopologySig_[gpu::kMaxFramesInFlight]{};
+    uint64_t prevTlasTransformSig_[gpu::kMaxFramesInFlight]{};
+    uint64_t tlasGen_[gpu::kMaxFramesInFlight]{};
+    bool     tlasBuilt_[gpu::kMaxFramesInFlight]{};
     uint32_t lastTlasInstances_ = 0;
 };
 

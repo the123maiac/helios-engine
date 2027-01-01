@@ -77,6 +77,7 @@ private:
     void destroyPipelines();
 
     bool createRenderTargets(uint32_t renderW, uint32_t renderH, uint32_t outputW, uint32_t outputH);
+    bool createShadowMap(uint32_t res);
     void destroyRenderTargets();
     void allocateAndUpdatePassDescriptors();
 
@@ -192,6 +193,7 @@ private:
     VkDescriptorSet foliageSets_[gpu::kMaxFramesInFlight]{};
     VkDescriptorSet skinningSets_[gpu::kMaxFramesInFlight]{};
     VkAccelerationStructureKHR boundTlas_[gpu::kMaxFramesInFlight]{};
+    uint64_t boundTlasGen_[gpu::kMaxFramesInFlight]{};
 
     GpuBuffer frameUbo_[gpu::kMaxFramesInFlight]{};
     GpuBuffer instanceBuf_[gpu::kMaxFramesInFlight]{};
@@ -209,9 +211,10 @@ private:
     GpuBuffer exposureBuf_;
     GpuBuffer pickReadbackBuf_;
 
-    // Persistent shadow map (4 cascades D32_SFLOAT)
+    // Adaptive shadow map (2048^2 in RT-shadow mode saves 192 MB VRAM; 4096^2 for raster shadows)
     GpuImage shadowMap_;
     std::array<VkImageView, gpu::kMaxCascades> shadowLayerViews_{};
+    uint32_t shadowMapRes_ = 0;
 
     // Resolution-dependent descriptor pool
     VkDescriptorPool passDescPool_ = VK_NULL_HANDLE;
@@ -284,6 +287,8 @@ private:
     bool hasTsrHistory_ = false;
     bool hasPrevLit_ = false;
     bool hasHiZ_ = false;
+    bool prevUseRt_ = false;
+    int  prevUpscalerMode_ = -1;
     bool resetTemporal_ = true;
     bool resetAdaptation_ = true;
     glm::mat4 prevUnjitteredViewProj_{1.0f};
@@ -339,6 +344,17 @@ private:
     std::vector<WaterDrawItem> waterItems_;
     std::vector<FoliageBatch> foliageBatches_;
     std::vector<SkinnedDrawItem> skinnedDraws_;
+
+    // Cached culled foliage buffers to keep CPU overhead near zero
+    std::vector<gpu::GpuFoliageInstance> cachedFoliage_;
+    std::vector<FoliageBatch> cachedFoliageBatches_;
+    uint64_t cachedFoliageTris_ = 0;
+    uint64_t cachedFoliageSig_ = 0;
+    uint64_t foliageCacheGen_ = 1;
+    uint64_t foliageUploadedGen_[gpu::kMaxFramesInFlight]{};
+    glm::vec3 cachedFoliageCamPos_{1e9f};
+    glm::vec3 cachedFoliageCamDir_{0.0f, 0.0f, -1.0f};
+    bool cachedFoliageValid_ = false;
 };
 
 } // namespace helios

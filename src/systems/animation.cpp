@@ -211,10 +211,7 @@ void triggerAnimationBlend(AnimatorComponent& anim, const std::string& clipName,
     anim.playing = true;
 }
 
-void buildSentinelRig(
-    MeshData& outMesh,
-    SkeletonComponent& outSkel,
-    std::vector<AnimationClip>& outClips) {
+SkeletonComponent buildSentinelSkeleton() {
     // 13-bone articulated Mediterranean bronze Sentinel Guardian (~2.25m tall, feet at y=0)
     enum Bone {
         B_Root = 0,
@@ -233,7 +230,7 @@ void buildSentinelRig(
         B_Count
     };
 
-    outSkel = SkeletonComponent{};
+    SkeletonComponent outSkel;
     outSkel.jointCount = B_Count;
     outSkel.boneNames = {
         "Root", "Pelvis", "Spine", "Chest", "Head",
@@ -273,7 +270,6 @@ void buildSentinelRig(
     outSkel.restLocalRot.assign(B_Count, glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
     outSkel.restLocalScale.assign(B_Count, glm::vec3(1.0f));
 
-    // Compute exact bind-pose globals & inverse bind matrices
     std::vector<glm::mat4> bindGlobal(B_Count, glm::mat4(1.0f));
     outSkel.inverseBindMatrices.resize(B_Count, glm::mat4(1.0f));
     outSkel.finalSkinMatrices.assign(B_Count, glm::mat4(1.0f));
@@ -282,6 +278,37 @@ void buildSentinelRig(
         const int32_t p = outSkel.parentIndices[j];
         bindGlobal[j] = (p >= 0) ? (bindGlobal[p] * local) : local;
         outSkel.inverseBindMatrices[j] = glm::inverse(bindGlobal[j]);
+    }
+    return outSkel;
+}
+
+void buildSentinelRig(
+    MeshData& outMesh,
+    SkeletonComponent& outSkel,
+    std::vector<AnimationClip>& outClips) {
+    enum Bone {
+        B_Root = 0,
+        B_Pelvis,
+        B_Spine,
+        B_Chest,
+        B_Head,
+        B_UpperArmL,
+        B_ForearmL,
+        B_UpperArmR,
+        B_ForearmR,
+        B_ThighL,
+        B_ShinL,
+        B_ThighR,
+        B_ShinR,
+        B_Count
+    };
+
+    outSkel = buildSentinelSkeleton();
+    std::vector<glm::mat4> bindGlobal(B_Count, glm::mat4(1.0f));
+    for (uint32_t j = 0; j < B_Count; ++j) {
+        const glm::mat4 local = glm::translate(glm::mat4(1.0f), outSkel.restLocalPos[j]);
+        const int32_t p = outSkel.parentIndices[j];
+        bindGlobal[j] = (p >= 0) ? (bindGlobal[p] * local) : local;
     }
 
     auto boneOrigin = [&](uint32_t j) { return glm::vec3(bindGlobal[j][3]); };

@@ -480,8 +480,15 @@ bool Renderer::createPipelineLayouts() {
     return true;
 }
 
-bool Renderer::createPersistentResources() {
-    if (!shadowMap_.create(ctx_, gpu::kShadowMapSize, gpu::kShadowMapSize, VK_FORMAT_D32_SFLOAT,
+bool Renderer::createShadowMap(uint32_t res) {
+    if (shadowMapRes_ == res && shadowMap_.image != VK_NULL_HANDLE) return true;
+    for (auto& iv : shadowLayerViews_) {
+        if (iv) { vkDestroyImageView(ctx_.device(), iv, nullptr); iv = VK_NULL_HANDLE; }
+    }
+    shadowMap_.destroy(ctx_);
+
+    shadowMapRes_ = res;
+    if (!shadowMap_.create(ctx_, res, res, VK_FORMAT_D32_SFLOAT,
             VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
             VK_IMAGE_ASPECT_DEPTH_BIT, 1, gpu::kMaxCascades, false, "CSM_ShadowMap")) {
         return false;
@@ -489,15 +496,58 @@ bool Renderer::createPersistentResources() {
     for (uint32_t c = 0; c < gpu::kMaxCascades; ++c) {
         shadowLayerViews_[c] = shadowMap_.createView(ctx_, VK_IMAGE_VIEW_TYPE_2D, 0, 1, c, 1);
     }
+
+    // Clear all 4 layers to 1.0f once so skipping CSM when RT shadows + no foliage reads clean 1.0
     ctx_.immediateSubmit([&](VkCommandBuffer cmd) {
-        ImageTransition t{};
-        t.image = shadowMap_.image; t.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
-        t.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; t.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        t.srcStage = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT; t.dstStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-        t.srcAccess = 0; t.dstAccess = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
-        t.mipCount = 1; t.layerCount = gpu::kMaxCascades;
-        rg::imageBarrier(cmd, t);
+        ImageTransition toDepth{};
+        toDepth.image = shadowMap_.image; toDepth.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
+        toDepth.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; toDepth.newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+        toDepth.srcStage = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT;
+        toDepth.dstStage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+        toDepth.srcAccess = 0;
+        toDepth.dstAccess = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        toDepth.mipCount = 1; toDepth.layerCount = gpu::kMaxCascades;
+        rg::imageBarrier(cmd, toDepth);
+
+        for (uint32_t c = 0; c < gpu::kMaxCascades; ++c) {
+            VkRenderingAttachmentInfo da{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+            da.imageView = shadowLayerViews_[c];
+            da.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+            da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+            da.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            da.clearValue.depthStencil = {1.0f, 0};
+            VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
+            ri.renderArea = {{0, 0}, {res, res}};
+            ri.layerCount = 1;
+            ri.pDepthAttachment = &da;
+            vkCmdBeginRendering(cmd, &ri);
+            vkCmdEndRendering(cmd);
+        }
+
+        ImageTransition toRead{};
+        toRead.image = shadowMap_.image; toRead.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
+        toRead.oldLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL; toRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        toRead.srcStage = VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+        toRead.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        toRead.srcAccess = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        toRead.dstAccess = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+        toRead.mipCount = 1; toRead.layerCount = gpu::kMaxCascades;
+        rg::imageBarrier(cmd, toRead);
     });
+
+    if (globalSets_[0] != VK_NULL_HANDLE) {
+        for (uint32_t i = 0; i < gpu::kMaxFramesInFlight; ++i) {
+            writeCombinedSampler(ctx_.device(), globalSets_[i], 1, shadowMap_.view, shadowSampler_);
+        }
+    }
+    return true;
+}
+
+bool Renderer::createPersistentResources() {
+    // Default to lean 2048^2 shadow map when RT is supported (saves 192 MB VRAM); auto-upgrades to 4096^2 in raster mode
+    if (!createShadowMap(rt_.isSupported() ? 2048u : gpu::kShadowMapSize)) {
+        return false;
+    }
 
     const VkDeviceSize indirectBytes =
         static_cast<VkDeviceSize>(gpu::kMaxMeshletJobs) * gpu::kMaxDrawLists * sizeof(gpu::DrawIndexedIndirectCmd);
@@ -650,6 +700,7 @@ bool Renderer::createPersistentResources() {
             writeBuffer(dev, rtClusterSets_[i], 1, clusterIndicesBuf_[i].buffer, VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
             writeAccelStruct(dev, rtClusterSets_[i], 2, rt_.tlas(i));
             boundTlas_[i] = rt_.tlas(i);
+            boundTlasGen_[i] = rt_.tlasGeneration(i);
             writeBuffer(dev, rtClusterSets_[i], 3, meshMgr_.vertexBuffer(), VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
             writeBuffer(dev, rtClusterSets_[i], 4, meshMgr_.indexBuffer(), VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
         }
@@ -689,14 +740,15 @@ bool Renderer::createPipelines() {
     bloomUpPipe_     = check(vkutil::createComputePipeline(ctx_.device(), bloomPipeLayout_, "post/bloom_up.comp"), "bloom_up");
     compositePipe_   = check(vkutil::createComputePipeline(ctx_.device(), compositePipeLayout_, "post/composite.comp"), "composite");
 
-    // Shadow CSM pipeline
+    // Shadow CSM pipeline (binds loc 0, 2, 3 so voxel alpha-cutout shadows read inTangent.w with 0 warnings)
     {
         vkutil::GraphicsPipelineDesc d{};
         d.vertPath = "shadow/csm_depth.vert";
         d.fragPath = "shadow/csm_depth.frag";
         d.layout = shadowPipeLayout_;
         d.depthFormat = VK_FORMAT_D32_SFLOAT;
-        d.onlyPosUv = true;
+        d.onlyPosUv = false;
+        d.onlyPosUvTan = true;
         d.cullMode = VK_CULL_MODE_NONE;
         d.depthBias = true;
         d.depthBiasConstant = 0.90f;
@@ -900,8 +952,8 @@ void Renderer::shutdownImGui() {
 bool Renderer::createRenderTargets(uint32_t renderW, uint32_t renderH, uint32_t outputW, uint32_t outputH) {
     renderW_ = std::clamp(renderW, 64u, 4096u);
     renderH_ = std::clamp(renderH, 64u, 4096u);
-    halfW_   = std::max(renderW_ / 2, 1u);
-    halfH_   = std::max(renderH_ / 2, 1u);
+    halfW_   = std::max((renderW_ + 1u) / 2u, 1u);
+    halfH_   = std::max((renderH_ + 1u) / 2u, 1u);
     outputW_ = std::clamp(outputW, 64u, 4096u);
     outputH_ = std::clamp(outputH, 64u, 4096u);
 
@@ -931,9 +983,10 @@ bool Renderer::createRenderTargets(uint32_t renderW, uint32_t renderH, uint32_t 
     if (!ssr_.create(ctx_, halfW_, halfH_, VK_FORMAT_R16G16B16A16_SFLOAT, storUsage, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, false, "SSR")) return false;
     if (!volFog_.create(ctx_, halfW_, halfH_, VK_FORMAT_R16G16B16A16_SFLOAT, storUsage, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, false, "VolumetricFog")) return false;
 
+    // Half-res RT GI & Reflections (4x fewer rays + 4x less VRAM & bandwidth)
     for (int i = 0; i < 2; ++i) {
-        if (!rtGi_[i].create(ctx_, renderW_, renderH_, VK_FORMAT_R16G16B16A16_SFLOAT, storUsage | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, false, "RT_GI")) return false;
-        if (!rtRefl_[i].create(ctx_, renderW_, renderH_, VK_FORMAT_R16G16B16A16_SFLOAT, storUsage | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, false, "RT_Refl")) return false;
+        if (!rtGi_[i].create(ctx_, halfW_, halfH_, VK_FORMAT_R16G16B16A16_SFLOAT, storUsage | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, false, "RT_GI_Half")) return false;
+        if (!rtRefl_[i].create(ctx_, halfW_, halfH_, VK_FORMAT_R16G16B16A16_SFLOAT, storUsage | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, false, "RT_Refl_Half")) return false;
     }
 
     if (!hdrLit_.create(ctx_, renderW_, renderH_, VK_FORMAT_R16G16B16A16_SFLOAT, hdrUsage, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, false, "HDR_Lit")) return false;
@@ -1247,6 +1300,25 @@ void Renderer::allocateAndUpdatePassDescriptors() {
 
 void Renderer::uploadAssets(const AssetLibrary& assets) {
     meshMgr_.syncAssetLibrary(ctx_, assets);
+    {
+        const bool allDirty = meshMgr_.takeAllBlasDirty();
+        auto dirtyMeshes = meshMgr_.takeDirtyBlasMeshes();
+        if (allDirty || !dirtyMeshes.empty()) {
+            // Invalidate foliage mesh-index cache whenever mega-buffer compacts or chunk meshes remesh
+            cachedFoliageValid_ = false;
+            if (allDirty) resetTemporal_ = true;
+            if (rt_.isSupported()) {
+                ctx_.waitIdle();
+                if (allDirty) {
+                    rt_.invalidateAllStaticBlas(ctx_);
+                } else {
+                    for (uint32_t mIdx : dirtyMeshes) {
+                        rt_.invalidateStaticBlas(ctx_, mIdx);
+                    }
+                }
+            }
+        }
+    }
 }
 
 MeshHandle Renderer::uploadMesh(const MeshData& mesh) {
@@ -1342,7 +1414,7 @@ void Renderer::computeCascades(const CameraState& camera, float aspect, const gl
         radius = std::ceil(radius * 16.0f) / 16.0f;
 
         const glm::mat4 rawLightView = glm::lookAtRH(center + lightDir * (radius + 60.0f), center, upRef);
-        const float worldUnitsPerTexel = (radius * 2.0f) / static_cast<float>(gpu::kShadowMapSize);
+        const float worldUnitsPerTexel = (radius * 2.0f) / static_cast<float>(std::max(shadowMapRes_, 256u));
         glm::vec3 centerLS = glm::vec3(rawLightView * glm::vec4(center, 1.0f));
         centerLS.x = std::floor(centerLS.x / worldUnitsPerTexel) * worldUnitsPerTexel;
         centerLS.y = std::floor(centerLS.y / worldUnitsPerTexel) * worldUnitsPerTexel;
@@ -1390,7 +1462,12 @@ void Renderer::renderFrame(
     float dt,
     float totalTime,
     const ImGuiDrawCallback& imguiDrawFn) {
-    if (!initialized_) return;
+    if (!initialized_ || !window_) return;
+
+    // Skip rendering completely while window is minimized (0x0 framebuffer)
+    if (window_->isMinimized() || window_->width() == 0 || window_->height() == 0) {
+        return;
+    }
 
     if (pendingResize_ || window_->wasResized()) {
         const uint32_t w = pendingResize_ ? pendingResizeW_ : window_->width();
@@ -1443,6 +1520,40 @@ void Renderer::renderFrame(
     editor.viewportTextureId = getViewportTextureId();
 
     meshMgr_.syncAssetLibrary(ctx_, assets);
+    {
+        const bool allDirty = meshMgr_.takeAllBlasDirty();
+        auto dirtyMeshes = meshMgr_.takeDirtyBlasMeshes();
+        if (allDirty || !dirtyMeshes.empty()) {
+            // Invalidate foliage mesh-index cache whenever mega-buffer compacts or chunk meshes remesh
+            cachedFoliageValid_ = false;
+            if (allDirty) resetTemporal_ = true;
+            if (rt_.isSupported()) {
+                ctx_.waitIdle();
+                if (allDirty) {
+                    rt_.invalidateAllStaticBlas(ctx_);
+                } else {
+                    for (uint32_t mIdx : dirtyMeshes) {
+                        rt_.invalidateStaticBlas(ctx_, mIdx);
+                    }
+                }
+            }
+        }
+    }
+
+    const bool useRt = rt_.isSupported() && settings.rayTracingEnabled && deferredRtPipe_ && rtDenoisePipe_;
+    if (useRt != prevUseRt_ || settings.upscalerMode != prevUpscalerMode_) {
+        resetTemporal_ = true;
+        prevUseRt_ = useRt;
+        prevUpscalerMode_ = settings.upscalerMode;
+    }
+    // Adaptive shadow map sizing BEFORE acquire/resetFence so ctx_.waitIdle() / failure never deadlocks frame.inFlight
+    const uint32_t desiredShadowRes = (useRt && settings.rtShadows) ? 2048u : gpu::kShadowMapSize;
+    if (desiredShadowRes != shadowMapRes_) {
+        ctx_.waitIdle();
+        if (!createShadowMap(desiredShadowRes)) {
+            return;
+        }
+    }
 
     const uint32_t fIdx = frameSlot_;
     auto& frame = ctx_.frame(fIdx);
@@ -1456,25 +1567,35 @@ void Renderer::renderFrame(
             smoothedGpuMs_ = (smoothedGpuMs_ == 0.0f) ? gpuMs : (smoothedGpuMs_ * 0.9f + gpuMs * 0.1f);
         }
         uint32_t readCounts[gpu::kMaxDrawLists]{};
-        std::memcpy(readCounts, drawCountReadback_[fIdx].mapped, sizeof(readCounts));
+        if (drawCountReadback_[fIdx].mapped) {
+            std::memcpy(readCounts, drawCountReadback_[fIdx].mapped, sizeof(readCounts));
+        }
         lastVisibleDraws_ = readCounts[0];
     }
 
     uint32_t imageIndex = 0;
     VkResult acqRes = vkAcquireNextImageKHR(
         ctx_.device(), ctx_.swapchain(), UINT64_MAX, frame.imageAvailable, VK_NULL_HANDLE, &imageIndex);
-    if (acqRes == VK_ERROR_OUT_OF_DATE_KHR) {
+    if (acqRes == VK_ERROR_OUT_OF_DATE_KHR || acqRes == VK_ERROR_SURFACE_LOST_KHR) {
         ctx_.recreateSwapchain(ctx_.swapchainExtent().width, ctx_.swapchainExtent().height, settings.vsync);
+        return;
+    }
+    if (acqRes != VK_SUCCESS && acqRes != VK_SUBOPTIMAL_KHR) {
+        HELIOS_ERROR("Vulkan", "vkAcquireNextImageKHR failed ({})", static_cast<int>(acqRes));
         return;
     }
     vkResetFences(ctx_.device(), 1, &frame.inFlight);
 
     const float camJump = glm::length(camera.position - prevCamPos_);
-    if (camera.teleported || camJump > 6.0f || glm::dot(camera.forward, prevCamDir_) < 0.25f) {
+    const float fwdLen = glm::length(camera.forward);
+    const glm::vec3 safeFwd = (fwdLen > 1e-5f && std::isfinite(fwdLen))
+        ? (camera.forward / fwdLen)
+        : glm::vec3(0.0f, 0.0f, -1.0f);
+    if (camera.teleported || !std::isfinite(camJump) || camJump > 6.0f || glm::dot(safeFwd, prevCamDir_) < 0.25f) {
         resetTemporal_ = true;
     }
     prevCamPos_ = camera.position;
-    prevCamDir_ = glm::normalize(camera.forward);
+    prevCamDir_ = safeFwd;
 
     const float aspect = static_cast<float>(renderW_) / static_cast<float>(std::max(renderH_, 1u));
     const glm::mat4 view = glm::lookAtRH(camera.position, camera.position + camera.forward, camera.up);
@@ -1513,7 +1634,6 @@ void Renderer::renderFrame(
     const glm::vec3 sunColor = glm::mix(noonColor, sunsetColor, warmFactor * warmFactor);
     const float dayVisibility = glm::smoothstep(-0.08f, 0.14f, sunElev);
 
-    const bool useRt = rt_.isSupported() && settings.rayTracingEnabled && deferredRtPipe_ && rtDenoisePipe_;
     const bool useClustered = (clusterCullPipe_ != VK_NULL_HANDLE) && settings.clusteredLighting;
     const bool useMeshlets = (meshletCullPipe_ != VK_NULL_HANDLE) && settings.meshletCulling && !settings.wireframe;
     const bool useTsr = (tsrPipe_ != VK_NULL_HANDLE) && (settings.upscalerMode == 1 || settings.upscalerMode == 2) && !settings.wireframe;
@@ -1542,7 +1662,7 @@ void Renderer::renderFrame(
         int32_t mIdx = meshMgr_.findMeshIndex(mr.meshName);
         if (mIdx < 0 && mr.meshHandle > 0) mIdx = static_cast<int32_t>(mr.meshHandle - 1);
         const MeshAllocation* alloc = (mIdx >= 0) ? meshMgr_.getMeshAlloc(static_cast<uint32_t>(mIdx)) : nullptr;
-        if (!alloc) return;
+        if (!alloc || alloc->indexCount == 0 || alloc->vertexCount == 0) return;
 
         int32_t matIdx = meshMgr_.findMaterialIndex(mr.materialName);
         if (matIdx < 0 && mr.materialHandle > 0) matIdx = static_cast<int32_t>(mr.materialHandle - 1);
@@ -1640,45 +1760,133 @@ void Renderer::renderFrame(
         meshletJobBuf_[fIdx].upload(meshletJobs.data(), meshletJobs.size() * sizeof(gpu::GpuMeshletJob));
     }
 
-    // Gather GPU-instanced Foliage batches
+    // Gather GPU-instanced Foliage batches (cached + frustum/distance culled to keep CPU < 0.1ms)
     foliageBatches_.clear();
     uint32_t foliageCursor = 0;
-    auto* foliageDst = static_cast<gpu::GpuFoliageInstance*>(foliageBuf_[fIdx].mapped);
     if (settings.foliageEnabled) {
+        uint64_t sig = 14695981039346656037ULL;
+        auto mixHash = [&](uint64_t v) { sig = (sig ^ v) * 1099511628211ULL; };
+        mixHash(static_cast<uint64_t>(settings.foliageEnabled ? 1 : 0));
         registry.each<FoliageComponent>([&](EntityId ent, FoliageComponent& fc) {
-            if (fc.instances.empty()) return;
-            const auto* tc = registry.tryGet<TransformComponent>(ent);
-            const glm::mat4 baseModel = tc ? tc->world : glm::mat4(1.0f);
-            const int32_t mIdx = meshMgr_.findMeshIndex(fc.meshName);
-            if (mIdx < 0) return;
-            const MeshAllocation* alloc = meshMgr_.getMeshAlloc(static_cast<uint32_t>(mIdx));
-            if (!alloc) return;
-            int32_t matIdx = meshMgr_.findMaterialIndex(fc.materialName);
-            if (matIdx < 0) matIdx = 0;
-
-            // Distance cull tiny grass/flowers cleanly while keeping trees visible across the valley
-            const float maxDist = fc.castShadows ? 240.0f : 125.0f;
-            const float maxDistSq = maxDist * maxDist;
-            const uint32_t startOffset = foliageCursor;
-            uint32_t written = 0;
-            for (const auto& lm : fc.instances) {
-                if (foliageCursor >= gpu::kMaxFoliageInstances) break;
-                const glm::mat4 worldM = baseModel * lm;
-                const glm::vec3 d = glm::vec3(worldM[3]) - camera.position;
-                if (glm::dot(d, d) > maxDistSq) continue;
-                auto& dst = foliageDst[foliageCursor++];
-                dst.model = worldM;
-                dst.windStrength = fc.windStrength;
-                dst.materialIndex = static_cast<uint32_t>(matIdx);
-                dst.entityId = ent;
-                dst.flags = fc.castShadows ? 1u : 0u;
-                ++written;
-            }
-            if (written > 0) {
-                foliageBatches_.push_back({static_cast<uint32_t>(mIdx), startOffset, written, fc.castShadows});
-                lastTotalTriangles_ += static_cast<uint64_t>(alloc->indexCount / 3) * written;
+            mixHash(ent);
+            mixHash(fc.gpuVersion);
+            mixHash(fc.instances.size());
+            mixHash(fc.castShadows ? 1u : 0u);
+            if (const auto* tc = registry.tryGet<TransformComponent>(ent)) {
+                uint32_t px, py, pz;
+                std::memcpy(&px, &tc->world[3].x, 4);
+                std::memcpy(&py, &tc->world[3].y, 4);
+                std::memcpy(&pz, &tc->world[3].z, 4);
+                mixHash(px); mixHash(py); mixHash(pz);
             }
         });
+
+        const glm::vec3 camPos = camera.position;
+        const glm::vec3 camDir = glm::normalize(camera.forward);
+        const bool camMoved = glm::dot(camPos - cachedFoliageCamPos_, camPos - cachedFoliageCamPos_) > (0.15f * 0.15f) ||
+                              glm::dot(camDir, cachedFoliageCamDir_) < 0.99996f;
+        const bool needRebuild = !cachedFoliageValid_ || sig != cachedFoliageSig_ || camMoved;
+
+        if (needRebuild) {
+            cachedFoliage_.clear();
+            cachedFoliageBatches_.clear();
+            cachedFoliageTris_ = 0;
+
+            // Extract 6 inward-pointing frustum planes from unjittered VP
+            glm::vec4 fPlanes[6];
+            const glm::mat4& vp = unjitteredVP;
+            const glm::vec4 r0(vp[0][0], vp[1][0], vp[2][0], vp[3][0]);
+            const glm::vec4 r1(vp[0][1], vp[1][1], vp[2][1], vp[3][1]);
+            const glm::vec4 r2(vp[0][2], vp[1][2], vp[2][2], vp[3][2]);
+            const glm::vec4 r3(vp[0][3], vp[1][3], vp[2][3], vp[3][3]);
+            fPlanes[0] = r3 + r0;
+            fPlanes[1] = r3 - r0;
+            fPlanes[2] = r3 + r1;
+            fPlanes[3] = r3 - r1;
+            fPlanes[4] = r2;
+            fPlanes[5] = r3 - r2;
+            for (int p = 0; p < 6; ++p) {
+                const float len = glm::length(glm::vec3(fPlanes[p]));
+                if (len > 1e-6f) fPlanes[p] /= len;
+            }
+
+            const float cx = camPos.x, cy = camPos.y, cz = camPos.z;
+            registry.each<FoliageComponent>([&](EntityId ent, FoliageComponent& fc) {
+                if (fc.instances.empty()) return;
+                const auto* tc = registry.tryGet<TransformComponent>(ent);
+                const glm::mat4 baseModel = tc ? tc->world : glm::mat4(1.0f);
+                const bool isIdentity = !tc ||
+                    (baseModel[0] == glm::vec4(1, 0, 0, 0) && baseModel[1] == glm::vec4(0, 1, 0, 0) &&
+                     baseModel[2] == glm::vec4(0, 0, 1, 0) && baseModel[3] == glm::vec4(0, 0, 0, 1));
+                const int32_t mIdx = meshMgr_.findMeshIndex(fc.meshName);
+                if (mIdx < 0) return;
+                const MeshAllocation* alloc = meshMgr_.getMeshAlloc(static_cast<uint32_t>(mIdx));
+                if (!alloc) return;
+                int32_t matIdx = meshMgr_.findMaterialIndex(fc.materialName);
+                if (matIdx < 0) matIdx = 0;
+
+                const float maxDist = fc.castShadows ? 240.0f : 125.0f;
+                const float maxDistSq = maxDist * maxDist;
+                // Keep shadow-casting trees even slightly off-screen so RT/CSM leaf shadows never vanish
+                const bool frustumCull = !fc.castShadows;
+                const float boundR = fc.castShadows ? 9.0f : 2.0f;
+                const uint32_t startOffset = static_cast<uint32_t>(cachedFoliage_.size());
+                uint32_t written = 0;
+
+                for (const auto& lm : fc.instances) {
+                    if (cachedFoliage_.size() >= gpu::kMaxFoliageInstances) break;
+                    const float wx = isIdentity ? lm[3].x : (baseModel[0].x * lm[3].x + baseModel[1].x * lm[3].y + baseModel[2].x * lm[3].z + baseModel[3].x);
+                    const float wy = isIdentity ? lm[3].y : (baseModel[0].y * lm[3].x + baseModel[1].y * lm[3].y + baseModel[2].y * lm[3].z + baseModel[3].y);
+                    const float wz = isIdentity ? lm[3].z : (baseModel[0].z * lm[3].x + baseModel[1].z * lm[3].y + baseModel[2].z * lm[3].z + baseModel[3].z);
+                    const float dx = wx - cx, dy = wy - cy, dz = wz - cz;
+                    if (dx * dx + dy * dy + dz * dz > maxDistSq) continue;
+
+                    if (frustumCull) {
+                        bool inside = true;
+                        for (int p = 0; p < 6; ++p) {
+                            if (fPlanes[p].x * wx + fPlanes[p].y * wy + fPlanes[p].z * wz + fPlanes[p].w < -boundR) {
+                                inside = false;
+                                break;
+                            }
+                        }
+                        if (!inside) continue;
+                    }
+
+                    gpu::GpuFoliageInstance dst{};
+                    dst.model = isIdentity ? lm : (baseModel * lm);
+                    dst.windStrength = fc.windStrength;
+                    dst.materialIndex = static_cast<uint32_t>(matIdx);
+                    dst.entityId = ent;
+                    dst.flags = fc.castShadows ? 1u : 0u;
+                    cachedFoliage_.push_back(dst);
+                    ++written;
+                }
+                if (written > 0) {
+                    cachedFoliageBatches_.push_back({static_cast<uint32_t>(mIdx), startOffset, written, fc.castShadows});
+                    cachedFoliageTris_ += static_cast<uint64_t>(alloc->indexCount / 3) * written;
+                }
+            });
+
+            cachedFoliageSig_ = sig;
+            cachedFoliageCamPos_ = camPos;
+            cachedFoliageCamDir_ = camDir;
+            cachedFoliageValid_ = true;
+            ++foliageCacheGen_;
+        }
+
+        if (foliageUploadedGen_[fIdx] != foliageCacheGen_) {
+            if (!cachedFoliage_.empty()) {
+                std::memcpy(foliageBuf_[fIdx].mapped, cachedFoliage_.data(),
+                            cachedFoliage_.size() * sizeof(gpu::GpuFoliageInstance));
+            }
+            foliageUploadedGen_[fIdx] = foliageCacheGen_;
+        }
+
+        foliageBatches_ = cachedFoliageBatches_;
+        foliageCursor = static_cast<uint32_t>(cachedFoliage_.size());
+        lastTotalTriangles_ += cachedFoliageTris_;
+    } else {
+        cachedFoliageValid_ = false;
     }
     lastFoliageCount_ = foliageCursor;
 
@@ -1814,9 +2022,10 @@ void Renderer::renderFrame(
                 }
             }
             rt_.buildTlas(cmd, ctx_, fIdx, rtInstances);
-            if (rt_.tlas(fIdx) != boundTlas_[fIdx]) {
+            if (rt_.tlas(fIdx) != boundTlas_[fIdx] || rt_.tlasGeneration(fIdx) != boundTlasGen_[fIdx]) {
                 writeAccelStruct(ctx_.device(), rtClusterSets_[fIdx], 2, rt_.tlas(fIdx));
                 boundTlas_[fIdx] = rt_.tlas(fIdx);
+                boundTlasGen_[fIdx] = rt_.tlasGeneration(fIdx);
             }
         }
     }
@@ -1915,6 +2124,11 @@ void Renderer::renderFrame(
 
             VkBufferCopy cntCopy{0, 0, sizeof(uint32_t) * gpu::kMaxDrawLists};
             vkCmdCopyBuffer(cmd, drawCountBuf_.buffer, drawCountReadback_[fIdx].buffer, 1, &cntCopy);
+        } else if (ubo.instanceCount == 0) {
+            if (drawCountReadback_[fIdx].mapped) {
+                std::memset(drawCountReadback_[fIdx].mapped, 0, sizeof(uint32_t) * gpu::kMaxDrawLists);
+            }
+            lastVisibleDraws_ = 0;
         }
     }
 
@@ -1922,7 +2136,7 @@ void Renderer::renderFrame(
     const VkBuffer vb = meshMgr_.vertexBuffer();
     const VkBuffer ib = meshMgr_.indexBuffer();
 
-    // 4. Cascaded Shadow Maps (full CSM when raster, OR foliage-only alpha-cutout shadows when RT shadows active!)
+    // 4. Cascaded Shadow Maps (completely skipped when RT shadows ON and no shadow-casting foliage!)
     const bool runCsm = settings.shadowsEnabled && !(useRt && settings.rtShadows);
     bool hasShadowFoliage = false;
     if (settings.shadowsEnabled && foliageShadowPipe_) {
@@ -1930,13 +2144,13 @@ void Renderer::renderFrame(
             if (fb.castShadows) { hasShadowFoliage = true; break; }
         }
     }
-    {
+    if (runCsm || hasShadowFoliage) {
         GpuPassScope scope(ctx_, cmd, fIdx, "CSM Shadows");
         ImageTransition toDepth{};
         toDepth.image = shadowMap_.image; toDepth.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
         toDepth.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         toDepth.newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-        toDepth.srcStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        toDepth.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
         toDepth.dstStage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
         toDepth.srcAccess = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
         toDepth.dstAccess = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
@@ -1952,14 +2166,14 @@ void Renderer::renderFrame(
             depthAtt.clearValue.depthStencil = {1.0f, 0};
 
             VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
-            ri.renderArea = {{0, 0}, {gpu::kShadowMapSize, gpu::kShadowMapSize}};
+            ri.renderArea = {{0, 0}, {shadowMapRes_, shadowMapRes_}};
             ri.layerCount = 1;
             ri.pDepthAttachment = &depthAtt;
             vkCmdBeginRendering(cmd, &ri);
 
             if ((runCsm && shadowPipe_ && ubo.instanceCount > 0) || (hasShadowFoliage && c < 3)) {
-                VkViewport vp{0.0f, 0.0f, static_cast<float>(gpu::kShadowMapSize), static_cast<float>(gpu::kShadowMapSize), 0.0f, 1.0f};
-                VkRect2D sc{{0, 0}, {gpu::kShadowMapSize, gpu::kShadowMapSize}};
+                VkViewport vp{0.0f, 0.0f, static_cast<float>(shadowMapRes_), static_cast<float>(shadowMapRes_), 0.0f, 1.0f};
+                VkRect2D sc{{0, 0}, {shadowMapRes_, shadowMapRes_}};
                 vkCmdSetViewport(cmd, 0, 1, &vp);
                 vkCmdSetScissor(cmd, 0, 1, &sc);
                 vkCmdBindVertexBuffers(cmd, 0, 1, &vb, &vbOffset);
@@ -2012,7 +2226,8 @@ void Renderer::renderFrame(
             ImageTransition t{};
             t.image = img.image; t.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
             t.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; t.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            t.srcStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT; t.dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+            t.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+            t.dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
             t.srcAccess = 0; t.dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
             rg::imageBarrier(cmd, t);
         };
@@ -2025,7 +2240,8 @@ void Renderer::renderFrame(
             ImageTransition td{};
             td.image = gbDepth_.image; td.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
             td.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; td.newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-            td.srcStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+            td.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                          VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
             td.dstStage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
             td.srcAccess = 0;
             td.dstAccess = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
@@ -2177,7 +2393,8 @@ void Renderer::renderFrame(
         ImageTransition t{};
         t.image = img.image; t.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
         t.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; t.newLayout = VK_IMAGE_LAYOUT_GENERAL;
-        t.srcStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT; t.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        t.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        t.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         t.srcAccess = 0; t.dstAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
         rg::imageBarrier(cmd, t);
     };
@@ -2261,12 +2478,15 @@ void Renderer::renderFrame(
             GpuPassScope scope(ctx_, cmd, fIdx, "RT Denoise");
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, rtDenoisePipe_);
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, rtDenoisePipeLayout_, 0, 3, globalSets3, 0, nullptr);
-            const uint32_t steps[3] = {1u, 2u, 4u};
+            // Passes 0 & 1 run at half-res (4x faster!); Pass 2 runs full-res joint-bilateral upsample + composite into hdrLit
+            const uint32_t steps[3] = {1u, 2u, 2u};
             for (int p = 0; p < 3; ++p) {
+                const bool isFinal = (p == 2);
                 const int dst = 1 - (p & 1);
+                // Keep bound descriptor layouts matching GENERAL on all 3 passes (pass 2 doesn't store to dst)
                 imgToGeneral(rtGi_[dst]);
                 imgToGeneral(rtRefl_[dst]);
-                if (p == 2) {
+                if (isFinal) {
                     ImageTransition litRW{};
                     litRW.image = hdrLit_.image; litRW.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
                     litRW.oldLayout = VK_IMAGE_LAYOUT_GENERAL; litRW.newLayout = VK_IMAGE_LAYOUT_GENERAL;
@@ -2275,16 +2495,18 @@ void Renderer::renderFrame(
                     litRW.dstAccess = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
                     rg::imageBarrier(cmd, litRW);
                 }
+                const uint32_t dw = isFinal ? renderW_ : halfW_;
+                const uint32_t dh = isFinal ? renderH_ : halfH_;
                 vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, rtDenoisePipeLayout_, 3, 1, &rtDenoiseSets_[p], 0, nullptr);
                 gpu::RtDenoisePushConstants dpc{};
-                dpc.invSize = glm::vec2(1.0f / renderW_, 1.0f / renderH_);
+                dpc.invSize = glm::vec2(1.0f / dw, 1.0f / dh);
                 dpc.stepSize = steps[p];
-                dpc.applyToLit = (p == 2) ? 1u : 0u;
+                dpc.applyToLit = isFinal ? 1u : 0u;
                 dpc.rtGi = settings.rtGi ? 1u : 0u;
                 dpc.rtReflections = settings.rtReflections ? 1u : 0u;
                 dpc.frameIndex = static_cast<uint32_t>(frameCounter_);
                 vkCmdPushConstants(cmd, rtDenoisePipeLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(dpc), &dpc);
-                vkCmdDispatch(cmd, divUp(renderW_, 8), divUp(renderH_, 8), 1);
+                vkCmdDispatch(cmd, divUp(dw, 8), divUp(dh, 8), 1);
 
                 imgToRead(rtGi_[dst], VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
                 imgToRead(rtRefl_[dst], VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
@@ -2323,116 +2545,129 @@ void Renderer::renderFrame(
         }
     }
 
-    // Snapshot hdrLit -> waterRefract for water refraction
-    {
-        ImageTransition litSrc{};
-        litSrc.image = hdrLit_.image; litSrc.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
-        litSrc.oldLayout = VK_IMAGE_LAYOUT_GENERAL; litSrc.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        litSrc.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT; litSrc.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-        litSrc.srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT; litSrc.dstAccess = VK_ACCESS_2_TRANSFER_READ_BIT;
-        rg::imageBarrier(cmd, litSrc);
-
-        ImageTransition refDst{};
-        refDst.image = waterRefract_.image; refDst.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
-        refDst.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; refDst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        refDst.srcStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT; refDst.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-        refDst.srcAccess = 0; refDst.dstAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-        rg::imageBarrier(cmd, refDst);
-
-        VkImageCopy copy{};
-        copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        copy.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        copy.extent = {renderW_, renderH_, 1};
-        vkCmdCopyImage(cmd, hdrLit_.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                       waterRefract_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
-
-        ImageTransition refRead{};
-        refRead.image = waterRefract_.image; refRead.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
-        refRead.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL; refRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        refRead.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT; refRead.dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
-        refRead.srcAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT; refRead.dstAccess = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
-        rg::imageBarrier(cmd, refRead);
-
-        ImageTransition litAtt{};
-        litAtt.image = hdrLit_.image; litAtt.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
-        litAtt.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL; litAtt.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        litAtt.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT; litAtt.dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-        litAtt.srcAccess = VK_ACCESS_2_TRANSFER_READ_BIT; litAtt.dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-        rg::imageBarrier(cmd, litAtt);
-    }
-
-    // 9. Forward Water + Sunlit Dust Motes
-    {
-        GpuPassScope scope(ctx_, cmd, fIdx, "Water + Dust");
-        VkRenderingAttachmentInfo colorAtt{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
-        colorAtt.imageView = hdrLit_.view;
-        colorAtt.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        colorAtt.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-        colorAtt.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-
-        VkRenderingAttachmentInfo depthAtt{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
-        depthAtt.imageView = gbDepth_.view;
-        depthAtt.imageLayout = VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
-        depthAtt.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-        depthAtt.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
-
-        VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
-        ri.renderArea = {{0, 0}, {renderW_, renderH_}};
-        ri.layerCount = 1;
-        ri.colorAttachmentCount = 1;
-        ri.pColorAttachments = &colorAtt;
-        ri.pDepthAttachment = &depthAtt;
-        vkCmdBeginRendering(cmd, &ri);
-
-        VkViewport vp{0.0f, 0.0f, static_cast<float>(renderW_), static_cast<float>(renderH_), 0.0f, 1.0f};
-        VkRect2D sc{{0, 0}, {renderW_, renderH_}};
-        vkCmdSetViewport(cmd, 0, 1, &vp);
-        vkCmdSetScissor(cmd, 0, 1, &sc);
-
+    const bool hasWaterOrDust = (waterPipe_ && !waterItems_.empty()) || (dustPipe_ && settings.dustEnabled);
+    // Skip refraction snapshot + Water/Dust render pass entirely when unused (e.g. Blank scene)
+    if (hasWaterOrDust) {
         if (waterPipe_ && !waterItems_.empty()) {
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, waterPipe_);
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, waterPipeLayout_, 0, 3, globalSets3, 0, nullptr);
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, waterPipeLayout_, 3, 1, &waterSet_, 0, nullptr);
-            vkCmdBindVertexBuffers(cmd, 0, 1, &vb, &vbOffset);
-            vkCmdBindIndexBuffer(cmd, ib, 0, VK_INDEX_TYPE_UINT32);
-            for (const auto& wi : waterItems_) {
-                const MeshAllocation* alloc = meshMgr_.getMeshAlloc(wi.meshIdx);
-                if (!alloc) continue;
-                gpu::WaterPushConstants wpc{wi.model, glm::vec2(1.0f / renderW_, 1.0f / renderH_), totalTime, settings.waterLevel, wi.entityId, 0u};
-                vkCmdPushConstants(cmd, waterPipeLayout_, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(wpc), &wpc);
-                vkCmdDrawIndexed(cmd, alloc->indexCount, 1, alloc->firstIndex, alloc->vertexOffset, 0);
+            ImageTransition litSrc{};
+            litSrc.image = hdrLit_.image; litSrc.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+            litSrc.oldLayout = VK_IMAGE_LAYOUT_GENERAL; litSrc.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+            litSrc.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT; litSrc.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+            litSrc.srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT; litSrc.dstAccess = VK_ACCESS_2_TRANSFER_READ_BIT;
+            rg::imageBarrier(cmd, litSrc);
+
+            ImageTransition refDst{};
+            refDst.image = waterRefract_.image; refDst.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+            refDst.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; refDst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            refDst.srcStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT; refDst.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+            refDst.srcAccess = 0; refDst.dstAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+            rg::imageBarrier(cmd, refDst);
+
+            VkImageCopy copy{};
+            copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            copy.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            copy.extent = {renderW_, renderH_, 1};
+            vkCmdCopyImage(cmd, hdrLit_.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           waterRefract_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+
+            ImageTransition refRead{};
+            refRead.image = waterRefract_.image; refRead.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+            refRead.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL; refRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            refRead.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT; refRead.dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+            refRead.srcAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT; refRead.dstAccess = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+            rg::imageBarrier(cmd, refRead);
+
+            ImageTransition litAtt{};
+            litAtt.image = hdrLit_.image; litAtt.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+            litAtt.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL; litAtt.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            litAtt.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT; litAtt.dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+            litAtt.srcAccess = VK_ACCESS_2_TRANSFER_READ_BIT; litAtt.dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+            rg::imageBarrier(cmd, litAtt);
+        } else {
+            ImageTransition litAtt{};
+            litAtt.image = hdrLit_.image; litAtt.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+            litAtt.oldLayout = VK_IMAGE_LAYOUT_GENERAL; litAtt.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            litAtt.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT; litAtt.dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+            litAtt.srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT; litAtt.dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+            rg::imageBarrier(cmd, litAtt);
+        }
+
+        // 9. Forward Water + Sunlit Dust Motes
+        {
+            GpuPassScope scope(ctx_, cmd, fIdx, "Water + Dust");
+            VkRenderingAttachmentInfo colorAtt{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+            colorAtt.imageView = hdrLit_.view;
+            colorAtt.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            colorAtt.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+            colorAtt.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+
+            VkRenderingAttachmentInfo depthAtt{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+            depthAtt.imageView = gbDepth_.view;
+            depthAtt.imageLayout = VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
+            depthAtt.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+            depthAtt.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
+
+            VkRenderingInfo ri{VK_STRUCTURE_TYPE_RENDERING_INFO};
+            ri.renderArea = {{0, 0}, {renderW_, renderH_}};
+            ri.layerCount = 1;
+            ri.colorAttachmentCount = 1;
+            ri.pColorAttachments = &colorAtt;
+            ri.pDepthAttachment = &depthAtt;
+            vkCmdBeginRendering(cmd, &ri);
+
+            VkViewport vp{0.0f, 0.0f, static_cast<float>(renderW_), static_cast<float>(renderH_), 0.0f, 1.0f};
+            VkRect2D sc{{0, 0}, {renderW_, renderH_}};
+            vkCmdSetViewport(cmd, 0, 1, &vp);
+            vkCmdSetScissor(cmd, 0, 1, &sc);
+
+            if (waterPipe_ && !waterItems_.empty()) {
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, waterPipe_);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, waterPipeLayout_, 0, 3, globalSets3, 0, nullptr);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, waterPipeLayout_, 3, 1, &waterSet_, 0, nullptr);
+                vkCmdBindVertexBuffers(cmd, 0, 1, &vb, &vbOffset);
+                vkCmdBindIndexBuffer(cmd, ib, 0, VK_INDEX_TYPE_UINT32);
+                for (const auto& wi : waterItems_) {
+                    const MeshAllocation* alloc = meshMgr_.getMeshAlloc(wi.meshIdx);
+                    if (!alloc) continue;
+                    gpu::WaterPushConstants wpc{wi.model, glm::vec2(1.0f / renderW_, 1.0f / renderH_), totalTime, settings.waterLevel, wi.entityId, 0u};
+                    vkCmdPushConstants(cmd, waterPipeLayout_, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(wpc), &wpc);
+                    vkCmdDrawIndexed(cmd, alloc->indexCount, 1, alloc->firstIndex, alloc->vertexOffset, 0);
+                }
             }
+            if (dustPipe_ && settings.dustEnabled) {
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, dustPipe_);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, dustPipeLayout_, 0, 3, globalSets3, 0, nullptr);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, dustPipeLayout_, 3, 1, &dustSet_, 0, nullptr);
+                gpu::DustPushConstants dpc{};
+                dpc.volumeCenter = glm::vec3(0.0f, 3.8f, -1.5f);
+                dpc.time = totalTime;
+                dpc.volumeHalfExtent = glm::vec3(15.0f, 4.5f, 15.0f);
+                dpc.particleSize = 0.075f;
+                dpc.particleCount = kDustParticleCount;
+                dpc.sunIntensity = settings.sunIntensity * std::max(dayVisibility, 0.0f);
+                vkCmdPushConstants(cmd, dustPipeLayout_, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(dpc), &dpc);
+                vkCmdDraw(cmd, 6, kDustParticleCount, 0, 0);
+            }
+            vkCmdEndRendering(cmd);
         }
-        if (dustPipe_ && settings.dustEnabled) {
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, dustPipe_);
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, dustPipeLayout_, 0, 3, globalSets3, 0, nullptr);
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, dustPipeLayout_, 3, 1, &dustSet_, 0, nullptr);
-            gpu::DustPushConstants dpc{};
-            dpc.volumeCenter = glm::vec3(0.0f, 3.8f, -1.5f);
-            dpc.time = totalTime;
-            dpc.volumeHalfExtent = glm::vec3(15.0f, 4.5f, 15.0f);
-            dpc.particleSize = 0.075f;
-            dpc.particleCount = kDustParticleCount;
-            dpc.sunIntensity = settings.sunIntensity * std::max(dayVisibility, 0.0f);
-            vkCmdPushConstants(cmd, dustPipeLayout_, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(dpc), &dpc);
-            vkCmdDraw(cmd, 6, kDustParticleCount, 0, 0);
-        }
-        vkCmdEndRendering(cmd);
     }
 
     // Copy hdrLit -> prevLit
     {
         ImageTransition litSrc{};
         litSrc.image = hdrLit_.image; litSrc.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
-        litSrc.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL; litSrc.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        litSrc.srcStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT; litSrc.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-        litSrc.srcAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT; litSrc.dstAccess = VK_ACCESS_2_TRANSFER_READ_BIT;
+        litSrc.oldLayout = hasWaterOrDust ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_GENERAL;
+        litSrc.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        litSrc.srcStage = hasWaterOrDust ? VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT : VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        litSrc.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        litSrc.srcAccess = hasWaterOrDust ? VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT : VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+        litSrc.dstAccess = VK_ACCESS_2_TRANSFER_READ_BIT;
         rg::imageBarrier(cmd, litSrc);
 
         ImageTransition prevDst{};
         prevDst.image = prevLit_.image; prevDst.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
         prevDst.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; prevDst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        prevDst.srcStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT; prevDst.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        prevDst.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT; prevDst.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
         prevDst.srcAccess = 0; prevDst.dstAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
         rg::imageBarrier(cmd, prevDst);
 
@@ -2469,7 +2704,7 @@ void Renderer::renderFrame(
         gpu::VolumetricPushConstants pc{};
         pc.invSize = glm::vec2(1.0f / halfW_, 1.0f / halfH_);
         pc.frameIndex = static_cast<uint32_t>(frameCounter_);
-        pc.steps = 32;
+        pc.steps = 18;
         pc.density = settings.fogEnabled ? settings.fogDensity : 0.0f;
         pc.heightFalloff = settings.fogHeightFalloff;
         pc.intensity = settings.fogEnabled ? settings.volumetricIntensity : 0.0f;

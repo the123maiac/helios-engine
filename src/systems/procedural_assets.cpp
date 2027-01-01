@@ -6,9 +6,11 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <string>
 #include <thread>
@@ -100,33 +102,34 @@ float tileableFbm(float u, float v, int basePeriod, int octaves, uint32_t seed) 
     return norm > 0.0f ? sum / norm : 0.0f;
 }
 
-// Seamless Worley (cellular F1 and F2-F1 edge distance)
+// Seamless Worley (squared-distance inner loop, single sqrt pair at exit)
 void tileableWorley(float u, float v, int cells, uint32_t seed, float& outF1, float& outEdge) {
     const float x = u * static_cast<float>(cells);
     const float y = v * static_cast<float>(cells);
     const int cx = static_cast<int>(std::floor(x));
     const int cy = static_cast<int>(std::floor(y));
-    float d1 = 10.0f;
-    float d2 = 10.0f;
+    float d1Sq = 100.0f;
+    float d2Sq = 100.0f;
     for (int dy = -1; dy <= 1; ++dy) {
+        const int ny = wrapMod(cy + dy, cells);
         for (int dx = -1; dx <= 1; ++dx) {
             const int nx = wrapMod(cx + dx, cells);
-            const int ny = wrapMod(cy + dy, cells);
             const float px = static_cast<float>(cx + dx) + 0.15f + 0.70f * hash2f(nx, ny, seed);
             const float py = static_cast<float>(cy + dy) + 0.15f + 0.70f * hash2f(nx, ny, seed + 53u);
             const float ddx = px - x;
             const float ddy = py - y;
-            const float d = std::sqrt(ddx * ddx + ddy * ddy);
-            if (d < d1) {
-                d2 = d1;
-                d1 = d;
-            } else if (d < d2) {
-                d2 = d;
+            const float dSq = ddx * ddx + ddy * ddy;
+            if (dSq < d1Sq) {
+                d2Sq = d1Sq;
+                d1Sq = dSq;
+            } else if (dSq < d2Sq) {
+                d2Sq = dSq;
             }
         }
     }
+    const float d1 = std::sqrt(d1Sq);
     outF1 = d1;
-    outEdge = d2 - d1;
+    outEdge = std::sqrt(d2Sq) - d1;
 }
 
 float valueNoise3D(const glm::vec3& p, uint32_t seed) {
@@ -303,8 +306,15 @@ void generateMarbleTextures(std::vector<TextureData>& out) {
             const float warp2 = tileableFbm(u + warp1 * 0.25f, v + warp1 * 0.18f, 6, 4, 787u);
             // Refined diagonal Pentelic / Carrara marble veining
             const float veinPhase = (u * 2.0f + v * 3.0f) * kTwoPi + warp2 * 8.2f;
-            const float veinMain = std::pow(1.0f - std::abs(std::sin(veinPhase * 0.5f)), 10.0f);
-            const float veinFine = std::pow(1.0f - std::abs(std::sin(veinPhase * 1.5f + 1.4f)), 16.0f);
+            const float vmBase = 1.0f - std::abs(std::sin(veinPhase * 0.5f));
+            const float vm2 = vmBase * vmBase;
+            const float vm4 = vm2 * vm2;
+            const float veinMain = vm4 * vm4 * vm2; // exact ^10
+            const float vfBase = 1.0f - std::abs(std::sin(veinPhase * 1.5f + 1.4f));
+            const float vf2 = vfBase * vfBase;
+            const float vf4 = vf2 * vf2;
+            const float vf8 = vf4 * vf4;
+            const float veinFine = vf8 * vf8; // exact ^16
             const float micro = tileableValueNoise(u, v, 128, 829u);
             const float warmCloud = tileableFbm(u, v, 3, 4, 863u);
 
@@ -643,15 +653,15 @@ void generateMediterraneanTerrainTextures(std::vector<TextureData>& out) {
             const float scrubMask = smoothstep(0.45f, 0.68f, scrubNoise) * (1.0f - rockMask * 0.70f);
             const float dryGrassMask = smoothstep(0.34f, 0.64f, macro) * (1.0f - rockMask * 0.5f);
 
-            const glm::vec3 ochreSoil(0.58f, 0.47f, 0.34f);
-            const glm::vec3 dryGrass(0.52f, 0.47f, 0.26f);
-            const glm::vec3 oliveScrub(0.20f, 0.29f, 0.14f);
-            const glm::vec3 paleLimestone(0.68f, 0.63f, 0.54f);
+            const glm::vec3 ochreSoil(0.52f, 0.41f, 0.28f);
+            const glm::vec3 dryGrass(0.40f, 0.43f, 0.20f);
+            const glm::vec3 oliveScrub(0.19f, 0.29f, 0.12f);
+            const glm::vec3 paleLimestone(0.69f, 0.63f, 0.52f);
 
-            glm::vec3 col = lerpv(ochreSoil, dryGrass, dryGrassMask * 0.65f);
-            col = lerpv(col, oliveScrub, scrubMask * 0.82f);
-            col = lerpv(col, paleLimestone, rockMask * 0.78f);
-            col *= 0.84f + 0.26f * grain + 0.08f * (scree - 0.5f);
+            glm::vec3 col = lerpv(ochreSoil, dryGrass, dryGrassMask * 0.72f);
+            col = lerpv(col, oliveScrub, scrubMask * 0.85f);
+            col = lerpv(col, paleLimestone, rockMask * 0.76f);
+            col *= 0.82f + 0.28f * grain + 0.08f * (scree - 0.5f);
 
             const float h = saturate(0.35f + 0.26f * macro + 0.24f * rockMask + 0.12f * grain + 0.07f * scree - 0.08f * scrubMask);
             const size_t pIdx = static_cast<size_t>(y) * W + x;
@@ -764,7 +774,9 @@ void generateFoliageTextures(std::vector<TextureData>& out) {
         for (uint32_t x = 0; x < W; ++x) {
             const float u = static_cast<float>(x) / static_cast<float>(W);
             const float leafMacro = tileableFbm(u, v, 6, 4, 6113u);
-            const float vein = std::pow(0.5f + 0.5f * std::sin((u * 12.0f + leafMacro * 2.4f) * kTwoPi), 4.0f);
+            const float vRaw = 0.5f + 0.5f * std::sin((u * 12.0f + leafMacro * 2.4f) * kTwoPi);
+            const float v2 = vRaw * vRaw;
+            const float vein = v2 * v2;
             const float micro = tileableValueNoise(u, v, 64, 6197u);
 
             // Gradient base-darker to tip-brighter for natural grass/canopy lighting
@@ -1690,20 +1702,41 @@ void addStaticBoxCollider(Registry& reg, EntityId id, const glm::vec3& halfExten
 void generateProceduralAssets(AssetLibrary& assets) {
     const auto t0 = std::chrono::steady_clock::now();
 
-    // 1. Procedural PBR Textures synthesized in parallel across CPU cores (< 0.6s total)
-    std::array<std::vector<TextureData>, 10> texBuckets;
+    // 1. Procedural PBR Textures generated on a bounded worker pool (heaviest 1024² sets scheduled first!)
+    std::array<std::vector<TextureData>, 16> texBuckets;
     {
+        const std::array<std::function<void()>, 16> jobs = {{
+            [&] { generateTravertineTextures(texBuckets[0]); },
+            [&] { generateMarbleTextures(texBuckets[1]); },
+            [&] { generateMossyStoneTextures(texBuckets[2]); },
+            [&] { generateAgedBronzeTextures(texBuckets[3]); },
+            [&] { generateCedarWoodTextures(texBuckets[4]); },
+            [&] { generatePoolMosaicTextures(texBuckets[5]); },
+            [&] { generateMediterraneanTerrainTextures(texBuckets[7]); },
+            [&] { generateCypressLeafCardTextures(texBuckets[12]); },
+            [&] { generateOliveLeafCardTextures(texBuckets[11]); },
+            [&] { generateGrassTuftCardTextures(texBuckets[13]); },
+            [&] { generateWildflowerCardTextures(texBuckets[14]); },
+            [&] { generateFernCardTextures(texBuckets[15]); },
+            [&] { generateBarkTextures(texBuckets[10]); },
+            [&] { generateEditorGridTextures(texBuckets[8]); },
+            [&] { generateFoliageTextures(texBuckets[9]); },
+            [&] { generateGlowingCoalsTextures(texBuckets[6]); },
+        }};
+        const unsigned int hw = std::max(2u, std::min(12u, std::thread::hardware_concurrency()));
+        const unsigned int workerCount = std::min<unsigned int>(hw, static_cast<unsigned int>(jobs.size()));
+        std::atomic<size_t> nextJob{0};
         std::vector<std::thread> workers;
-        workers.emplace_back([&] { generateTravertineTextures(texBuckets[0]); });
-        workers.emplace_back([&] { generateMarbleTextures(texBuckets[1]); });
-        workers.emplace_back([&] { generateMossyStoneTextures(texBuckets[2]); });
-        workers.emplace_back([&] { generateAgedBronzeTextures(texBuckets[3]); });
-        workers.emplace_back([&] { generateCedarWoodTextures(texBuckets[4]); });
-        workers.emplace_back([&] { generatePoolMosaicTextures(texBuckets[5]); });
-        workers.emplace_back([&] { generateGlowingCoalsTextures(texBuckets[6]); });
-        workers.emplace_back([&] { generateMediterraneanTerrainTextures(texBuckets[7]); });
-        workers.emplace_back([&] { generateEditorGridTextures(texBuckets[8]); });
-        workers.emplace_back([&] { generateFoliageTextures(texBuckets[9]); });
+        workers.reserve(workerCount);
+        for (unsigned int t = 0; t < workerCount; ++t) {
+            workers.emplace_back([&] {
+                for (;;) {
+                    const size_t idx = nextJob.fetch_add(1, std::memory_order_relaxed);
+                    if (idx >= jobs.size()) break;
+                    jobs[idx]();
+                }
+            });
+        }
         for (auto& w : workers) w.join();
     }
     for (auto& bucket : texBuckets) {
@@ -1896,60 +1929,47 @@ void generateProceduralAssets(AssetLibrary& assets) {
         m.ormTexture = "MossyStone_ORM";
         assets.addMaterial(std::move(m));
     }
-    // Helios 3.0 botanical foliage & lantern materials (automatically flagged kMatIsFoliage by MeshManager)
+    // Helios 3.0 Round 1 botanical bark, alpha-cutout leaf cards & lantern materials
     {
         MaterialDesc m;
-        m.name = "FoliageGrass";
-        m.baseColor = {0.48f, 0.68f, 0.28f, 1.0f};
-        m.roughness = 0.85f;
+        m.name = "MediterraneanBark";
+        m.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
+        m.roughness = 1.0f;
         m.metallic = 0.0f;
-        m.normalScale = 0.7f;
-        m.aoStrength = 0.85f;
-        m.doubleSided = true;
-        m.albedoTexture = "Foliage_Albedo";
-        m.normalTexture = "Foliage_Normal";
-        m.ormTexture = "Foliage_ORM";
+        m.normalScale = 1.15f;
+        m.aoStrength = 1.0f;
+        m.alphaCutout = false;
+        m.doubleSided = false;
+        m.albedoTexture = "Bark_Albedo";
+        m.normalTexture = "Bark_Normal";
+        m.ormTexture = "Bark_ORM";
         assets.addMaterial(std::move(m));
     }
-    {
+    auto addLeafCardMat = [&](const std::string& name, const std::string& texPrefix, const glm::vec4& tint, float nScale) {
         MaterialDesc m;
-        m.name = "WildflowerFoliage";
-        m.baseColor = {0.92f, 0.78f, 0.34f, 1.0f};
-        m.roughness = 0.78f;
+        m.name = name;
+        m.baseColor = tint;
+        m.roughness = 1.0f;
         m.metallic = 0.0f;
-        m.normalScale = 0.6f;
+        m.normalScale = nScale;
+        m.aoStrength = 1.0f;
+        m.alphaCutout = true;
+        m.alphaCutoff = 0.38f;
         m.doubleSided = true;
-        m.albedoTexture = "Foliage_Albedo";
-        m.normalTexture = "Foliage_Normal";
-        m.ormTexture = "Foliage_ORM";
+        m.albedoTexture = texPrefix + "_Albedo";
+        m.normalTexture = texPrefix + "_Normal";
+        m.ormTexture = texPrefix + "_ORM";
         assets.addMaterial(std::move(m));
-    }
-    {
-        MaterialDesc m;
-        m.name = "CypressFoliage";
-        m.baseColor = {0.22f, 0.36f, 0.17f, 1.0f};
-        m.roughness = 0.90f;
-        m.metallic = 0.0f;
-        m.normalScale = 0.9f;
-        m.doubleSided = true;
-        m.albedoTexture = "Foliage_Albedo";
-        m.normalTexture = "Foliage_Normal";
-        m.ormTexture = "Foliage_ORM";
-        assets.addMaterial(std::move(m));
-    }
-    {
-        MaterialDesc m;
-        m.name = "OliveFoliage";
-        m.baseColor = {0.40f, 0.49f, 0.30f, 1.0f};
-        m.roughness = 0.88f;
-        m.metallic = 0.0f;
-        m.normalScale = 0.85f;
-        m.doubleSided = true;
-        m.albedoTexture = "Foliage_Albedo";
-        m.normalTexture = "Foliage_Normal";
-        m.ormTexture = "Foliage_ORM";
-        assets.addMaterial(std::move(m));
-    }
+    };
+    addLeafCardMat("OliveLeafCard",     "OliveLeafCard",   {1.0f, 1.0f, 1.0f, 1.0f}, 0.95f);
+    addLeafCardMat("CypressLeafCard",   "CypressLeafCard", {1.0f, 1.0f, 1.0f, 1.0f}, 1.05f);
+    addLeafCardMat("GrassTuftCard",     "GrassTuftCard",   {1.0f, 1.0f, 1.0f, 1.0f}, 0.85f);
+    addLeafCardMat("WildflowerCard",    "WildflowerCard",  {1.0f, 1.0f, 1.0f, 1.0f}, 0.80f);
+    addLeafCardMat("FernCard",          "FernCard",        {1.0f, 1.0f, 1.0f, 1.0f}, 0.95f);
+    addLeafCardMat("FoliageGrass",      "GrassTuftCard",   {1.0f, 1.0f, 1.0f, 1.0f}, 0.85f);
+    addLeafCardMat("WildflowerFoliage", "WildflowerCard",  {1.0f, 1.0f, 1.0f, 1.0f}, 0.80f);
+    addLeafCardMat("CypressFoliage",    "CypressLeafCard", {1.0f, 1.0f, 1.0f, 1.0f}, 1.05f);
+    addLeafCardMat("OliveFoliage",      "OliveLeafCard",   {1.0f, 1.0f, 1.0f, 1.0f}, 0.95f);
     {
         MaterialDesc m;
         m.name = "LanternEmissive";
@@ -1995,12 +2015,18 @@ void generateProceduralAssets(AssetLibrary& assets) {
     assets.addMesh(createUVSphereMesh("Sphere", 0.5f, 32, 20, 1.0f));
     assets.addMesh(createDustMoteQuadMesh());
 
-    // Helios 3.0 botanical, lantern, and skeletal Sentinel Guardian assets
+    // Helios 3.0 Round 1 botanical, bark, lantern, stepping stone, and skeletal Sentinel assets
     assets.addMesh(createGrassTuftMesh());
     assets.addMesh(createWildflowerTuftMesh());
+    assets.addMesh(createFernClumpMesh());
+    assets.addMesh(createCypressTrunkMesh());
+    assets.addMesh(createCypressLeavesMesh());
     assets.addMesh(createCypressTreeMesh());
+    assets.addMesh(createOliveTrunkMesh());
+    assets.addMesh(createOliveLeavesMesh());
     assets.addMesh(createOliveTreeMesh());
     assets.addMesh(createShrubMesh());
+    assets.addMesh(createSteppingStoneMesh());
     assets.addMesh(createStoneLanternMesh());
     assets.addMesh(createLanternCoreMesh());
     {
@@ -2643,7 +2669,7 @@ void buildOpenWorldValleyScene(Registry& registry, AssetLibrary& assets, RenderS
         ra.clipName = "relic_hum"; ra.volume = 0.22f; ra.loop = true; ra.spatial = true; ra.playing = true;
     }
 
-    // 4. GPU-Instanced Wind-Swaying Foliage Layers
+    // 4. GPU-Instanced Wind-Swaying Botanical Foliage Layers (10,000+ meadow blades + split bark/leaf trees!)
     auto addFoliageLayer = [&](const std::string& nm, const std::string& mesh, const std::string& mat,
                                float density, uint32_t maxInst, float radius, float minS, float maxS,
                                float wind, uint32_t seed, bool alignSlope, bool castShad) {
@@ -2663,11 +2689,57 @@ void buildOpenWorldValleyScene(Registry& registry, AssetLibrary& assets, RenderS
         fc.castShadows = castShad;
         scatterFoliage(fc, registry);
     };
-    addFoliageLayer("ValleyGrass",       "GrassTuft",          "FoliageGrass",      2.6f, 4096, 44.0f, 0.72f, 1.48f, 0.48f, 1337u, true,  false);
-    addFoliageLayer("ValleyWildflowers", "WildflowerTuft",     "WildflowerFoliage", 0.9f, 1200, 34.0f, 0.78f, 1.25f, 0.42f, 2027u, true,  false);
-    addFoliageLayer("ValleyShrubs",      "MediterraneanShrub", "OliveFoliage",      0.85f, 260, 40.0f, 0.70f, 1.25f, 0.24f, 3037u, true,  true);
-    addFoliageLayer("ValleyCypresses",   "CypressTree",        "CypressFoliage",    1.3f,  110, 52.0f, 0.85f, 1.32f, 0.16f, 4049u, false, true);
-    addFoliageLayer("ValleyOlives",      "OliveTree",          "OliveFoliage",      0.9f,   80, 46.0f, 0.80f, 1.22f, 0.20f, 5059u, false, true);
+    addFoliageLayer("ValleyGrass",         "GrassTuft",          "GrassTuftCard",     4.8f, 9500, 46.0f, 0.72f, 1.48f, 0.44f, 1337u, true,  false);
+    addFoliageLayer("ValleyWildflowers",   "WildflowerTuft",     "WildflowerCard",    1.4f, 1800, 36.0f, 0.78f, 1.28f, 0.40f, 2027u, true,  false);
+    addFoliageLayer("ValleyFerns",         "FernClump",          "FernCard",          1.0f,  580, 32.0f, 0.74f, 1.32f, 0.28f, 2609u, true,  false);
+    addFoliageLayer("ValleyShrubs",        "MediterraneanShrub", "OliveLeafCard",     1.0f,  260, 42.0f, 0.72f, 1.24f, 0.20f, 3037u, true,  true);
+    // Split trunks (MediterraneanBark, rigid) and feathery alpha-cutout crowns (leaf cards, swaying + dappled shadows)
+    // Identical seed/density/radius/scale guarantees sub-millimeter trunk-to-crown alignment!
+    addFoliageLayer("ValleyCypressTrunks", "CypressTreeTrunk",   "MediterraneanBark", 1.35f, 115, 52.0f, 0.85f, 1.32f, 0.02f, 4049u, false, true);
+    addFoliageLayer("ValleyCypressLeaves", "CypressTreeLeaves",  "CypressLeafCard",   1.35f, 115, 52.0f, 0.85f, 1.32f, 0.14f, 4049u, false, true);
+    addFoliageLayer("ValleyOliveTrunks",   "OliveTreeTrunk",     "MediterraneanBark", 0.95f,  85, 46.0f, 0.80f, 1.22f, 0.02f, 5059u, false, true);
+    addFoliageLayer("ValleyOliveLeaves",   "OliveTreeLeaves",    "OliveLeafCard",     0.95f,  85, 46.0f, 0.80f, 1.22f, 0.20f, 5059u, false, true);
+
+    // Handcrafted lush fern clusters tucked cleanly around the marble pool curb corners
+    {
+        const EntityId poolFerns = registry.createEntity("PoolEdgeFerns");
+        registry.add<TransformComponent>(poolFerns);
+        auto& fc = registry.add<FoliageComponent>(poolFerns);
+        fc.meshName = "FernClump";
+        fc.materialName = "FernCard";
+        fc.windStrength = 0.24f;
+        fc.castShadows = false;
+        fc.dirty = false;
+        const glm::vec3 fernSpots[] = {
+            {-5.92f, 0.0f, -1.75f}, {-5.98f, 0.0f,  0.40f}, {-5.92f, 0.0f,  3.50f},
+            {-5.96f, 0.0f,  6.70f}, {-5.88f, 0.0f,  9.35f}, { 5.92f, 0.0f, -1.75f},
+            { 5.98f, 0.0f,  0.60f}, { 5.95f, 0.0f,  3.75f}, { 5.95f, 0.0f,  6.65f},
+            { 5.88f, 0.0f,  9.35f}, {-3.35f, 0.0f,  9.95f}, { 3.35f, 0.0f,  9.95f},
+        };
+        for (size_t i = 0; i < sizeof(fernSpots) / sizeof(fernSpots[0]); ++i) {
+            const float s = 0.56f + 0.16f * float(i % 3);
+            const float yaw = float(i) * 1.17f;
+            glm::mat4 mat = glm::translate(glm::mat4(1.0f), fernSpots[i])
+                          * glm::rotate(glm::mat4(1.0f), yaw, glm::vec3(0, 1, 0))
+                          * glm::scale(glm::mat4(1.0f), glm::vec3(s));
+            fc.instances.push_back(mat);
+        }
+        ++fc.gpuVersion;
+    }
+
+    // Weathered travertine stepping stones guiding the viewer from the south avenue to the reflective pool
+    const EntityId pathRoot = registry.createEntity("SteppingStonePath");
+    registry.add<TransformComponent>(pathRoot);
+    for (int i = 0; i < 10; ++i) {
+        const float pz = 9.75f + static_cast<float>(i) * 1.68f;
+        const float px = std::sin(static_cast<float>(i) * 0.65f) * 0.42f;
+        const float py = sampleTerrainHeight(valleyTerrain, glm::vec3(0.0f), px, pz) - 0.01f;
+        const float yawDeg = std::sin(static_cast<float>(i) * 1.3f) * 9.0f;
+        const float sc = 0.92f + 0.14f * float(i % 2);
+        const EntityId st = spawnMesh(registry, assets, "SteppingStone_" + std::to_string(i + 1),
+                                      "SteppingStone", "TravertineFlagstone", {px, py, pz}, {0.0f, yawDeg, 0.0f}, {sc, 1.0f, sc}, false);
+        registry.setParent(st, pathRoot);
+    }
 
     // 5. 32 Warm Glowing Stone Lanterns (Clustered Many-Light 3D Froxel Showcase!)
     const EntityId lanternRoot = registry.createEntity("LanternNetwork");
@@ -2709,14 +2781,10 @@ void buildOpenWorldValleyScene(Registry& registry, AssetLibrary& assets, RenderS
     }
 
     // 6. Animated 13-Bone Skeletal Sentinel Guardian patrolling beside East Pool Plaza
+    //    Reuses SentinelGuardian mesh/clips already registered in AssetLibrary (zero duplicate build/log!).
     {
-        MeshData sentinelMesh;
-        SkeletonComponent skel;
-        std::vector<AnimationClip> clips;
-        buildSentinelRig(sentinelMesh, skel, clips);
-
         const EntityId npc = spawnMesh(registry, assets, "SentinelGuardian", "SentinelGuardian", "AgedBronze", {8.6f, 0.0f, 5.0f});
-        registry.add<SkeletonComponent>(npc, std::move(skel));
+        registry.add<SkeletonComponent>(npc, buildSentinelSkeleton());
         auto& anim = registry.add<AnimatorComponent>(npc);
         anim.clipName = "Walk";
         anim.playing = true;

@@ -259,9 +259,17 @@ def atomic_write_json(path: Path, data: Any) -> None:
     atomic_write_text(path, json.dumps(data, indent=2) + "\n")
 
 
+def _reject_json_constant(token: str) -> Any:
+    raise ValueError(f"Non-standard JSON constant '{token}' is not allowed")
+
+
+def _strict_json_loads(text: str) -> Any:
+    return json.loads(text, parse_constant=_reject_json_constant)
+
+
 def read_json_file(path: Path) -> Any:
     with path.open("r", encoding="utf-8-sig") as f:
-        return json.load(f)
+        return json.load(f, parse_constant=_reject_json_constant)
 
 
 def resolve_engine_path(raw: str | Path, default_dir: Path | None = None) -> Path:
@@ -297,11 +305,19 @@ def folder_size_bytes(path: Path | None) -> int:
     return total
 
 
+def _finite_float(value: Any, label: str) -> float:
+    """float() that rejects NaN/Infinity (invalid JSON for the C++ loader)."""
+    out = float(value)
+    if not math.isfinite(out):
+        raise ValueError(f"{label} must be a finite number, got '{value}'")
+    return out
+
+
 def parse_vec(raw: str, expected_len: int) -> list[float]:
     parts = [s.strip() for s in raw.replace(";", ",").split(",") if s.strip() != ""]
     if len(parts) != expected_len:
         raise ValueError(f"Expected {expected_len} comma-separated numbers, got '{raw}'")
-    return [float(x) for x in parts]
+    return [_finite_float(x, "Vector component") for x in parts]
 
 
 def euler_deg_to_quat_wxyz(deg: list[float]) -> list[float]:
@@ -329,13 +345,13 @@ def parse_typed_value(raw: str, key: str | None = None) -> Any:
                 return False
             raise ValueError(f"Expected boolean for '{key}', got '{raw}'")
         if typ is int:
-            return int(float(raw))
+            return int(_finite_float(raw, key))
         if typ is float:
-            return float(raw)
+            return _finite_float(raw, key)
         if typ is list:
             stripped = raw.strip()
             if stripped.startswith("["):
-                return [float(v) for v in json.loads(stripped)]
+                return [_finite_float(v, key) for v in _strict_json_loads(stripped)]
             return parse_vec(stripped, 3)
     low = raw.strip().lower()
     if low == "true":
@@ -345,10 +361,12 @@ def parse_typed_value(raw: str, key: str | None = None) -> Any:
     if low == "null":
         return None
     if raw.strip().startswith(("[", "{")):
-        return json.loads(raw)
+        return _strict_json_loads(raw)
     try:
-        return int(raw) if "." not in raw and "e" not in low else float(raw)
-    except ValueError:
+        return int(raw) if "." not in raw and "e" not in low else _finite_float(raw, key or "value")
+    except ValueError as exc:
+        if low in ("nan", "+nan", "-nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"):
+            raise ValueError(f"{key or 'value'} must be a finite number, got '{raw}'") from exc
         return raw
 
 
@@ -555,8 +573,11 @@ def read_live_state(ipc_dir: Path | None = None, stale_sec: float = 5.0) -> dict
         state = read_json_file(state_file)
     except Exception as exc:
         return {"running": False, "ipcDir": str(d), "reason": f"Failed reading state.json: {exc}"}
+    if not isinstance(state, dict):
+        return {"running": False, "ipcDir": str(d), "reason": "state.json root must be a JSON object"}
     age = time.time() - state_file.stat().st_mtime
-    pid = int(state.get("pid", 0) or 0)
+    raw_pid = state.get("pid", 0)
+    pid = int(raw_pid) if isinstance(raw_pid, int) and not isinstance(raw_pid, bool) else 0
     explicit_running = state.get("running")
     if explicit_running is False:
         return {
@@ -672,7 +693,7 @@ def send_live_command(
                             resp["screenshotExists"] = shot.exists() and shot.stat().st_size > 0
                             resp["screenshotBytes"] = shot.stat().st_size if shot.exists() else 0
                         return resp
-            except (json.JSONDecodeError, OSError):
+            except (json.JSONDecodeError, OSError, UnicodeDecodeError, ValueError):
                 pass
         time.sleep(0.05)
 
@@ -933,6 +954,8 @@ def op_validate(
     scene: str | None = None,
     demo: bool = False,
     valley: bool = False,
+    voxel: bool = False,
+    world_config: str | None = None,
     frames: int = 20,
     skip_shaders: bool = False,
     skip_vulkan: bool = False,
@@ -954,6 +977,8 @@ def op_validate(
                 scene=scene,
                 demo=demo,
                 valley=valley,
+                voxel=voxel,
+                world_config=world_config,
                 frames=frames,
                 res="1280x720",
                 validation=True,
@@ -1164,13 +1189,159 @@ def op_scene_create(
     return {"ok": True, "path": str(out_path), "template": template, "entityCount": len(doc.get("entities", []))}
 
 
+# ---------------------------------------------------------------------------
+# Offline structural scene validation (no compiled binary / GPU required).
+# Mirrors docs/scene.schema.json + the invariants scene.cpp relies on, so
+# agents and CI on any OS can catch broken scenes before launching Windows.
+# Unknown keys are warnings (forward compatibility), never errors.
+# ---------------------------------------------------------------------------
+_NONNEG_SETTINGS = {
+    "sunIntensity", "fogDensity", "fogHeightFalloff", "volumetricIntensity",
+    "gtaoStrength", "ssgiStrength", "ssrStrength", "bloomIntensity", "windSpeed",
+}
+_ENUM_COMPONENTS = {"light": (0, 2), "rigidBody": (0, 2), "collider": (0, 3)}
+
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _check_vec(errors: list[str], label: str, v: Any, length: int, positive: bool = False) -> None:
+    if not isinstance(v, list) or len(v) != length or not all(_is_number(x) for x in v):
+        errors.append(f"{label} must be {length} finite numbers")
+    elif positive and any(x <= 0 for x in v):
+        errors.append(f"{label} components must be > 0")
+
+
+def validate_scene_doc(doc: Any) -> dict[str, Any]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(doc, dict):
+        return {"valid": False, "errors": ["Scene root must be a JSON object"], "warnings": [], "entityCount": 0}
+    if doc.get("version", 1) != 1:
+        errors.append(f"version must be 1, got {doc.get('version')!r}")
+    settings = doc.get("renderSettings", {})
+    if not isinstance(settings, dict):
+        errors.append("renderSettings must be an object")
+        settings = {}
+    for key, value in settings.items():
+        typ = RENDER_SETTINGS_KEYS.get(key)
+        if typ is None:
+            warnings.append(f"renderSettings.{key} is not a known setting (ignored by older builds)")
+        elif typ is bool:
+            if not isinstance(value, bool):
+                errors.append(f"renderSettings.{key} must be a boolean")
+        elif typ is list:
+            _check_vec(errors, f"renderSettings.{key}", value, 3)
+        elif not _is_number(value):
+            errors.append(f"renderSettings.{key} must be a finite number")
+        elif key == "timeOfDay" and not 0 <= value <= 24:
+            errors.append("renderSettings.timeOfDay must be within [0, 24]")
+        elif key == "renderScale" and not 0.5 <= value <= 1.0:
+            errors.append("renderSettings.renderScale must be within [0.5, 1.0]")
+        elif key == "targetFps" and value <= 0:
+            errors.append("renderSettings.targetFps must be > 0")
+        elif key in _NONNEG_SETTINGS and value < 0:
+            errors.append(f"renderSettings.{key} must be >= 0")
+        elif key == "tonemapMode" and value not in (0, 1):
+            errors.append("renderSettings.tonemapMode must be 0 (AgX) or 1 (ACES)")
+        elif key == "upscalerMode" and value not in (0, 1, 2):
+            errors.append("renderSettings.upscalerMode must be 0, 1, or 2")
+        elif key == "qualityPreset" and value not in (0, 1, 2, 3):
+            errors.append("renderSettings.qualityPreset must be 0..3")
+
+    entities = doc.get("entities")
+    if not isinstance(entities, list):
+        errors.append("entities must be an array")
+        entities = []
+    ids: dict[int, int] = {}
+    names: dict[str, int] = {}
+    parents: dict[int, int] = {}
+    for i, ent in enumerate(entities):
+        where = f"entities[{i}]"
+        if not isinstance(ent, dict):
+            errors.append(f"{where} must be an object")
+            continue
+        eid = ent.get("id")
+        if not isinstance(eid, int) or isinstance(eid, bool) or eid < 1:
+            errors.append(f"{where}.id must be a positive integer")
+            eid = None
+        elif eid in ids:
+            errors.append(f"duplicate entity id {eid} (entities[{ids[eid]}] and {where})")
+        else:
+            ids[eid] = i
+        name = ent.get("name")
+        if not isinstance(name, str) or not name.strip():
+            errors.append(f"{where}.name must be a non-empty string")
+        elif name in names:
+            warnings.append(f"duplicate entity name '{name}' (name lookup finds entities[{names[name]}] first)")
+        else:
+            names[name] = i
+        parent = ent.get("parent")
+        if parent is not None:
+            if not isinstance(parent, int) or isinstance(parent, bool) or parent < 1:
+                errors.append(f"{where}.parent must be a positive integer entity id")
+            elif eid is not None:
+                if parent == eid:
+                    errors.append(f"{where} ('{name}') is its own parent")
+                parents[eid] = parent
+        transform = ent.get("transform", {})
+        if not isinstance(transform, dict):
+            errors.append(f"{where}.transform must be an object")
+        else:
+            if "position" in transform:
+                _check_vec(errors, f"{where}.transform.position", transform["position"], 3)
+            if "rotationDeg" in transform:
+                _check_vec(errors, f"{where}.transform.rotationDeg", transform["rotationDeg"], 3)
+            if "scale" in transform:
+                _check_vec(errors, f"{where}.transform.scale", transform["scale"], 3, positive=True)
+            if "rotationQuat" in transform:
+                q = transform["rotationQuat"]
+                _check_vec(errors, f"{where}.transform.rotationQuat", q, 4)
+                if isinstance(q, list) and len(q) == 4 and all(_is_number(x) for x in q):
+                    norm = math.sqrt(sum(x * x for x in q))
+                    if norm == 0:
+                        errors.append(f"{where}.transform.rotationQuat must not be zero")
+                    elif abs(norm - 1.0) > 0.01:
+                        warnings.append(f"{where}.transform.rotationQuat is not unit length (|q|={norm:.3f})")
+        for comp, (lo, hi) in _ENUM_COMPONENTS.items():
+            body = ent.get(comp)
+            if isinstance(body, dict) and "type" in body and body["type"] not in range(lo, hi + 1):
+                errors.append(f"{where}.{comp}.type must be within [{lo}, {hi}]")
+        script = ent.get("script")
+        if isinstance(script, dict) and "scriptPath" in script and not isinstance(script["scriptPath"], str):
+            errors.append(f"{where}.script.scriptPath must be a string")
+    for eid, parent in parents.items():
+        if parent not in ids:
+            errors.append(f"entity {eid} references missing parent id {parent}")
+    for start in parents:  # cycle detection over parent chains
+        seen, cur = set(), start
+        while cur in parents and cur not in seen:
+            seen.add(cur)
+            cur = parents[cur]
+        if cur in seen:
+            errors.append(f"parent cycle detected involving entity {cur}")
+            break
+    return {"valid": not errors, "errors": errors, "warnings": warnings, "entityCount": len(entities)}
+
+
+
 def op_scene_validate(path_str: str, config: str = "Release") -> dict[str, Any]:
     exe = exe_path(config)
     p = resolve_engine_path(path_str, SCENES_DIR)
-    if not exe.exists():
-        return {"ok": False, "error": f"Executable not found: {exe}"}
     if not p.exists():
         return {"ok": False, "error": f"Scene file not found: {p}"}
+    try:
+        structural = validate_scene_doc(read_json_file(p))
+    except Exception as exc:
+        return {"ok": False, "path": str(p), "mode": "offline",
+                "validation": {"valid": False, "errors": [f"unparseable JSON: {exc}"], "warnings": [], "entityCount": 0}}
+    if not exe.exists():
+        # No Windows binary (e.g. Linux/macOS agent or CI): the structural
+        # check still catches broken ids/parents/transforms/settings.
+        return {"ok": structural["valid"], "path": str(p), "mode": "offline",
+                "note": f"Executable not found ({exe}); structural validation only, asset names not verified",
+                "validation": structural}
     with tempfile.NamedTemporaryFile(prefix="helios_val_", suffix=".json", delete=False) as tf:
         rep_path = Path(tf.name)
     try:
@@ -1186,11 +1357,38 @@ def op_scene_validate(path_str: str, config: str = "Release") -> dict[str, Any]:
                 parsed = json.loads(res.stdout.strip())
             except Exception:
                 parsed = None
+        if parsed is not None and isinstance(parsed, dict):
+            def _merge_unique(a: list[Any], b: list[Any]) -> list[Any]:
+                out: list[Any] = []
+                for item in list(a) + list(b):
+                    if item not in out:
+                        out.append(item)
+                return out
+
+            merged = dict(parsed)
+            merged["errors"] = _merge_unique(structural.get("errors", []), parsed.get("errors", []))
+            merged["warnings"] = _merge_unique(structural.get("warnings", []), parsed.get("warnings", []))
+            merged_valid = bool(parsed.get("valid", res.returncode == 0)) and bool(structural["valid"]) and len(merged["errors"]) == 0
+            merged["valid"] = merged_valid
+            merged["ok"] = merged_valid
+            validation_out: Any = merged
+            ok_out = (res.returncode == 0) and merged_valid
+        else:
+            validation_out = {
+                "valid": False,
+                "errors": list(structural.get("errors", [])) + ([res.stderr.strip()] if res.stderr.strip() else []),
+                "warnings": list(structural.get("warnings", [])),
+                "stdout": res.stdout[-2000:],
+                "stderr": res.stderr[-2000:],
+            }
+            ok_out = False
         return {
-            "ok": res.returncode == 0,
+            "ok": ok_out,
             "exitCode": res.returncode,
             "path": str(p),
-            "validation": parsed if parsed is not None else {"stdout": res.stdout[-2000:], "stderr": res.stderr[-2000:]},
+            "mode": "engine",
+            "structural": structural,
+            "validation": validation_out,
         }
     finally:
         try:
@@ -1730,6 +1928,241 @@ TERRAIN_PRESETS: dict[str, dict[str, Any]] = {
     "peaks": {"resolution": 128, "worldSize": 240.0, "maxHeight": 46.0, "uvTiling": 30.0},
     "plateau": {"resolution": 128, "worldSize": 180.0, "maxHeight": 12.0, "uvTiling": 22.0},
 }
+
+
+DEFAULT_OPEN_WORLD_CONFIG = ASSETS_DIR / "world" / "default_open_world.json"
+
+
+def validate_open_world_config(doc: Any) -> list[str]:
+    """Mirror of helios::openworld::validateWorldConfig for JSON configs."""
+    errors: list[str] = []
+    if not isinstance(doc, dict):
+        return ["open-world config must be a JSON object"]
+
+    def section(name: str) -> dict[str, Any]:
+        value = doc.get(name, {})
+        if not isinstance(value, dict):
+            errors.append(f"'{name}' must be an object")
+            return {}
+        return value
+
+    def num(sec: dict[str, Any], key: str, default: float) -> float:
+        value = sec.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            errors.append(f"'{key}' must be a finite number")
+            return float(default)
+        return float(value)
+
+    chunk = section("chunk")
+    streaming = section("streaming")
+    generation = section("generation")
+    rendering = section("rendering")
+    width, depth, height = num(chunk, "width", 16), num(chunk, "depth", 16), num(chunk, "height", 64)
+    if not 4 <= width <= 64:
+        errors.append("chunk.width must be 4..64")
+    if not 4 <= depth <= 64:
+        errors.append("chunk.depth must be 4..64")
+    if not 16 <= height <= 512:
+        errors.append("chunk.height must be 16..512")
+    if num(chunk, "blockSizeMeters", 1.0) <= 0:
+        errors.append("chunk.blockSizeMeters must be > 0")
+
+    render = num(streaming, "renderDistanceChunks", 8)
+    simulate = num(streaming, "simulationDistanceChunks", 4)
+    if not 1 <= render <= 64:
+        errors.append("streaming.renderDistanceChunks must be 1..64")
+    if not 0 <= simulate <= render:
+        errors.append("streaming.simulationDistanceChunks must be 0..renderDistanceChunks")
+    rings = streaming.get("lodRings", [])
+    if not isinstance(rings, list) or not rings:
+        errors.append("streaming.lodRings must be a non-empty list")
+        rings = []
+    prev_dist, prev_lod = -1.0, -1.0
+    for i, ring in enumerate(rings):
+        if not isinstance(ring, dict):
+            errors.append(f"streaming.lodRings[{i}] must be an object")
+            continue
+        dist = num(ring, "maxDistanceChunks", 0)
+        lod = num(ring, "lod", 0)
+        stride = num(ring, "meshStride", 1)
+        if dist <= prev_dist:
+            errors.append("streaming.lodRings must increase in maxDistanceChunks")
+        if lod <= prev_lod:
+            errors.append("streaming.lodRings lod values must increase")
+        if stride < 1 or int(stride) & (int(stride) - 1):
+            errors.append(f"streaming.lodRings[{i}].meshStride must be a power of two")
+        prev_dist, prev_lod = dist, lod
+
+    if num(streaming, "lodHysteresisChunks", 0.5) < 0:
+        errors.append("streaming.lodHysteresisChunks must be >= 0")
+    if rendering.get("meshing", "greedy") not in ("greedy", "naive"):
+        errors.append("rendering.meshing must be 'greedy' or 'naive'")
+    for key in ("ambientOcclusion", "faceShading", "separateTransparentPass",
+                "cullBottomFaces", "treatUnloadedAsAir", "frustumCulling"):
+        if key in rendering and not isinstance(rendering[key], bool):
+            errors.append(f"rendering.{key} must be a boolean")
+    if not 0 <= num(rendering, "aoStrength", 0.65) <= 1:
+        errors.append("rendering.aoStrength must be 0..1")
+    for key, default in (("topShade", 1.0), ("bottomShade", 0.55),
+                         ("xShade", 0.8), ("zShade", 0.68)):
+        if not 0 <= num(rendering, key, default) <= 2:
+            errors.append(f"rendering.{key} must be 0..2")
+    if not 0 <= num(rendering, "uvPadding", 0.02) <= 0.25:
+        errors.append("rendering.uvPadding must be 0..0.25")
+    if num(rendering, "maxCachedChunkMeshes", 512) < 0:
+        errors.append("rendering.maxCachedChunkMeshes must be >= 0")
+
+    sea = num(generation, "seaLevel", 22)
+    if not 0 <= sea < height:
+        errors.append("generation.seaLevel outside chunk height")
+    if not 0 <= num(generation, "baseHeight", 28) <= height:
+        errors.append("generation.baseHeight outside chunk height")
+    if num(generation, "terrainFrequency", 0.012) <= 0:
+        errors.append("generation.terrainFrequency must be > 0")
+    if not 1 <= num(generation, "terrainOctaves", 4) <= 8:
+        errors.append("generation.terrainOctaves must be 1..8")
+    if not 0 <= num(generation, "oreDensity", 0.012) <= 1:
+        errors.append("generation.oreDensity must be 0..1")
+
+    blocks = doc.get("blocks", [])
+    block_names: set[str] = set()
+    block_ids: set[int] = set()
+    if not isinstance(blocks, list) or not blocks:
+        errors.append("'blocks' must be a non-empty list")
+        blocks = []
+    for block in blocks:
+        if not isinstance(block, dict) or not block.get("name"):
+            errors.append("every block needs a name")
+            continue
+        if block["name"] in block_names:
+            errors.append(f"duplicate block name '{block['name']}'")
+        block_names.add(str(block["name"]))
+        bid = block.get("id")
+        if isinstance(bid, bool) or not isinstance(bid, int) or not 0 <= bid <= 65535:
+            errors.append(f"block '{block['name']}' id must be an integer 0..65535")
+        elif bid in block_ids:
+            errors.append(f"duplicate block id {bid}")
+        else:
+            block_ids.add(bid)
+        if block.get("renderPass", "auto") not in ("auto", "opaque", "transparent", "liquid"):
+            errors.append(f"block '{block['name']}' renderPass must be auto/opaque/transparent/liquid")
+        if not 0 <= num(block, "lightEmission", 0) <= 15:
+            errors.append(f"block '{block['name']}' lightEmission must be 0..15")
+    if 0 not in block_ids:
+        errors.append("blocks must include air (id 0)")
+
+    gen_blocks = generation.get("blocks", {})
+    if isinstance(gen_blocks, dict):
+        for role, name in gen_blocks.items():
+            if name not in block_names:
+                errors.append(f"generation.blocks.{role} references unknown block '{name}'")
+
+    biomes = doc.get("biomes", [])
+    if not isinstance(biomes, list) or not biomes:
+        errors.append("'biomes' must be a non-empty list")
+        biomes = []
+    for biome in biomes:
+        if not isinstance(biome, dict) or not biome.get("id"):
+            errors.append("every biome needs an id")
+            continue
+        for axis in ("temperature", "moisture", "elevation"):
+            rng = biome.get(axis, [0, 1])
+            if (not isinstance(rng, list) or len(rng) != 2
+                    or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in rng)
+                    or rng[0] > rng[1]):
+                errors.append(f"biome '{biome['id']}' {axis} must be [min, max] with min <= max")
+        for key in ("surfaceBlock", "subsurfaceBlock", "underwaterBlock"):
+            if biome.get(key) not in block_names:
+                errors.append(f"biome '{biome['id']}' {key} references unknown block '{biome.get(key)}'")
+        if not 0 <= num(biome, "treeDensity", 0) <= 1:
+            errors.append(f"biome '{biome['id']}' treeDensity must be 0..1")
+    return errors
+
+
+def op_world_voxel(config_path: str | None = None, center_chunk: list[float] | None = None) -> dict[str, Any]:
+    """Validate a customizable open-world config and preview its streaming plan."""
+    path = resolve_engine_path(config_path) if config_path else DEFAULT_OPEN_WORLD_CONFIG
+    if not path.exists():
+        return {"ok": False, "error": f"Open-world config not found: {path}"}
+    doc = read_json_file(path)
+    errors = validate_open_world_config(doc)
+    if errors:
+        return {"ok": False, "path": str(path), "errors": errors}
+
+    chunk, streaming = doc.get("chunk", {}), doc.get("streaming", {})
+    rendering_doc = doc.get("rendering", {})
+    width = int(chunk.get("width", 16))
+    depth = int(chunk.get("depth", 16))
+    height = int(chunk.get("height", 64))
+    render = int(streaming.get("renderDistanceChunks", 8))
+    simulate = int(streaming.get("simulationDistanceChunks", 4))
+    rings = streaming.get("lodRings", [])
+    center = center_chunk or [0, 0]
+
+    desired = simulated = 0
+    lod_counts: dict[str, int] = {}
+    nearest: list[dict[str, Any]] = []
+    for dz in range(-render, render + 1):
+        for dx in range(-render, render + 1):
+            dist = math.hypot(dx, dz)
+            if dist > render:
+                continue
+            desired += 1
+            ring = next((r for r in rings if dist <= r.get("maxDistanceChunks", 0)), rings[-1])
+            lod_counts[str(ring.get("lod", 0))] = lod_counts.get(str(ring.get("lod", 0)), 0) + 1
+            if ring.get("simulate", False) and dist <= simulate:
+                simulated += 1
+            nearest.append({
+                "coord": [int(center[0]) + dx, int(center[1]) + dz],
+                "distanceChunks": round(dist, 3),
+                "lod": ring.get("lod", 0),
+                "meshStride": ring.get("meshStride", 1),
+                "generateFeatures": bool(ring.get("generateFeatures", False)),
+                "simulate": bool(ring.get("simulate", False)) and dist <= simulate,
+            })
+    nearest.sort(key=lambda r: (r["distanceChunks"], r["coord"]))
+    voxels_per_chunk = width * depth * height
+    return {
+        "ok": True,
+        "path": str(path),
+        "name": doc.get("name", "Open World"),
+        "seed": doc.get("seed", 1337),
+        "chunk": {"width": width, "depth": depth, "height": height,
+                  "blockSizeMeters": chunk.get("blockSizeMeters", 1.0),
+                  "voxelsPerChunk": voxels_per_chunk,
+                  "blockBytesPerChunk": voxels_per_chunk * 2},
+        "streaming": {
+            "renderDistanceChunks": render,
+            "simulationDistanceChunks": simulate,
+            "desiredChunkCount": desired,
+            "simulatedChunkCount": simulated,
+            "lodChunkCounts": lod_counts,
+            "estimatedBlockMemoryMB": round(desired * voxels_per_chunk * 2 / (1024 * 1024), 2),
+            "maxChunksLoadedPerFrame": streaming.get("maxChunksLoadedPerFrame", 4),
+            "framesToFillRenderDistance": (
+                math.ceil(desired / streaming["maxChunksLoadedPerFrame"])
+                if streaming.get("maxChunksLoadedPerFrame") else 1
+            ),
+            "nearestChunks": nearest[:8],
+        },
+        "rendering": {
+            "meshing": rendering_doc.get("meshing", "greedy"),
+            "ambientOcclusion": rendering_doc.get("ambientOcclusion", True),
+            "aoStrength": rendering_doc.get("aoStrength", 0.65),
+            "faceShading": rendering_doc.get("faceShading", True),
+            "separateTransparentPass": rendering_doc.get("separateTransparentPass", True),
+            "cullBottomFaces": rendering_doc.get("cullBottomFaces", True),
+            "treatUnloadedAsAir": rendering_doc.get("treatUnloadedAsAir", True),
+            "uvPadding": rendering_doc.get("uvPadding", 0.02),
+            "maxCachedChunkMeshes": rendering_doc.get("maxCachedChunkMeshes", 512),
+            "frustumCulling": rendering_doc.get("frustumCulling", True),
+            "lodHysteresisChunks": streaming.get("lodHysteresisChunks", 0.5),
+        },
+        "blockCount": len(doc.get("blocks", [])),
+        "blocks": [b.get("name") for b in doc.get("blocks", [])],
+        "biomeCount": len(doc.get("biomes", [])),
+        "biomes": [b.get("id") for b in doc.get("biomes", [])],
+    }
 
 
 def op_world_terrain(
@@ -2354,6 +2787,8 @@ def op_export_game(
     height: int = 900,
     fullscreen: bool = False,
     vsync: bool = False,
+    voxel: bool = False,
+    world_config: str | None = None,
     skip_build: bool = False,
 ) -> dict[str, Any]:
     ps1 = SCRIPTS_PS_DIR / "export_game.ps1"
@@ -2374,6 +2809,10 @@ def op_export_game(
         cmd.append("-Fullscreen")
     if vsync:
         cmd.append("-Vsync")
+    if voxel:
+        cmd.append("-Voxel")
+    if world_config:
+        cmd.extend(["-WorldConfig", world_config])
     if skip_build:
         cmd.append("-SkipBuild")
 
@@ -2408,6 +2847,8 @@ def op_capture(
     scene: str | None = None,
     demo: bool = False,
     valley: bool = False,
+    voxel: bool = False,
+    world_config: str | None = None,
     screenshot: str | None = None,
     frames: int = 90,
     res: str = "1920x1080",
@@ -2436,10 +2877,14 @@ def op_capture(
     cmd = [str(exe), "--frames", str(frames), "--res", res, "--json-report", str(rep_path)]
     if scene:
         cmd.extend(["--scene", str(resolve_engine_path(scene, SCENES_DIR))])
+    elif voxel:
+        cmd.append("--voxel")
     elif valley:
         cmd.append("--valley")
     elif demo:
         cmd.append("--demo")
+    if world_config:
+        cmd.extend(["--world-config", str(resolve_engine_path(world_config, ASSETS_DIR / "world"))])
     if screenshot:
         shot_path = resolve_engine_path(screenshot)
         shot_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2492,6 +2937,8 @@ def op_launch_editor(
     scene: str | None = None,
     demo: bool = False,
     valley: bool = False,
+    voxel: bool = False,
+    world_config: str | None = None,
     res: str = "1600x900",
     ipc_dir: str | None = None,
     wait_sec: float = 15.0,
@@ -2511,10 +2958,14 @@ def op_launch_editor(
     cmd = [str(exe), "--res", res, "--agent-ipc", str(ipc_path)]
     if scene:
         cmd.extend(["--scene", str(resolve_engine_path(scene, SCENES_DIR))])
+    elif voxel:
+        cmd.append("--voxel")
     elif valley:
         cmd.append("--valley")
     elif demo:
         cmd.append("--demo")
+    if world_config:
+        cmd.extend(["--world-config", str(resolve_engine_path(world_config, ASSETS_DIR / "world"))])
 
     creationflags = 0
     if os.name == "nt":
@@ -2542,7 +2993,7 @@ def op_launch_editor(
                     st = read_json_file(state_file)
                     if isinstance(st, dict) and st.get("running", True) is not False:
                         return {"ok": True, "pid": proc.pid, "ipcDir": str(ipc_path), "state": st}
-            except (json.JSONDecodeError, OSError):
+            except (json.JSONDecodeError, OSError, UnicodeDecodeError, ValueError):
                 pass
         time.sleep(0.1)
 
@@ -2580,6 +3031,8 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--scene", default=None)
     pv.add_argument("--demo", action="store_true")
     pv.add_argument("--valley", action="store_true")
+    pv.add_argument("--voxel", action="store_true")
+    pv.add_argument("--world-config", default=None)
     pv.add_argument("--frames", type=int, default=20)
     pv.add_argument("--skip-shaders", action="store_true")
     pv.add_argument("--skip-vulkan", action="store_true")
@@ -2694,6 +3147,8 @@ def build_parser() -> argparse.ArgumentParser:
     pcap.add_argument("--scene", default=None)
     pcap.add_argument("--demo", action="store_true")
     pcap.add_argument("--valley", action="store_true")
+    pcap.add_argument("--voxel", action="store_true")
+    pcap.add_argument("--world-config", default=None)
     pcap.add_argument("--screenshot", default=None)
     pcap.add_argument("--frames", type=int, default=90)
     pcap.add_argument("--res", default="1920x1080")
@@ -2711,6 +3166,8 @@ def build_parser() -> argparse.ArgumentParser:
     pln.add_argument("--scene", default=None)
     pln.add_argument("--demo", action="store_true")
     pln.add_argument("--valley", action="store_true")
+    pln.add_argument("--voxel", action="store_true")
+    pln.add_argument("--world-config", default=None)
     pln.add_argument("--res", default="1600x900")
     pln.add_argument("--ipc-dir", default=None)
     pln.add_argument("--wait-sec", type=float, default=15.0)
@@ -2790,8 +3247,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_lsh.add_argument("--radius", type=float, default=0.35)
 
     # world builder (v3.0)
-    pw = sub.add_parser("world", help="AI world-building generators (terrain, foliage, architecture)")
+    pw = sub.add_parser("world", help="AI world-building generators (terrain, foliage, architecture, voxel open world)")
     w_sub = pw.add_subparsers(dest="world_cmd", required=True)
+
+    pwv = w_sub.add_parser("voxel", help="Validate/preview a customizable open-world voxel config")
+    pwv.add_argument("--world-config", default=None, help="World config JSON (default assets/world/default_open_world.json)")
+    pwv.add_argument("--center-chunk", default=None, help="Center chunk as x,z for the streaming preview")
 
     pwt = w_sub.add_parser("terrain")
     pwt.add_argument("--scene", default=None)
@@ -2884,13 +3345,15 @@ def build_parser() -> argparse.ArgumentParser:
     pex.add_argument("--height", type=int, default=900)
     pex.add_argument("--fullscreen", action="store_true")
     pex.add_argument("--vsync", action="store_true")
+    pex.add_argument("--voxel", action="store_true")
+    pex.add_argument("--world-config", default=None)
     pex.add_argument("--skip-build", action="store_true")
 
     return p
 
 
 def _json_opt(raw: str | None) -> Any:
-    return json.loads(raw) if raw is not None else None
+    return _strict_json_loads(raw) if raw is not None else None
 
 
 def dispatch(args: argparse.Namespace) -> dict[str, Any]:
@@ -2913,6 +3376,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             scene=args.scene,
             demo=args.demo,
             valley=args.valley,
+            voxel=args.voxel,
+            world_config=args.world_config,
             frames=args.frames,
             skip_shaders=args.skip_shaders,
             skip_vulkan=args.skip_vulkan,
@@ -2982,7 +3447,7 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         if sc == "set-settings":
             updates: dict[str, Any] = {}
             if args.settings_json:
-                updates.update(json.loads(args.settings_json))
+                updates.update(_strict_json_loads(args.settings_json))
             if args.key is not None:
                 if args.value is None:
                     raise ValueError("--value is required when using --key")
@@ -3011,6 +3476,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             scene=args.scene,
             demo=args.demo,
             valley=args.valley,
+            voxel=args.voxel,
+            world_config=args.world_config,
             screenshot=args.screenshot,
             frames=args.frames,
             res=args.res,
@@ -3030,6 +3497,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             scene=args.scene,
             demo=args.demo,
             valley=args.valley,
+            voxel=args.voxel,
+            world_config=args.world_config,
             res=args.res,
             ipc_dir=args.ipc_dir,
             wait_sec=args.wait_sec,
@@ -3037,6 +3506,11 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
 
     if cmd == "world":
         wc = args.world_cmd
+        if wc == "voxel":
+            return op_world_voxel(
+                config_path=args.world_config,
+                center_chunk=parse_vec(args.center_chunk, 2) if args.center_chunk else None,
+            )
         if wc == "terrain":
             return op_world_terrain(
                 scene_path=args.scene,
@@ -3130,6 +3604,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             height=args.height,
             fullscreen=args.fullscreen,
             vsync=args.vsync,
+            voxel=args.voxel,
+            world_config=args.world_config,
             skip_build=args.skip_build,
         )
 
@@ -3149,7 +3625,9 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             if raw.startswith("@"):
                 payload = read_json_file(Path(raw[1:]))
             else:
-                payload = json.loads(raw)
+                payload = _strict_json_loads(raw)
+            if not isinstance(payload, dict):
+                raise ValueError("live exec payload must be a JSON object")
             return send_live_command(ipc_path, payload, timeout=t)
         if lc == "spawn":
             payload: dict[str, Any] = {
@@ -3167,13 +3645,13 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             if args.parent is not None:
                 payload["parent"] = int(args.parent) if args.parent.isdigit() else args.parent
             if args.light_json:
-                payload["light"] = json.loads(args.light_json)
+                payload["light"] = _strict_json_loads(args.light_json)
             if args.rb_json:
-                payload["rigidBody"] = json.loads(args.rb_json)
+                payload["rigidBody"] = _strict_json_loads(args.rb_json)
             if args.collider_json:
-                payload["collider"] = json.loads(args.collider_json)
+                payload["collider"] = _strict_json_loads(args.collider_json)
             if args.audio_json:
-                payload["audioSource"] = json.loads(args.audio_json)
+                payload["audioSource"] = _strict_json_loads(args.audio_json)
             if args.script:
                 payload["script"] = {"scriptPath": args.script, "enabled": True}
             return send_live_command(ipc_path, payload, timeout=t)
@@ -3196,7 +3674,7 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             if args.visible is not None:
                 payload["visible"] = parse_bool_str(args.visible)
             if args.patch_json:
-                payload.update(json.loads(args.patch_json))
+                payload.update(_strict_json_loads(args.patch_json))
             return send_live_command(ipc_path, payload, timeout=t)
         if lc == "delete":
             payload = {"cmd": "delete_entity"}
@@ -3217,7 +3695,7 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         if lc == "setting":
             payload = {"cmd": "set_setting"}
             if args.settings_json:
-                payload["settings"] = json.loads(args.settings_json)
+                payload["settings"] = _strict_json_loads(args.settings_json)
             if args.key is not None:
                 if args.value is None:
                     raise ValueError("--value required with --key")

@@ -85,6 +85,7 @@ constexpr uint32_t kMatHasOrmMap          = 1u << 4;
 constexpr uint32_t kMatHasEmissiveMap     = 1u << 5;
 constexpr uint32_t kMatIsGrid             = 1u << 6; // procedural anti-aliased studio grid (EditorGrid)
 constexpr uint32_t kMatIsFoliage          = 1u << 7; // wind sway + backlit SSS translucency
+constexpr uint32_t kMatIsVoxelAtlas       = 1u << 8; // 16x16 voxel PBR atlas + baked AO/tint in tangent.rgb + tile in tangent.w
 
 // Light types (GpuLight.positionType.w)
 constexpr uint32_t kLightDirectional      = 0;

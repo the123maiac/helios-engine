@@ -163,6 +163,7 @@ int l_setEntityPos(lua_State* L) {
     const float x = static_cast<float>(luaL_checknumber(L, 2));
     const float y = static_cast<float>(luaL_checknumber(L, 3));
     const float z = static_cast<float>(luaL_checknumber(L, 4));
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return 0;
     if (ctx && ctx->registry && ctx->registry->isAlive(id)) {
         if (auto* t = ctx->registry->tryGet<TransformComponent>(id)) {
             t->position = glm::vec3(x, y, z);
@@ -194,10 +195,14 @@ int l_setEntityRot(lua_State* L) {
     const float rx = static_cast<float>(luaL_checknumber(L, 2));
     const float ry = static_cast<float>(luaL_checknumber(L, 3));
     const float rz = static_cast<float>(luaL_checknumber(L, 4));
+    if (!std::isfinite(rx) || !std::isfinite(ry) || !std::isfinite(rz)) return 0;
     if (ctx && ctx->registry && ctx->registry->isAlive(id)) {
         if (auto* t = ctx->registry->tryGet<TransformComponent>(id)) {
-            t->rotation = glm::normalize(glm::quat(glm::vec3(rx, ry, rz)));
-            t->dirty = true;
+            const glm::quat q(glm::vec3(rx, ry, rz));
+            if (glm::dot(q, q) > 1e-8f) {
+                t->rotation = glm::normalize(q);
+                t->dirty = true;
+            }
         }
     }
     return 0;
@@ -224,9 +229,13 @@ int l_setEntityScale(lua_State* L) {
     const float sx = static_cast<float>(luaL_checknumber(L, 2));
     const float sy = static_cast<float>(luaL_checknumber(L, 3));
     const float sz = static_cast<float>(luaL_checknumber(L, 4));
+    if (!std::isfinite(sx) || !std::isfinite(sy) || !std::isfinite(sz)) return 0;
     if (ctx && ctx->registry && ctx->registry->isAlive(id)) {
         if (auto* t = ctx->registry->tryGet<TransformComponent>(id)) {
-            t->scale = glm::vec3(sx, sy, sz);
+            t->scale = glm::vec3(
+                std::max(1e-4f, std::abs(sx)),
+                std::max(1e-4f, std::abs(sy)),
+                std::max(1e-4f, std::abs(sz)));
             t->dirty = true;
         }
     }
@@ -1157,7 +1166,10 @@ void ScriptingSystem::onCallFinished(const PendingCall& call) {
         case CallKind::Timer:
             if (phase_ == FramePhase::Timers && timerIndex_ < dueTimers_.size()) {
                 auto& tm = dueTimers_[timerIndex_];
-                if (tm.thread && tm.funcRef >= 0) lua_unref(tm.thread, tm.funcRef);
+                auto instItAfter = instances_.find(tm.entity);
+                if (instItAfter != instances_.end() && instItAfter->second.thread == tm.thread && tm.thread && tm.funcRef >= 0) {
+                    lua_unref(tm.thread, tm.funcRef);
+                }
                 ++timerIndex_;
             }
             break;
@@ -1478,8 +1490,7 @@ void ScriptingSystem::update(
         const DebugAction action = requestedAction_;
         if (action == DebugAction::None) {
             clearContext();
-            return;
-        }
+            return;        }
         requestedAction_ = DebugAction::None;
         lua_State* T = debugThread_;
         if (T && pendingCall_.active) {
@@ -1519,13 +1530,17 @@ void ScriptingSystem::update(
 
                     if (entityStep_ == 0) {
                         auto& inst = instances_[entity];
-                        bool needsLoad = ((inst.thread == nullptr && !inst.failed) || inst.scriptPath != sc->scriptPath);
+                        const bool pathChanged = (inst.scriptPath != sc->scriptPath);
+                        bool needsLoad = pathChanged || (!inst.failed && inst.thread == nullptr);
                         if (!needsLoad && frameCheckHotReload_ && !inst.resolvedPath.empty()) {
                             std::error_code ec;
-                            const auto wt = std::filesystem::last_write_time(inst.resolvedPath, ec);
-                            if (!ec && wt != inst.lastWriteTime) {
-                                HELIOS_INFO("Luau", "Hot-reloading script '{}' for entity {}.", sc->scriptPath, entity);
-                                needsLoad = true;
+                            const bool exists = std::filesystem::exists(inst.resolvedPath, ec);
+                            if (exists && !ec) {
+                                const auto wt = std::filesystem::last_write_time(inst.resolvedPath, ec);
+                                if (!ec && wt != inst.lastWriteTime) {
+                                    HELIOS_INFO("Luau", "Hot-reloading script '{}' for entity {}.", sc->scriptPath, entity);
+                                    needsLoad = true;
+                                }
                             }
                         }
                         if (needsLoad) {
@@ -1669,7 +1684,15 @@ void ScriptingSystem::update(
             case FramePhase::Timers: {
                 while (timerIndex_ < dueTimers_.size()) {
                     const PendingTimer tm = dueTimers_[timerIndex_];
-                    if (tm.thread && tm.funcRef >= 0 && registry.isAlive(tm.entity)) {
+                    // Re-verify the owning instance still exists and holds the same lua_State* thread
+                    // (guards against UAF if an earlier callback destroyed the entity or triggered reloadAll).
+                    auto instIt = instances_.find(tm.entity);
+                    const bool threadAlive = (instIt != instances_.end() && instIt->second.thread == tm.thread && tm.thread != nullptr);
+                    if (!threadAlive || tm.funcRef < 0) {
+                        ++timerIndex_;
+                        continue;
+                    }
+                    if (registry.isAlive(tm.entity)) {
                         ctx_.currentEntity = tm.entity;
                         lua_getref(tm.thread, tm.funcRef);
                         if (lua_isfunction(tm.thread, -1)) {
@@ -1682,7 +1705,11 @@ void ScriptingSystem::update(
                         }
                         lua_pop(tm.thread, 1);
                     }
-                    if (tm.thread && tm.funcRef >= 0) lua_unref(tm.thread, tm.funcRef);
+                    // Re-check threadAlive before lua_unref in case the callback itself called reloadAll/destroyEntity
+                    auto instItAfter = instances_.find(tm.entity);
+                    if (instItAfter != instances_.end() && instItAfter->second.thread == tm.thread && tm.thread) {
+                        lua_unref(tm.thread, tm.funcRef);
+                    }
                     ++timerIndex_;
                 }
                 dueTimers_.clear();

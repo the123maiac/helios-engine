@@ -23,6 +23,8 @@ struct LaunchOptions {
     bool startPlay = false;
     bool startDemo = false;
     bool startValley = false;
+    bool startVoxel = false;
+    std::string worldConfigPath{"assets/world/default_open_world.json"};
     bool runtimeMode = false;
     bool showEditorUI = true;
     bool hasTimeOfDay = false;
@@ -66,6 +68,8 @@ private:
     void loadDefaultOrRequestedScene();
     void newEmptyScene();
     void loadValleyScene();
+    bool loadVoxelWorld(const std::string& configPath, bool hasSeed = false, uint32_t seed = 1337u, bool hasDist = false, int renderDist = 6);
+    void pushVoxelHud(const CameraState& cam);
     void enterPlayMode();
     void exitPlayMode();
     void resetScene();
@@ -101,6 +105,7 @@ private:
     std::unique_ptr<IPhysicsSystem> physics_;
     std::unique_ptr<IAudioSystem> audio_;
     std::unique_ptr<IScriptingSystem> scripting_;
+    std::unique_ptr<IVoxelWorldRuntime> voxelWorld_;
     std::unique_ptr<IEditorUI> editorUI_;
     AgentBridge agentBridge_{};
     UndoStack undoStack_{};

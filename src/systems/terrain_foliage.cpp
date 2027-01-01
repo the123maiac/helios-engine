@@ -241,45 +241,79 @@ struct CardCanvas {
         (void)xMin; (void)xMax; (void)yMin; (void)yMax;
     }
 
-    // Dilates leaf/blade RGB outward into alpha==0 pixels so mipmaps & bilinear filter never show dark fringes!
+    // Fast BFS frontier RGB dilation into alpha==0 pixels (prevents dark mip/bilinear fringes)
     void dilateRGB(int passes = 8) {
-        std::vector<uint8_t> valid(size_t(W) * H, 0);
-        for (size_t i = 0; i < valid.size(); ++i) valid[i] = (a[i] > 0.12f) ? 1 : 0;
+        const size_t total = size_t(W) * H;
+        std::vector<uint8_t> valid(total, 0);
+        std::vector<uint8_t> queued(total, 0);
+        std::vector<uint32_t> frontier;
+        frontier.reserve(total / 8);
 
-        std::vector<float> nr = r, ng = g, nb = b, nh = h, nrg = rough;
-        std::vector<uint8_t> nvalid = valid;
-        for (int pass = 0; pass < passes; ++pass) {
-            bool any = false;
-            for (int y = 0; y < int(H); ++y) {
-                for (int x = 0; x < int(W); ++x) {
-                    const size_t idx = size_t(y) * W + size_t(x);
-                    if (valid[idx]) continue;
-                    float sr = 0, sg = 0, sb = 0, sh = 0, srg = 0, cnt = 0;
-                    for (int dy = -1; dy <= 1; ++dy) {
-                        const int ny = y + dy;
-                        if (ny < 0 || ny >= int(H)) continue;
-                        for (int dx = -1; dx <= 1; ++dx) {
-                            const int nx = x + dx;
-                            if (nx < 0 || nx >= int(W)) continue;
-                            const size_t nIdx = size_t(ny) * W + size_t(nx);
-                            if (valid[nIdx]) {
-                                sr += r[nIdx]; sg += g[nIdx]; sb += b[nIdx];
-                                sh += h[nIdx]; srg += rough[nIdx];
-                                cnt += 1.0f;
-                            }
+        for (int y = 0; y < int(H); ++y) {
+            for (int x = 0; x < int(W); ++x) {
+                const size_t idx = size_t(y) * W + size_t(x);
+                if (a[idx] > 0.12f) valid[idx] = 1;
+            }
+        }
+        // Seed frontier strictly with empty pixels bordering at least one valid pixel
+        for (int y = 0; y < int(H); ++y) {
+            for (int x = 0; x < int(W); ++x) {
+                const size_t idx = size_t(y) * W + size_t(x);
+                if (valid[idx]) continue;
+                bool touches = false;
+                for (int dy = -1; dy <= 1 && !touches; ++dy) {
+                    const int ny = y + dy;
+                    if (ny < 0 || ny >= int(H)) continue;
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int nx = x + dx;
+                        if (nx >= 0 && nx < int(W) && valid[size_t(ny) * W + size_t(nx)]) {
+                            touches = true;
+                            break;
                         }
                     }
-                    if (cnt > 0.0f) {
-                        nr[idx] = sr / cnt; ng[idx] = sg / cnt; nb[idx] = sb / cnt;
-                        nh[idx] = sh / cnt; nrg[idx] = srg / cnt;
-                        nvalid[idx] = 1;
-                        any = true;
-                    }
+                }
+                if (touches) {
+                    frontier.push_back(uint32_t(idx));
+                    queued[idx] = 1;
                 }
             }
-            r.swap(nr); g.swap(ng); b.swap(nb); h.swap(nh); rough.swap(nrg);
-            valid.swap(nvalid);
-            if (!any) break;
+        }
+
+        std::vector<uint32_t> nextFrontier;
+        nextFrontier.reserve(frontier.size());
+        std::vector<uint32_t> written;
+        for (int pass = 0; pass < passes && !frontier.empty(); ++pass) {
+            written.clear();
+            nextFrontier.clear();
+            for (uint32_t uIdx : frontier) {
+                const int x = int(uIdx % W);
+                const int y = int(uIdx / W);
+                float sr = 0, sg = 0, sb = 0, sh = 0, srg = 0, cnt = 0;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    const int ny = y + dy;
+                    if (ny < 0 || ny >= int(H)) continue;
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int nx = x + dx;
+                        if (nx < 0 || nx >= int(W)) continue;
+                        const size_t nIdx = size_t(ny) * W + size_t(nx);
+                        if (valid[nIdx]) {
+                            sr += r[nIdx]; sg += g[nIdx]; sb += b[nIdx];
+                            sh += h[nIdx]; srg += rough[nIdx];
+                            cnt += 1.0f;
+                        } else if (!queued[nIdx]) {
+                            queued[nIdx] = 1;
+                            nextFrontier.push_back(uint32_t(nIdx));
+                        }
+                    }
+                }
+                if (cnt > 0.0f) {
+                    r[uIdx] = sr / cnt; g[uIdx] = sg / cnt; b[uIdx] = sb / cnt;
+                    h[uIdx] = sh / cnt; rough[uIdx] = srg / cnt;
+                    written.push_back(uIdx);
+                }
+            }
+            for (uint32_t uIdx : written) valid[uIdx] = 1;
+            frontier.swap(nextFrontier);
         }
     }
 
@@ -432,8 +466,8 @@ void appendBranchTube(
     for (size_t i = 0; i + 1 < pts.size(); ++i) {
         for (int ix = 0; ix < radialSegs; ++ix) {
             const uint32_t i0 = base + uint32_t(i) * stride + uint32_t(ix);
-            m.indices.push_back(i0); m.indices.push_back(i0 + stride); m.indices.push_back(i0 + stride + 1);
-            m.indices.push_back(i0); m.indices.push_back(i0 + stride + 1); m.indices.push_back(i0 + 1);
+            m.indices.push_back(i0); m.indices.push_back(i0 + 1); m.indices.push_back(i0 + stride + 1);
+            m.indices.push_back(i0); m.indices.push_back(i0 + stride + 1); m.indices.push_back(i0 + stride);
         }
     }
 }
@@ -651,10 +685,11 @@ void scatterFoliage(FoliageComponent& foliage, const Registry& registry) {
             const float dist = std::sqrt(wx * wx + wz * wz);
             if (dist > foliage.radius) continue;
 
-            const bool inPool = (wx > -5.15f && wx < 5.15f && wz > -1.85f && wz < 9.15f);
+            const bool inPool = (wx > -5.55f && wx < 5.55f && wz > -2.25f && wz < 9.55f);
             const bool inSanctuary = (wx > -8.6f && wx < 8.6f && wz > -13.5f && wz < -1.8f);
             const bool inSouthPath = (std::abs(wx) < 2.15f && wz >= 8.5f && wz < 26.0f);
-            if (inPool || inSanctuary || inSouthPath) continue;
+            const bool inCrateStack = (!isTree && wx > -8.55f && wx < -6.65f && wz > 2.65f && wz < 6.15f);
+            if (inPool || inSanctuary || inSouthPath || inCrateStack) continue;
 
             if (isTree) {
                 if (dist < 12.8f) continue;
@@ -669,13 +704,13 @@ void scatterFoliage(FoliageComponent& foliage, const Registry& registry) {
                 normal = sampleTerrainNormal(*terrain, terrainOrigin, wx, wz);
             }
             if (wy < -0.04f) continue;
-            if (isTree && normal.y < 0.84f) continue;
-            if (!isTree && normal.y < 0.68f) continue;
-
-            // Natural patchy clustering (denser around trees & pool rim, airy open clearings)
-            const float clump = fbm2D(wx * 0.085f, wz * 0.085f, 3, foliage.seed + 911u);
-            if (!isTree && hash01(s + 53u) > smoothstep(0.14f, 0.62f, clump)) continue;
-            if (isTree && hash01(s + 53u) > 0.72f) continue;
+            if (isTree) {
+                if (normal.y < 0.84f || hash01(s + 53u) > 0.72f) continue;
+            } else {
+                if (normal.y < 0.68f) continue;
+                const float clump = fbm2D(wx * 0.085f, wz * 0.085f, 3, foliage.seed + 911u);
+                if (hash01(s + 53u) > smoothstep(0.14f, 0.62f, clump)) continue;
+            }
 
             const float uniformS = lerpf(foliage.minScale, foliage.maxScale, hash01(s + 71u));
             const float yaw = hash01(s + 97u) * kTwoPi;
@@ -866,10 +901,10 @@ void generateGrassTuftCardTextures(std::vector<TextureData>& out) {
         const float midX = startX + lean * 0.38f;
         const float tipX = std::clamp(startX + lean, 16.0f, 496.0f);
         const float baseW = lerpf(4.8f, 8.8f, hash01(s + 47u));
-        const bool dryOat = (hash01(s + 71u) > 0.74f);
-        const glm::vec3 rootC(0.14f, 0.20f, 0.07f);
-        const glm::vec3 midC  = dryOat ? glm::vec3(0.42f, 0.44f, 0.18f) : glm::vec3(0.26f, 0.42f, 0.13f);
-        const glm::vec3 tipC  = dryOat ? glm::vec3(0.70f, 0.60f, 0.26f) : glm::vec3(0.48f, 0.58f, 0.21f);
+        const bool dryOat = (hash01(s + 71u) > 0.70f);
+        const glm::vec3 rootC(0.15f, 0.21f, 0.07f);
+        const glm::vec3 midC  = dryOat ? glm::vec3(0.45f, 0.46f, 0.19f) : glm::vec3(0.28f, 0.44f, 0.14f);
+        const glm::vec3 tipC  = dryOat ? glm::vec3(0.75f, 0.64f, 0.27f) : glm::vec3(0.52f, 0.62f, 0.22f);
         c.drawCurvedBlade({startX, 2.0f}, {midX, h * 0.56f}, {tipX, h}, baseW, rootC, midC, tipC, 0.56f);
     }
     c.emitTextures("GrassTuftCard", 2.0f, out, true);
@@ -1008,30 +1043,34 @@ MeshData createCypressTrunkMesh() {
 MeshData createCypressLeavesMesh() {
     MeshData m;
     m.name = "CypressTreeLeaves";
-    // 52 overlapping spirally angled feathery cypress sprig cards in an organic flame silhouette!
-    const glm::vec3 crownCenter(0.0f, 4.0f, 0.0f);
-    constexpr int count = 52;
+    // 56 overlapping tightly-tucked feathery sprig cards in a classic slender flame-tip Tuscan cypress!
+    const glm::vec3 crownCenter(0.0f, 3.6f, 0.0f);
+    constexpr int count = 56;
     for (int i = 0; i < count; ++i) {
         const uint32_t s = pcgHash(401u + uint32_t(i * 59));
         const float t = float(i) / float(count - 1);
-        const float y = lerpf(0.95f, 7.15f, t);
-        // Classic slender Tuscan/Greek flame profile: swells around t=0.22, tapers organically to tip
-        const float env = std::pow(std::sin(saturate(t * 0.90f + 0.10f) * kPi), 0.72f) * (1.0f - 0.34f * t);
-        const float ang = float(i) * 2.3999632f + hash01(s) * 0.25f; // Golden angle spiral
-        const float rBase = lerpf(0.06f, 0.42f, env) * lerpf(0.75f, 1.15f, hash01(s + 13u));
+        const float y = lerpf(0.95f, 6.85f, t);
+        // Classic slender flame silhouette: full around t=0.18..0.40, sharply tapering above t=0.50
+        const float belly = smoothstep(0.0f, 0.24f, t);
+        const float spire = std::pow(std::max(0.0f, 1.0f - t), 1.32f);
+        const float env = saturate(belly * spire * 1.95f);
+        const float topTaper = lerpf(1.0f, 0.36f, smoothstep(0.52f, 1.0f, t));
+        const float ang = float(i) * 2.3999632f + hash01(s) * 0.22f;
+        const float rBase = lerpf(0.03f, 0.34f, env) * lerpf(0.78f, 1.12f, hash01(s + 13u));
         const glm::vec3 basePos(std::cos(ang) * rBase, y, -std::sin(ang) * rBase);
 
-        const float pitch = lerpf(0.62f, 1.28f, t) + lerpf(-0.14f, 0.14f, hash01(s + 29u));
+        // Steeply upward-hugging sprig pitch (55 deg lower -> 85 deg upper spire) prevents brush/vase flare
+        const float pitch = lerpf(0.96f, 1.48f, t) + lerpf(-0.08f, 0.08f, hash01(s + 29u));
         const glm::vec3 dir(std::cos(ang) * std::cos(pitch), std::sin(pitch), -std::sin(ang) * std::cos(pitch));
-        const float w = lerpf(0.62f, 1.38f, env) * lerpf(0.85f, 1.18f, hash01(s + 43u));
-        const float len = lerpf(0.95f, 2.05f, env) * lerpf(0.86f, 1.16f, hash01(s + 61u));
-        appendFoliageCard(m, basePos, dir, {0, 1, 0}, w, len, 0.12f, 0.18f, crownCenter);
+        const float w = lerpf(0.42f, 1.08f, env) * topTaper * lerpf(0.88f, 1.14f, hash01(s + 43u));
+        const float len = lerpf(0.72f, 1.62f, env) * lerpf(0.88f, 1.12f, hash01(s + 61u));
+        appendFoliageCard(m, basePos, dir, {0, 1, 0}, w, len, 0.05f, 0.20f, crownCenter);
     }
-    // Delicate central flame apex crossed fronds
+    // Slender pointed flame-tip apex fronds
     for (int a = 0; a < 3; ++a) {
         const float yaw = float(a) * (kTwoPi / 3.0f);
-        appendFoliageCard(m, {0.0f, 6.45f, 0.0f}, {std::cos(yaw) * 0.12f, 0.99f, std::sin(yaw) * 0.12f},
-                          {std::sin(yaw), 0.0f, -std::cos(yaw)}, 0.72f, 1.55f, 0.05f, 0.16f, crownCenter);
+        appendFoliageCard(m, {0.0f, 6.55f, 0.0f}, {std::cos(yaw) * 0.05f, 0.998f, std::sin(yaw) * 0.05f},
+                          {std::sin(yaw), 0.0f, -std::cos(yaw)}, 0.36f, 1.38f, 0.02f, 0.14f, crownCenter);
     }
     computeMeshTangentsAndBounds(m);
     return m;

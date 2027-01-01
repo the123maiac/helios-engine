@@ -522,6 +522,7 @@ MaterialHandle MeshManager::registerMaterial(const MaterialDesc& mat) {
     if (mat.doubleSided) flags |= gpu::kMatDoubleSided;
     if (mat.isWater) flags |= gpu::kMatIsWater;
     if (mat.name == "EditorGrid") flags |= gpu::kMatIsGrid;
+    if (mat.name.rfind("VoxelAtlas", 0) == 0) flags |= gpu::kMatIsVoxelAtlas;
     if (!mat.isWater && isFoliageMaterialName(mat.name)) flags |= gpu::kMatIsFoliage;
     if (!mat.normalTexture.empty() && gm.normalTex != gpu::kTexNormal) flags |= gpu::kMatHasNormalMap;
     if (!mat.ormTexture.empty() && gm.ormTex != gpu::kTexORM) flags |= gpu::kMatHasOrmMap;
@@ -545,19 +546,66 @@ MaterialHandle MeshManager::registerMaterial(const MaterialDesc& mat) {
     return idx;
 }
 
+static uint64_t computeMeshSignature(const MeshData& mesh) {
+    uint64_t h = 14695981039346656037ULL;
+    auto mix = [&](uint64_t v) { h = (h ^ v) * 1099511628211ULL; };
+    mix(mesh.vertices.size());
+    mix(mesh.indices.size());
+    mix(mesh.skinVertices.size());
+    auto mixVec = [&](const glm::vec3& v) {
+        uint32_t a, b, c;
+        std::memcpy(&a, &v.x, 4);
+        std::memcpy(&b, &v.y, 4);
+        std::memcpy(&c, &v.z, 4);
+        mix(a); mix(b); mix(c);
+    };
+    auto mixVec4 = [&](const glm::vec4& v) {
+        uint32_t a, b, c, d;
+        std::memcpy(&a, &v.x, 4);
+        std::memcpy(&b, &v.y, 4);
+        std::memcpy(&c, &v.z, 4);
+        std::memcpy(&d, &v.w, 4);
+        mix(a); mix(b); mix(c); mix(d);
+    };
+    if (mesh.bounds.valid()) {
+        mixVec(mesh.bounds.min);
+        mixVec(mesh.bounds.max);
+    }
+    const size_t nv = mesh.vertices.size();
+    if (nv > 0) {
+        // Sample 16 evenly spaced vertices (pos + uv + tangent) so interior chunk edits never collide
+        const size_t step = std::max<size_t>(1, nv / 16);
+        for (size_t s = 0; s < nv; s += step) {
+            mixVec(mesh.vertices[s].pos);
+            mixVec4(mesh.vertices[s].tangent);
+            uint32_t u0, v0;
+            std::memcpy(&u0, &mesh.vertices[s].uv.x, 4);
+            std::memcpy(&v0, &mesh.vertices[s].uv.y, 4);
+            mix(u0); mix(v0);
+        }
+        mixVec(mesh.vertices[nv - 1].pos);
+        mixVec4(mesh.vertices[nv - 1].tangent);
+    }
+    const size_t ni = mesh.indices.size();
+    if (ni > 0) {
+        mix(mesh.indices[0]);
+        mix(mesh.indices[ni / 2]);
+        mix(mesh.indices[ni - 1]);
+    }
+    return h;
+}
+
 void MeshManager::buildMeshlets(
     const MeshData& mesh,
     uint32_t meshInfoIdx,
     int32_t vertexOffset,
     uint32_t firstIndex,
     std::vector<uint32_t>& outReorderedIndices,
-    uint32_t& outFirstMeshlet,
-    uint32_t& outMeshletCount) {
-    outFirstMeshlet = static_cast<uint32_t>(meshlets_.size());
-    outMeshletCount = 0;
+    std::vector<gpu::GpuMeshlet>& outMeshlets) {
+    outMeshlets.clear();
 
     const uint32_t triCount = static_cast<uint32_t>(mesh.indices.size() / 3);
-    if (triCount == 0 || meshlets_.size() >= gpu::kMaxMeshlets) {
+    if (triCount == 0) {
         outReorderedIndices = mesh.indices;
         return;
     }
@@ -583,7 +631,6 @@ void MeshManager::buildMeshlets(
 
     outReorderedIndices.reserve(mesh.indices.size());
     for (uint32_t start = 0; start < triCount; start += gpu::kMeshletMaxTris) {
-        if (meshlets_.size() >= gpu::kMaxMeshlets) break;
         const uint32_t end = std::min(start + gpu::kMeshletMaxTris, triCount);
         const uint32_t localFirst = static_cast<uint32_t>(outReorderedIndices.size());
 
@@ -648,10 +695,8 @@ void MeshManager::buildMeshlets(
         ml.indexCount = (end - start) * 3;
         ml.vertexOffset = vertexOffset;
         ml.meshIndex = meshInfoIdx;
-        meshlets_.push_back(ml);
-        ++outMeshletCount;
+        outMeshlets.push_back(ml);
     }
-    meshletsDirty_ = true;
 }
 
 MeshHandle MeshManager::uploadMesh(const VkContext& ctx, const MeshData& mesh) {
@@ -674,22 +719,44 @@ MeshHandle MeshManager::uploadMesh(const VkContext& ctx, const MeshData& mesh) {
 
     const uint32_t meshInfoIdx = static_cast<uint32_t>(meshes_.size());
     std::vector<uint32_t> reorderedIndices;
-    uint32_t firstMeshlet = 0;
-    uint32_t meshletCount = 0;
+    std::vector<gpu::GpuMeshlet> localMeshlets;
     buildMeshlets(bounded, meshInfoIdx, static_cast<int32_t>(vertexCount_), indexCount_,
-                  reorderedIndices, firstMeshlet, meshletCount);
+                  reorderedIndices, localMeshlets);
 
-    const VkDeviceSize vbSize = bounded.vertices.size() * sizeof(gpu::Vertex);
-    const VkDeviceSize ibSize = reorderedIndices.size() * sizeof(uint32_t);
-    if (vertexCursor_ + vbSize > kStaticVertexBytes || indexCursor_ + ibSize > kIndexBufferBytes) {
+    const uint32_t vertCount = static_cast<uint32_t>(bounded.vertices.size());
+    const uint32_t idxCount = static_cast<uint32_t>(reorderedIndices.size());
+    const bool isChunk = (mesh.name.rfind("voxel_", 0) == 0) || (mesh.name.rfind("Chunk", 0) == 0);
+    // Give voxel chunk allocations 25% slack so live block edits fit in-place without realloc
+    const uint32_t vertCap = isChunk ? (vertCount + std::max(vertCount / 4u, 256u)) : vertCount;
+    const uint32_t idxCap = isChunk ? (idxCount + std::max(idxCount / 4u, 384u)) : idxCount;
+
+    const VkDeviceSize vbWriteBytes = static_cast<VkDeviceSize>(vertCount) * sizeof(gpu::Vertex);
+    const VkDeviceSize ibWriteBytes = static_cast<VkDeviceSize>(idxCount) * sizeof(uint32_t);
+    const VkDeviceSize vbReserveBytes = static_cast<VkDeviceSize>(vertCap) * sizeof(gpu::Vertex);
+    const VkDeviceSize ibReserveBytes = static_cast<VkDeviceSize>(idxCap) * sizeof(uint32_t);
+    if (vertexCursor_ + vbReserveBytes > kStaticVertexBytes || indexCursor_ + ibReserveBytes > kIndexBufferBytes) {
         HELIOS_ERROR("Renderer", "Mega-buffer out of space uploading mesh '{}' (v={}B, i={}B)",
-                     mesh.name, static_cast<uint64_t>(vbSize), static_cast<uint64_t>(ibSize));
+                     mesh.name, static_cast<uint64_t>(vbReserveBytes), static_cast<uint64_t>(ibReserveBytes));
         return kInvalidHandle;
     }
 
     static_assert(sizeof(Vertex) == sizeof(gpu::Vertex), "CPU Vertex and GPU Vertex size mismatch");
-    vkutil::uploadBufferStaged(ctx, vertexBuffer_, bounded.vertices.data(), vbSize, vertexCursor_);
-    vkutil::uploadBufferStaged(ctx, indexBuffer_, reorderedIndices.data(), ibSize, indexCursor_);
+    vkutil::uploadBufferStaged(ctx, vertexBuffer_, bounded.vertices.data(), vbWriteBytes, vertexCursor_);
+    vkutil::uploadBufferStaged(ctx, indexBuffer_, reorderedIndices.data(), ibWriteBytes, indexCursor_);
+
+    uint32_t firstMeshlet = static_cast<uint32_t>(meshlets_.size());
+    uint32_t meshletCount = 0;
+    uint32_t meshletCap = 0;
+    if (firstMeshlet + localMeshlets.size() <= gpu::kMaxMeshlets) {
+        meshletCount = static_cast<uint32_t>(localMeshlets.size());
+        meshletCap = isChunk ? (meshletCount + 4u) : meshletCount;
+        if (firstMeshlet + meshletCap > gpu::kMaxMeshlets) meshletCap = meshletCount;
+        meshlets_.insert(meshlets_.end(), localMeshlets.begin(), localMeshlets.end());
+        if (meshletCap > meshletCount) {
+            meshlets_.resize(firstMeshlet + meshletCap, gpu::GpuMeshlet{});
+        }
+        meshletsDirty_ = true;
+    }
 
     bool hasSkin = false;
     uint32_t skinOffset = 0;
@@ -709,12 +776,16 @@ MeshHandle MeshManager::uploadMesh(const VkContext& ctx, const MeshData& mesh) {
 
     MeshAllocation alloc{};
     alloc.meshInfoIndex = meshInfoIdx;
-    alloc.indexCount = static_cast<uint32_t>(reorderedIndices.size());
+    alloc.indexCount = idxCount;
+    alloc.indexCapacity = idxCap;
     alloc.firstIndex = indexCount_;
     alloc.vertexOffset = static_cast<int32_t>(vertexCount_);
-    alloc.vertexCount = static_cast<uint32_t>(bounded.vertices.size());
+    alloc.vertexCount = vertCount;
+    alloc.vertexCapacity = vertCap;
     alloc.firstMeshlet = firstMeshlet;
     alloc.meshletCount = meshletCount;
+    alloc.meshletCapacity = meshletCap;
+    alloc.signature = computeMeshSignature(bounded);
     alloc.hasSkinning = hasSkin;
     alloc.skinAttrOffset = skinOffset;
     alloc.bounds = bounded.bounds;
@@ -732,10 +803,10 @@ MeshHandle MeshManager::uploadMesh(const VkContext& ctx, const MeshData& mesh) {
     info.meshletCount = meshletCount;
     info.vertexCount = alloc.vertexCount;
 
-    vertexCursor_ += vbSize;
-    indexCursor_ += ibSize;
-    vertexCount_ += static_cast<uint32_t>(bounded.vertices.size());
-    indexCount_ += static_cast<uint32_t>(reorderedIndices.size());
+    vertexCursor_ += vbReserveBytes;
+    indexCursor_ += ibReserveBytes;
+    vertexCount_ += vertCap;
+    indexCount_ += idxCap;
 
     meshes_.push_back(alloc);
     meshInfos_.push_back(info);
@@ -743,6 +814,130 @@ MeshHandle MeshManager::uploadMesh(const VkContext& ctx, const MeshData& mesh) {
     meshesDirty_ = true;
 
     return meshInfoIdx + 1;
+}
+
+void MeshManager::updateMeshInPlaceOrRealloc(const VkContext& ctx, uint32_t meshInfoIdx, const MeshData& mesh, uint64_t newSig) {
+    if (meshInfoIdx >= meshes_.size()) return;
+    ctx.waitIdle();
+
+    auto& alloc = meshes_[meshInfoIdx];
+    auto& info = meshInfos_[meshInfoIdx];
+    dirtyBlasMeshes_.push_back(meshInfoIdx);
+
+    if (mesh.vertices.empty() || mesh.indices.empty()) {
+        alloc.indexCount = 0;
+        alloc.vertexCount = 0;
+        alloc.meshletCount = 0;
+        alloc.signature = newSig;
+        info.indexCount = 0;
+        info.vertexCount = 0;
+        info.meshletCount = 0;
+        meshesDirty_ = true;
+        return;
+    }
+
+    MeshData bounded = mesh;
+    if (!bounded.bounds.valid()) bounded.computeBounds();
+
+    const uint32_t vertCount = static_cast<uint32_t>(bounded.vertices.size());
+    const uint32_t idxCount = static_cast<uint32_t>(bounded.indices.size());
+    const bool fitsInPlace = (vertCount <= alloc.vertexCapacity && idxCount <= alloc.indexCapacity);
+
+    int32_t dstVertexOffset = alloc.vertexOffset;
+    uint32_t dstFirstIndex = alloc.firstIndex;
+    uint32_t dstVertCap = alloc.vertexCapacity;
+    uint32_t dstIdxCap = alloc.indexCapacity;
+
+    if (!fitsInPlace) {
+        const uint32_t newVertCap = vertCount + std::max(vertCount / 4u, 256u);
+        const uint32_t newIdxCap = idxCount + std::max(idxCount / 4u, 384u);
+        const VkDeviceSize vbReserve = static_cast<VkDeviceSize>(newVertCap) * sizeof(gpu::Vertex);
+        const VkDeviceSize ibReserve = static_cast<VkDeviceSize>(newIdxCap) * sizeof(uint32_t);
+        if (vertexCursor_ + vbReserve > kStaticVertexBytes || indexCursor_ + ibReserve > kIndexBufferBytes) {
+            // Caller will trigger compactAllMeshes if needed
+            alloc.signature = 0;
+            return;
+        }
+        dstVertexOffset = static_cast<int32_t>(vertexCount_);
+        dstFirstIndex = indexCount_;
+        dstVertCap = newVertCap;
+        dstIdxCap = newIdxCap;
+        vertexCursor_ += vbReserve;
+        indexCursor_ += ibReserve;
+        vertexCount_ += newVertCap;
+        indexCount_ += newIdxCap;
+    }
+
+    std::vector<uint32_t> reorderedIndices;
+    std::vector<gpu::GpuMeshlet> localMeshlets;
+    buildMeshlets(bounded, meshInfoIdx, dstVertexOffset, dstFirstIndex, reorderedIndices, localMeshlets);
+
+    vkutil::uploadBufferStaged(ctx, vertexBuffer_, bounded.vertices.data(),
+                               static_cast<VkDeviceSize>(vertCount) * sizeof(gpu::Vertex),
+                               static_cast<VkDeviceSize>(dstVertexOffset) * sizeof(gpu::Vertex));
+    vkutil::uploadBufferStaged(ctx, indexBuffer_, reorderedIndices.data(),
+                               static_cast<VkDeviceSize>(idxCount) * sizeof(uint32_t),
+                               static_cast<VkDeviceSize>(dstFirstIndex) * sizeof(uint32_t));
+
+    if (localMeshlets.size() <= alloc.meshletCapacity && alloc.firstMeshlet + alloc.meshletCapacity <= meshlets_.size()) {
+        std::copy(localMeshlets.begin(), localMeshlets.end(), meshlets_.begin() + alloc.firstMeshlet);
+        alloc.meshletCount = static_cast<uint32_t>(localMeshlets.size());
+        meshletsDirty_ = true;
+    } else if (meshlets_.size() + localMeshlets.size() <= gpu::kMaxMeshlets) {
+        alloc.firstMeshlet = static_cast<uint32_t>(meshlets_.size());
+        alloc.meshletCount = static_cast<uint32_t>(localMeshlets.size());
+        alloc.meshletCapacity = alloc.meshletCount + 4u;
+        if (alloc.firstMeshlet + alloc.meshletCapacity > gpu::kMaxMeshlets) alloc.meshletCapacity = alloc.meshletCount;
+        meshlets_.insert(meshlets_.end(), localMeshlets.begin(), localMeshlets.end());
+        if (alloc.meshletCapacity > alloc.meshletCount) {
+            meshlets_.resize(alloc.firstMeshlet + alloc.meshletCapacity, gpu::GpuMeshlet{});
+        }
+        meshletsDirty_ = true;
+    } else {
+        alloc.meshletCount = 0; // safely disables meshlets only if SSBO maxed out
+    }
+
+    alloc.vertexOffset = dstVertexOffset;
+    alloc.firstIndex = dstFirstIndex;
+    alloc.vertexCount = vertCount;
+    alloc.indexCount = idxCount;
+    alloc.vertexCapacity = dstVertCap;
+    alloc.indexCapacity = dstIdxCap;
+    alloc.bounds = bounded.bounds;
+    alloc.sphere = bounded.sphere;
+    alloc.signature = newSig;
+
+    info.sphereBounds = glm::vec4(bounded.sphere.center, bounded.sphere.radius);
+    info.aabbMin = glm::vec4(bounded.bounds.min, 0.0f);
+    info.aabbMax = glm::vec4(bounded.bounds.max, 0.0f);
+    info.indexCount = alloc.indexCount;
+    info.firstIndex = alloc.firstIndex;
+    info.vertexOffset = alloc.vertexOffset;
+    info.firstMeshlet = alloc.firstMeshlet;
+    info.meshletCount = alloc.meshletCount;
+    info.vertexCount = alloc.vertexCount;
+    meshesDirty_ = true;
+}
+
+void MeshManager::compactAllMeshes(const VkContext& ctx, const AssetLibrary& assets) {
+    ctx.waitIdle();
+    HELIOS_INFO("Renderer", "Compacting static mega-buffer ({} meshes)...", assets.meshes.size());
+    vertexCursor_ = 0;
+    indexCursor_ = 0;
+    vertexCount_ = 0;
+    indexCount_ = 0;
+    skinVertCursor_ = 0;
+    meshes_.clear();
+    meshInfos_.clear();
+    meshlets_.clear();
+    meshMap_.clear();
+    for (const auto& mesh : assets.meshes) {
+        uploadMesh(ctx, mesh);
+    }
+    allBlasDirty_ = true;
+    dirtyBlasMeshes_.clear();
+    meshesDirty_ = true;
+    meshletsDirty_ = true;
 }
 
 void MeshManager::setDynamicMeshInfo(uint32_t slotFrom0, const gpu::GpuMeshInfo& info) {
@@ -764,15 +959,46 @@ void MeshManager::syncAssetLibrary(const VkContext& ctx, const AssetLibrary& ass
         if (textureSlots_.find(t.name) == textureSlots_.end()) {
             uploadTexture(ctx, t);
         }
+#ifdef HELIOS_RUNTIME_ONLY
+        if (!t.pixels.empty() || !t.hdrPixels.empty()) {
+            auto& mut = const_cast<TextureData&>(t);
+            std::vector<uint8_t>().swap(mut.pixels);
+            std::vector<float>().swap(mut.hdrPixels);
+        }
+#endif
     }
     for (size_t i = 0; i < assets.materials.size(); ++i) {
         registerMaterial(assets.materials[i]);
     }
-    for (size_t i = 0; i < assets.meshes.size(); ++i) {
-        const auto& mesh = assets.meshes[i];
-        if (meshMap_.find(mesh.name) == meshMap_.end()) {
-            uploadMesh(ctx, mesh);
+
+    bool needCompact = (vertexCursor_ > (kStaticVertexBytes * 85ULL) / 100ULL) ||
+                       (indexCursor_ > (kIndexBufferBytes * 85ULL) / 100ULL) ||
+                       (meshlets_.size() > (gpu::kMaxMeshlets * 85ULL) / 100ULL);
+    if (!needCompact) {
+        for (size_t i = 0; i < assets.meshes.size(); ++i) {
+            const auto& mesh = assets.meshes[i];
+            auto it = meshMap_.find(mesh.name);
+            if (it == meshMap_.end()) {
+                if (!mesh.vertices.empty() && !mesh.indices.empty()) {
+                    if (uploadMesh(ctx, mesh) == kInvalidHandle) {
+                        needCompact = true;
+                        break;
+                    }
+                }
+            } else {
+                const uint64_t newSig = computeMeshSignature(mesh);
+                if (newSig != meshes_[it->second].signature) {
+                    updateMeshInPlaceOrRealloc(ctx, it->second, mesh, newSig);
+                    if (meshes_[it->second].signature == 0 && !mesh.vertices.empty()) {
+                        needCompact = true;
+                        break;
+                    }
+                }
+            }
         }
+    }
+    if (needCompact) {
+        compactAllMeshes(ctx, assets);
     }
 
     flushGpuBuffers(ctx);

@@ -88,6 +88,7 @@ struct GraphicsPipelineDesc {
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;
     bool useVertexInput = true;
     bool onlyPosUv = false; // bind only loc 0 (pos) and loc 2 (uv) to avoid dead-input warnings
+    bool onlyPosUvTan = false; // bind loc 0 (pos), loc 2 (uv), loc 3 (tangent) for voxel shadow cutout
     bool depthTest = true;
     bool depthWrite = true;
     VkCompareOp depthCompare = VK_COMPARE_OP_LESS_OR_EQUAL;
