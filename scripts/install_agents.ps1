@@ -15,7 +15,7 @@ param(
     [string]$OutDir = '',
     [switch]$Force,
     [switch]$SkipSelfTest,
-    [switch]$InstallGlobal,
+    [Alias('AutoWire')][switch]$InstallGlobal,
     [switch]$Json
 )
 
@@ -200,10 +200,49 @@ $codexConfig = @(
     'PYTHONUNBUFFERED = "1"'
 ) -join "`n"
 
+$grokConfig = @(
+    '# Helios Engine - generated Grok Code / Grok CLI MCP config (absolute paths for this checkout)'
+    '# Append to ~/.grok/config.toml or .grok/config.toml inside this repo.'
+    '[mcp_servers.helios]'
+    ("command = {0}" -f (Format-TomlString $pyFwd))
+    ("args = [{0}]" -f ($tomlArgList -join ', '))
+    ("cwd = {0}" -f (Format-TomlString $engineFwd))
+    'startup_timeout_sec = 20'
+    ''
+    '[mcp_servers.helios.env]'
+    'PYTHONUNBUFFERED = "1"'
+) -join "`n"
+
+$vscodeConfig = @{
+    servers = @{
+        helios = @{
+            type = 'stdio'
+            command = $pyFwd
+            args = $argsList
+            cwd = $engineFwd
+            env = @{ PYTHONUNBUFFERED = '1' }
+        }
+    }
+} | ConvertTo-Json -Depth 8
+
 $claudeParts = @('claude', 'mcp', 'add', 'helios', '--', ('"' + $python.Command + '"'))
 foreach ($p in $python.Prefix) { $claudeParts += $p }
 $claudeParts += ('"' + $McpPath + '"')
 $claudeAdd = ($claudeParts -join ' ') + "`n"
+
+$codexParts = @('codex', 'mcp', 'add', 'helios', '--', ('"' + $python.Command + '"'))
+foreach ($p in $python.Prefix) { $codexParts += $p }
+$codexParts += ('"' + $McpPath + '"')
+$grokParts = @('grok', 'mcp', 'add', 'helios', '--', ('"' + $python.Command + '"'))
+foreach ($p in $python.Prefix) { $grokParts += $p }
+$grokParts += ('"' + $McpPath + '"')
+$cliOneLiners = @(
+    '# One-line MCP registration commands for Helios Engine'
+    ($claudeParts -join ' ')
+    ($codexParts -join ' ')
+    ($grokParts -join ' ')
+) -join "`n"
+$cliOneLiners += "`n"
 
 if (Test-Path -LiteralPath $MuseTemplate) {
     $museContent = ([System.IO.File]::ReadAllText($MuseTemplate)) -replace '<path-to-helios-engine>', $EngineDir
@@ -211,24 +250,57 @@ if (Test-Path -LiteralPath $MuseTemplate) {
     $museContent = "# Helios Engine - Muse Agent Instructions`n`nWorking directory: $EngineDir`n`nRead AGENTS.md, then run ``python tools/helios_cli.py status --pretty``.`n"
 }
 
+function Detect-InstalledAgents {
+    $homeDir = [Environment]::GetFolderPath('UserProfile')
+    $specs = @(
+        @{ id = 'opencode';    cli = 'opencode'; dir = '.config\opencode' },
+        @{ id = 'codex';       cli = 'codex';    dir = '.codex' },
+        @{ id = 'claude';      cli = 'claude';   dir = '.claude' },
+        @{ id = 'grok';        cli = 'grok';     dir = '.grok' },
+        @{ id = 'gemini';      cli = 'gemini';   dir = '.gemini' },
+        @{ id = 'antigravity'; cli = 'agy';      dir = '.gemini\antigravity' },
+        @{ id = 'cursor';      cli = 'cursor';   dir = '.cursor' },
+        @{ id = 'windsurf';    cli = 'windsurf'; dir = '.codeium\windsurf' },
+        @{ id = 'vscode';      cli = 'code';     dir = '.vscode' },
+        @{ id = 'muse';        cli = 'muse';     dir = '.muse' },
+        @{ id = 'hermes';      cli = 'hermes';   dir = '.hermes' },
+        @{ id = 'roo';         cli = 'roo';      dir = '.roo' }
+    )
+    $found = New-Object System.Collections.ArrayList
+    foreach ($sp in $specs) {
+        $hasCli = [bool](Get-Command $sp.cli -ErrorAction SilentlyContinue)
+        $hasDir = (-not [string]::IsNullOrWhiteSpace($homeDir)) -and (Test-Path -LiteralPath (Join-Path $homeDir $sp.dir))
+        if ($hasCli -or $hasDir) {
+            [void]$found.Add($sp.id)
+        }
+    }
+    return @($found)
+}
+
+$detectedAgents = Detect-InstalledAgents
+Write-Info ("Detected local agents: {0}" -f ($(if ($detectedAgents.Count -gt 0) { $detectedAgents -join ', ' } else { 'none (workspace configs still ready)' })))
+
 $readmeContent = @(
     '# Helios Engine - local agent configs'
     ''
     ('Generated for: `{0}`' -f $EngineDir)
     ('Python: `{0}` ({1})' -f $python.Command, $python.Version)
+    ('Detected agents: {0}' -f ($(if ($detectedAgents.Count -gt 0) { $detectedAgents -join ', ' } else { 'none' })))
     ''
     'Files in this folder (already wired with absolute paths for this checkout):'
     ''
-    '- `mcp.json`, `claude_mcp.json`, `hermes_mcp.json`, `cursor_mcp.json`: stdio MCP server entry (`mcpServers.helios`).'
+    '- `mcp.json`, `claude_mcp.json`, `hermes_mcp.json`, `cursor_mcp.json`, `antigravity_mcp.json`, `windsurf_mcp.json`, `roo_mcp.json`, `gemini_settings.json`: stdio MCP server entry (`mcpServers.helios`).'
+    '- `vscode_mcp.json`: VS Code / GitHub Copilot MCP config (`servers.helios`).'
     '- `opencode.json`: OpenCode local MCP config.'
     '- `codex_config.toml`: Codex CLI `[mcp_servers.helios]` block.'
+    '- `grok_config.toml`: Grok Code / Grok CLI `[mcp_servers.helios]` block.'
     '- `muse_agent.md`: Muse instruction prompt with paths filled in.'
-    '- `claude_mcp_add.txt`: one-line `claude mcp add` command.'
+    '- `claude_mcp_add.txt`, `cli_one_liners.txt`: one-line CLI registration commands.'
     ''
-    'Workspace files at the repo root (`.mcp.json`, `.cursor/mcp.json`, `opencode.json`, `AGENTS.md`, `CLAUDE.md`)',
-    'are auto-discovered when the agent opens the Helios checkout, so no copying is required',
-    'for Claude Code, OpenCode, Cursor, Windsurf, Codex, Hermes, Muse, or Antigravity.',
-    'Re-run with `-InstallGlobal` to merge Helios into user-level OpenCode/Cursor/Codex configs.'
+    'Workspace files at the repo root (`.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml`, `.grok/config.toml`,',
+    '`.gemini/settings.json`, `.muse/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json`, `opencode.json`, `AGENTS.md`,',
+    '`CLAUDE.md`, `GEMINI.md`, `GROK.md`, `MUSE.md`) are auto-discovered when opening this repo.',
+    'Re-run with `-AutoWire` (or `-InstallGlobal`) to merge Helios into detected user-level agent configs.'
 ) -join "`n"
 
 $files = New-Object System.Collections.ArrayList
@@ -237,10 +309,17 @@ $outputs = @(
     @{ Name = 'claude_mcp.json'; Content = $mcpConfig },
     @{ Name = 'hermes_mcp.json'; Content = $mcpConfig },
     @{ Name = 'cursor_mcp.json'; Content = $mcpConfig },
+    @{ Name = 'antigravity_mcp.json'; Content = $mcpConfig },
+    @{ Name = 'windsurf_mcp.json'; Content = $mcpConfig },
+    @{ Name = 'roo_mcp.json'; Content = $mcpConfig },
+    @{ Name = 'gemini_settings.json'; Content = $mcpConfig },
+    @{ Name = 'vscode_mcp.json'; Content = $vscodeConfig },
     @{ Name = 'opencode.json'; Content = $opencodeConfig },
     @{ Name = 'codex_config.toml'; Content = $codexConfig },
+    @{ Name = 'grok_config.toml'; Content = $grokConfig },
     @{ Name = 'muse_agent.md'; Content = $museContent },
     @{ Name = 'claude_mcp_add.txt'; Content = $claudeAdd },
+    @{ Name = 'cli_one_liners.txt'; Content = $cliOneLiners },
     @{ Name = 'README.md'; Content = $readmeContent }
 )
 foreach ($entry in $outputs) {
@@ -285,44 +364,75 @@ function Merge-JsonKey {
     return 'updated'
 }
 
+function Merge-TomlBlock {
+    param([string]$TargetPath, [string]$BlockContent)
+    $existingToml = if (Test-Path -LiteralPath $TargetPath) { [System.IO.File]::ReadAllText($TargetPath) } else { '' }
+    if ($existingToml -match '(?m)^\[mcp_servers\.helios\]') {
+        return 'unchanged-existing'
+    }
+    $parent = Split-Path -Parent $TargetPath
+    if (-not (Test-Path -LiteralPath $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    $sep = if ($existingToml.Length -gt 0 -and -not $existingToml.EndsWith("`n")) { "`n`n" } elseif ($existingToml.Length -gt 0) { "`n" } else { '' }
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($TargetPath, ($existingToml + $sep + $BlockContent + "`n"), $utf8)
+    return 'updated'
+}
+
 $globalInstalled = New-Object System.Collections.ArrayList
 if ($InstallGlobal) {
     $homeDir = [Environment]::GetFolderPath('UserProfile')
     if (-not [string]::IsNullOrWhiteSpace($homeDir)) {
-        $ocGlobal = Join-Path $homeDir '.config\opencode\opencode.json'
-        $ocStatus = Merge-JsonKey -TargetPath $ocGlobal -ContainerKey 'mcp' -EntryKey 'helios' -EntryValue @{
-            type = 'local'
-            command = @($pyFwd) + $argsList
-            enabled = $true
-            environment = @{ PYTHONUNBUFFERED = '1' }
-        }
-        [void]$globalInstalled.Add(@{ agent = 'opencode'; path = $ocGlobal; status = $ocStatus })
-        Write-Info ("GLOBAL {0} {1}" -f $ocStatus.ToUpperInvariant(), $ocGlobal)
-
-        $curGlobal = Join-Path $homeDir '.cursor\mcp.json'
-        $curStatus = Merge-JsonKey -TargetPath $curGlobal -ContainerKey 'mcpServers' -EntryKey 'helios' -EntryValue @{
+        $stdEntry = @{
             command = $pyFwd
             args = $argsList
             cwd = $engineFwd
             env = @{ PYTHONUNBUFFERED = '1' }
         }
-        [void]$globalInstalled.Add(@{ agent = 'cursor'; path = $curGlobal; status = $curStatus })
-        Write-Info ("GLOBAL {0} {1}" -f $curStatus.ToUpperInvariant(), $curGlobal)
-
-        $codexDir = Join-Path $homeDir '.codex'
-        if (Test-Path -LiteralPath $codexDir) {
-            $codexGlobal = Join-Path $codexDir 'config.toml'
-            $existingToml = if (Test-Path -LiteralPath $codexGlobal) { [System.IO.File]::ReadAllText($codexGlobal) } else { '' }
-            if ($existingToml -match '(?m)^\[mcp_servers\.helios\]') {
-                $cxStatus = 'unchanged-existing'
-            } else {
-                $sep = if ($existingToml.Length -gt 0 -and -not $existingToml.EndsWith("`n")) { "`n`n" } elseif ($existingToml.Length -gt 0) { "`n" } else { '' }
-                $utf8 = New-Object System.Text.UTF8Encoding($false)
-                [System.IO.File]::WriteAllText($codexGlobal, ($existingToml + $sep + $codexConfig + "`n"), $utf8)
-                $cxStatus = 'updated'
+        if ($detectedAgents -contains 'opencode') {
+            $p = Join-Path $homeDir '.config\opencode\opencode.json'
+            $st = Merge-JsonKey -TargetPath $p -ContainerKey 'mcp' -EntryKey 'helios' -EntryValue @{
+                type = 'local'; command = @($pyFwd) + $argsList; enabled = $true; environment = @{ PYTHONUNBUFFERED = '1' }
             }
-            [void]$globalInstalled.Add(@{ agent = 'codex'; path = $codexGlobal; status = $cxStatus })
-            Write-Info ("GLOBAL {0} {1}" -f $cxStatus.ToUpperInvariant(), $codexGlobal)
+            [void]$globalInstalled.Add(@{ agent = 'opencode'; path = $p; status = $st })
+            Write-Info ("GLOBAL {0} {1}" -f $st.ToUpperInvariant(), $p)
+        }
+        if ($detectedAgents -contains 'cursor') {
+            $p = Join-Path $homeDir '.cursor\mcp.json'
+            $st = Merge-JsonKey -TargetPath $p -ContainerKey 'mcpServers' -EntryKey 'helios' -EntryValue $stdEntry
+            [void]$globalInstalled.Add(@{ agent = 'cursor'; path = $p; status = $st })
+            Write-Info ("GLOBAL {0} {1}" -f $st.ToUpperInvariant(), $p)
+        }
+        if (Test-Path -LiteralPath (Join-Path $homeDir '.codex')) {
+            $p = Join-Path $homeDir '.codex\config.toml'
+            $st = Merge-TomlBlock -TargetPath $p -BlockContent $codexConfig
+            [void]$globalInstalled.Add(@{ agent = 'codex'; path = $p; status = $st })
+            Write-Info ("GLOBAL {0} {1}" -f $st.ToUpperInvariant(), $p)
+        }
+        if (Test-Path -LiteralPath (Join-Path $homeDir '.grok')) {
+            $p = Join-Path $homeDir '.grok\config.toml'
+            $st = Merge-TomlBlock -TargetPath $p -BlockContent $grokConfig
+            [void]$globalInstalled.Add(@{ agent = 'grok'; path = $p; status = $st })
+            Write-Info ("GLOBAL {0} {1}" -f $st.ToUpperInvariant(), $p)
+        }
+        if (Test-Path -LiteralPath (Join-Path $homeDir '.gemini')) {
+            $p = Join-Path $homeDir '.gemini\settings.json'
+            $st = Merge-JsonKey -TargetPath $p -ContainerKey 'mcpServers' -EntryKey 'helios' -EntryValue $stdEntry
+            [void]$globalInstalled.Add(@{ agent = 'gemini'; path = $p; status = $st })
+            Write-Info ("GLOBAL {0} {1}" -f $st.ToUpperInvariant(), $p)
+        }
+        if (Test-Path -LiteralPath (Join-Path $homeDir '.gemini\antigravity')) {
+            $p = Join-Path $homeDir '.gemini\antigravity\mcp_config.json'
+            $st = Merge-JsonKey -TargetPath $p -ContainerKey 'mcpServers' -EntryKey 'helios' -EntryValue $stdEntry
+            [void]$globalInstalled.Add(@{ agent = 'antigravity'; path = $p; status = $st })
+            Write-Info ("GLOBAL {0} {1}" -f $st.ToUpperInvariant(), $p)
+        }
+        if (Test-Path -LiteralPath (Join-Path $homeDir '.codeium\windsurf')) {
+            $p = Join-Path $homeDir '.codeium\windsurf\mcp_config.json'
+            $st = Merge-JsonKey -TargetPath $p -ContainerKey 'mcpServers' -EntryKey 'helios' -EntryValue $stdEntry
+            [void]$globalInstalled.Add(@{ agent = 'windsurf'; path = $p; status = $st })
+            Write-Info ("GLOBAL {0} {1}" -f $st.ToUpperInvariant(), $p)
         }
     }
 }
@@ -332,6 +442,7 @@ $result = @{
     engineDir = $EngineDir
     outDir = $OutDir
     python = @{ command = $python.Command; prefix = $python.Prefix; version = $python.Version }
+    detectedAgents = $detectedAgents
     checks = $checks
     files = $files
 }

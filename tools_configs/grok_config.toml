@@ -1,0 +1,14 @@
+# Helios Engine - Grok Code / Grok CLI MCP template
+# Copy this section into ~/.grok/config.toml (or .grok/config.toml inside your workspace).
+# Replace <path-to-helios-engine> with the absolute path to your Helios Engine checkout
+# (for example C:/dev/helios-engine). Use forward slashes on Windows.
+# Do NOT commit personal overrides to user-global configs without reviewing paths.
+
+[mcp_servers.helios]
+command = "python"
+args = ["<path-to-helios-engine>/tools/helios_mcp.py"]
+cwd = "<path-to-helios-engine>"
+startup_timeout_sec = 20
+
+[mcp_servers.helios.env]
+PYTHONUNBUFFERED = "1"

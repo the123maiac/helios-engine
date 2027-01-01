@@ -96,13 +96,21 @@ Helios is designed to be driven by agents such as Antigravity, Claude Code, Code
 
 `scene validate` also works without a compiled binary: it structurally checks ids, parents, transforms, and render settings on any OS (asset names are only verified by the engine check).
 
-See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md), [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md) and [`ROADMAP.md`](ROADMAP.md). Ready-made configs are auto-discovered in `.mcp.json`, `.cursor/mcp.json`, `opencode.json`, `CLAUDE.md`, and `tools_configs/`.
+See [`AGENTS.md`](AGENTS.md), [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md), [`docs/AGENT_SETUP.md`](docs/AGENT_SETUP.md) and [`ROADMAP.md`](ROADMAP.md). Zero-config project files are auto-discovered across all major agents:
 
-| AI Agent | Setup |
+| AI Agent | Auto-Discovered Config |
 | :--- | :--- |
-| **OpenCode / Claude Code / Antigravity / Cursor / Windsurf** | Open this folder directly (auto-discovered), or double-click **`Setup_AI_Agents.bat`** |
-| **Codex CLI / Hermes / Muse / Global (any folder)** | Run `Setup_AI_Agents.bat -InstallGlobal` (or `.\scripts\install_agents.ps1 -Force -InstallGlobal`) |
-| **Any shell / non-MCP agent** | Run `python tools\helios_cli.py <cmd>` (auto-uses `assets/windows/helios_engine.exe` if unbuilt) |
+| **OpenCode** | `opencode.json` + `AGENTS.md` |
+| **Codex CLI** | `.codex/config.toml` + `AGENTS.md` |
+| **Antigravity / Gemini CLI** | `.gemini/settings.json` + `GEMINI.md` + `.agents/skills/helios-engine/SKILL.md` |
+| **Claude Code** | `.mcp.json` + `CLAUDE.md` |
+| **Muse / Muse Code** | `.muse/mcp.json` + `MUSE.md` + `tools_configs/muse_agent.md` |
+| **Grok Code / Grok CLI** | `.grok/config.toml` + `GROK.md` |
+| **Cursor / Windsurf** | `.cursor/mcp.json` + `.cursor/rules/helios-engine.mdc` + `.windsurfrules` |
+| **VS Code Copilot / Roo / Cline** | `.vscode/mcp.json` + `.github/copilot-instructions.md` + `.roo/mcp.json` + `.clinerules` |
+| **Hermes / Any other agent** | `tools_configs/hermes_mcp.json` / `python tools\helios_cli.py <cmd>` (auto-uses `assets/windows/helios_engine.exe` if unbuilt) |
+
+Run **`Setup_AI_Agents.bat`** for local absolute-path configs, or **`Setup_AI_Agents.bat -AutoWire`** (`.\scripts\install_agents.ps1 -Force -InstallGlobal`) to auto-detect and merge Helios into installed agents globally.
 
 Planned editor features are designed in [`docs/EDITOR_ASSISTANT_PLAN.md`](docs/EDITOR_ASSISTANT_PLAN.md) and [`docs/BEGINNERS_GUIDE_PLAN.md`](docs/BEGINNERS_GUIDE_PLAN.md).
 

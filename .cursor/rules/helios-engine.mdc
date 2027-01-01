@@ -1,0 +1,12 @@
+---
+description: Helios Engine workspace rules, MCP server, CLI, and prebuilt binary usage
+alwaysApply: true
+---
+
+# Helios Engine
+
+- Read `AGENTS.md` first for architecture, invariants, and workflow rules.
+- `.cursor/mcp.json` auto-registers the local stdio **`helios`** MCP server (`python tools/helios_mcp.py`, **31 tools**, zero `pip install`).
+- Run `python tools/helios_cli.py doctor --pretty`, `status --pretty`, or `scene lint <scene.json>` as a zero-config JSON CLI fallback.
+- `tools/helios_cli.py` automatically falls back to the prebuilt `assets/windows/helios_engine.exe` when `build/Release/` is absent.
+- Run `Setup_AI_Agents.bat -AutoWire` (or `scripts/install_agents.ps1 -Force -InstallGlobal`) to wire global MCP configs across installed agents.

@@ -1,0 +1,7 @@
+[mcp_servers.helios]
+command = "python"
+args = ["tools/helios_mcp.py"]
+startup_timeout_sec = 20
+
+[mcp_servers.helios.env]
+PYTHONUNBUFFERED = "1"

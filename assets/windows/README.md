@@ -44,10 +44,10 @@ Or run `helios_engine.exe` directly with flags:
 
 ## Use with Any AI Agent
 
-OpenCode, Claude Code, Antigravity, Cursor, Windsurf, Codex CLI, Hermes, and Muse work out of the box with zero `pip install`:
+**OpenCode, Codex CLI, Antigravity, Claude Code, Muse Code, Grok Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, Roo/Cline, and Hermes** work out of the box with zero `pip install`:
 
-1. From the repository root (`..\..\`), double-click **`Setup_AI_Agents.bat`** (or run `.\scripts\install_agents.ps1 -Force`).
-   - Pass `-InstallGlobal` to also register Helios into your user-level OpenCode / Cursor / Codex configs so you can use Helios from any folder.
+1. Open the repo root (`..\..\`) directly — project configs (`.mcp.json`, `opencode.json`, `.codex/config.toml`, `.grok/config.toml`, `.gemini/settings.json`, `.muse/mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.roo/mcp.json`) are auto-discovered.
+2. Or double-click **`..\..\Setup_AI_Agents.bat`** (add **`-AutoWire`** to auto-detect and merge Helios into installed agents globally).
 2. Verify Python, CLI, and MCP:
    ```powershell
    python tools\helios_cli.py doctor --pretty

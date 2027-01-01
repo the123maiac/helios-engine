@@ -1,0 +1,6 @@
+# Helios Engine — Cline / Roo Code Rules
+
+Read AGENTS.md first for architecture, invariants, and the full AI agent workflow.
+- `.roo/mcp.json` registers the local stdio `helios` MCP server (`python tools/helios_mcp.py`, 31 tools, zero pip install).
+- CLI fallback: `python tools/helios_cli.py doctor|status|scene lint|capture|playtest|export-game`.
+- Prebuilt Windows binaries live in `assets/windows/` (`helios_engine.exe`, `helios_runtime.exe`, `shaders/`) and are used automatically by `tools/helios_cli.py` when `build/Release/` is not built.
