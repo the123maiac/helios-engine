@@ -4320,19 +4320,73 @@ void EditorUI::drawAssistantPanel(
             assistant_.configDirty = true;
         }
 
-        if (assistant_.provider == AssistantProviderKind::NvidiaNim) {
-            int cnt = 0;
-            const char* const* models = EditorAssistant::nvidiaModels(cnt);
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::Combo("##NimModel", &assistant_.nimModelIndex, models, cnt)) {
-                assistant_.configDirty = true;
+        if (assistant_.provider == AssistantProviderKind::NvidiaNim ||
+            assistant_.provider == AssistantProviderKind::HuggingFace) {
+            const bool isNim = (assistant_.provider == AssistantProviderKind::NvidiaNim);
+            std::string& selectedModel = isNim ? assistant_.selectedNimModel : assistant_.selectedHfModel;
+            int curatedCnt = 0;
+            const char* const* curated = isNim
+                ? EditorAssistant::nvidiaModels(curatedCnt)
+                : EditorAssistant::huggingFaceModels(curatedCnt);
+            const auto& liveModels = assistant_.activeLiveModels();
+
+            const float fetchBtnW = 76.0f;
+            ImGui::SetNextItemWidth(std::max(80.0f, ImGui::GetContentRegionAvail().x - fetchBtnW - 6.0f));
+            if (ImGui::BeginCombo("##AiModelCombo", selectedModel.c_str())) {
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::InputTextWithHint("##ModelFilter", "Filter models...",
+                                         assistant_.modelFilterBuf_.data(), assistant_.modelFilterBuf_.size());
+                const std::string filterStr(assistant_.modelFilterBuf_.data());
+
+                ImGui::Separator();
+                ImGui::TextDisabled("Curated Flagships");
+                int shownCurated = 0;
+                for (int i = 0; i < curatedCnt; ++i) {
+                    const std::string id(curated[i]);
+                    if (!filterStr.empty() && !containsCaseInsensitive(id, filterStr)) continue;
+                    const bool isSel = (selectedModel == id);
+                    if (ImGui::Selectable(id.c_str(), isSel)) {
+                        selectedModel = id;
+                        assistant_.useCustomModel = false;
+                        assistant_.configDirty = true;
+                    }
+                    if (isSel) ImGui::SetItemDefaultFocus();
+                    ++shownCurated;
+                }
+                if (shownCurated == 0) ImGui::TextDisabled("  (no curated matches)");
+
+                if (!liveModels.empty()) {
+                    ImGui::Separator();
+                    ImGui::TextDisabled("Live Catalog (%zu)", liveModels.size());
+                    int shownLive = 0;
+                    for (const std::string& id : liveModels) {
+                        if (!filterStr.empty() && !containsCaseInsensitive(id, filterStr)) continue;
+                        const bool isSel = (selectedModel == id);
+                        ImGui::PushID(id.c_str());
+                        if (ImGui::Selectable(id.c_str(), isSel)) {
+                            selectedModel = id;
+                            assistant_.useCustomModel = false;
+                            assistant_.configDirty = true;
+                        }
+                        if (isSel) ImGui::SetItemDefaultFocus();
+                        ImGui::PopID();
+                        ++shownLive;
+                    }
+                    if (shownLive == 0) ImGui::TextDisabled("  (no live matches)");
+                }
+                ImGui::EndCombo();
             }
-        } else if (assistant_.provider == AssistantProviderKind::HuggingFace) {
-            int cnt = 0;
-            const char* const* models = EditorAssistant::huggingFaceModels(cnt);
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::Combo("##HfModel", &assistant_.hfModelIndex, models, cnt)) {
-                assistant_.configDirty = true;
+            ImGui::SameLine();
+            ImGui::BeginDisabled(assistant_.isFetchingModels());
+            if (ImGui::Button(assistant_.isFetchingModels() ? "...##FetchModels" : "Fetch Live", ImVec2(fetchBtnW, 0.0f))) {
+                assistant_.fetchLiveModels();
+            }
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("Query live /v1/models catalog from %s", isNim ? "build.nvidia.com (NIM)" : "Hugging Face Router");
+            }
+            if (!assistant_.liveModelsStatus.empty()) {
+                ImGui::TextColored(kColorTeal, "%s", assistant_.liveModelsStatus.c_str());
             }
         }
 
@@ -4386,7 +4440,7 @@ void EditorUI::drawAssistantPanel(
     ImGui::TextDisabled("Ctx: %zu ent | Sel: %s | Err: %zu",
                         registry.entityCount(), selName.c_str(), editor.scriptDebugger.errors.size());
 
-    // Quick-action prompt chips
+    // Quick-action prompt chips (2 compact rows so nothing clips at narrow dock widths)
     if (ImGui::SmallButton("Sunset")) {
         assistant_.sendPrompt("Apply a cinematic golden-hour sunset lighting preset.", registry, assets, settings, editor);
     }
@@ -4398,7 +4452,6 @@ void EditorUI::drawAssistantPanel(
     if (ImGui::SmallButton("Spin Script")) {
         assistant_.sendPrompt("Create a Luau spin script and attach it to the selected entity.", registry, assets, settings, editor);
     }
-    ImGui::SameLine();
     if (ImGui::SmallButton("Explain")) {
         assistant_.sendPrompt("Explain the selected entity and current scene setup.", registry, assets, settings, editor);
     }

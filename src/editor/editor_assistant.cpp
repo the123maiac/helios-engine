@@ -30,24 +30,36 @@ namespace {
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-constexpr const char* kNimEndpoint = "https://integrate.api.nvidia.com/v1/chat/completions";
-constexpr const char* kHfEndpoint  = "https://router.huggingface.co/v1/chat/completions";
+constexpr const char* kNimEndpoint       = "https://integrate.api.nvidia.com/v1/chat/completions";
+constexpr const char* kHfEndpoint        = "https://router.huggingface.co/v1/chat/completions";
+constexpr const char* kNimModelsEndpoint = "https://integrate.api.nvidia.com/v1/models";
+constexpr const char* kHfModelsEndpoint  = "https://router.huggingface.co/v1/models";
 
 constexpr const char* kNimModels[] = {
-    "meta/llama-3.3-70b-instruct",
-    "qwen/qwen2.5-coder-32b-instruct",
+    "moonshotai/kimi-k3.1-pro",
+    "mistralai/mistral-large-4-1t-a52b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "qwen/qwen4-35b-a3b",
+    "z-ai/glm-5.3-flash",
+    "minimaxai/minimax-m3.1-flash",
+    "stepfun-ai/step-5-preview",
     "deepseek-ai/deepseek-v3.1",
     "deepseek-ai/deepseek-r1",
-    "mistralai/mistral-large-2-instruct",
-    "nvidia/llama-3.1-nemotron-70b-instruct",
+    "meta/llama-3.3-70b-instruct",
 };
 
 constexpr const char* kHfModels[] = {
-    "Qwen/Qwen2.5-Coder-32B-Instruct",
+    "moonshotai/Kimi-K3.1-Pro",
+    "mistralai/Mistral-Large-4-1T-A52B",
+    "deepseek-ai/DeepSeek-V4-Pro",
+    "deepseek-ai/DeepSeek-V4.1-Flash",
+    "moonshotai/Kimi-K2.7-Code",
+    "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "MiniMaxAI/MiniMax-M3.1-Flash",
+    "deepseek-ai/DeepSeek-R1-0528",
     "meta-llama/Llama-3.3-70B-Instruct",
-    "Qwen/Qwen3-32B",
-    "deepseek-ai/DeepSeek-R1",
-    "mistralai/Mistral-Small-24B-Instruct-2501",
 };
 
 void copyBuf(char* dst, size_t dstSize, const std::string& src) {
@@ -134,8 +146,8 @@ void EditorAssistant::init() {
         welcome.providerLabel = activeProviderLabel();
         welcome.modelLabel = hasActiveKey() ? activeModelId() : "ready";
         welcome.text = hasAnyKey()
-            ? "Helios AI Assistant is ready. Ask about your scene, Luau scripts, lighting, or errors. Mutations appear as undoable Proposal Cards."
-            : "Add your NVIDIA NIM (nvapi-...) or Hugging Face (hf_...) API key below to use open-source models like Llama 3.3 70B, Qwen 2.5 Coder 32B, or DeepSeek V3/R1 — or switch to Offline Recipes anytime. Keys are stored only in gitignored .helios/assistant_config.json.";
+            ? "Helios AI Assistant is ready (Kimi K3.1 Pro, Mistral Large 4, Nemotron 3 Ultra, DeepSeek V4, plus live /v1/models catalog fetch). Ask about your scene, Luau scripts, lighting, or errors. Mutations appear as undoable Proposal Cards."
+            : "Add your NVIDIA NIM (nvapi-...) or Hugging Face (hf_...) API key below to use frontier open-source models like Kimi K3.1 Pro, Mistral Large 4, Nemotron 3 Ultra, and DeepSeek V4 — click Fetch Live for the full /v1/models catalog, or switch to Offline Recipes anytime. Keys are stored only in gitignored .helios/assistant_config.json.";
         messages.push_back(std::move(welcome));
     }
 }
@@ -143,6 +155,7 @@ void EditorAssistant::init() {
 void EditorAssistant::shutdown() {
     cancelRequested_.store(true);
     joinWorker();
+    joinModelWorker();
     initialized_ = false;
 }
 
@@ -151,6 +164,17 @@ void EditorAssistant::joinWorker() {
         worker_.join();
     }
     busy_.store(false);
+}
+
+void EditorAssistant::joinModelWorker() {
+    if (modelWorker_.joinable()) {
+        modelWorker_.join();
+    }
+    fetchingModels_.store(false);
+}
+
+const std::vector<std::string>& EditorAssistant::activeLiveModels() const {
+    return (provider == AssistantProviderKind::HuggingFace) ? liveHfModels : liveNimModels;
 }
 
 bool EditorAssistant::hasActiveKey() const {
@@ -172,11 +196,9 @@ std::string EditorAssistant::activeModelId() const {
     if (provider == AssistantProviderKind::OfflineRecipes) return "offline-recipes";
     if (useCustomModel && customModelBuf_[0] != '\0') return trimCopy(customModelBuf_.data());
     if (provider == AssistantProviderKind::NvidiaNim) {
-        const int count = static_cast<int>(sizeof(kNimModels) / sizeof(kNimModels[0]));
-        return kNimModels[std::clamp(nimModelIndex, 0, count - 1)];
+        return !selectedNimModel.empty() ? selectedNimModel : std::string(kNimModels[0]);
     }
-    const int count = static_cast<int>(sizeof(kHfModels) / sizeof(kHfModels[0]));
-    return kHfModels[std::clamp(hfModelIndex, 0, count - 1)];
+    return !selectedHfModel.empty() ? selectedHfModel : std::string(kHfModels[0]);
 }
 
 void EditorAssistant::loadConfigAndEnv() {
@@ -203,8 +225,26 @@ void EditorAssistant::loadConfigAndEnv() {
 
         const int prov = j.value("provider", static_cast<int>(provider));
         provider = static_cast<AssistantProviderKind>(std::clamp(prov, 0, 2));
-        nimModelIndex = std::clamp(j.value("nimModelIndex", 0), 0, static_cast<int>(sizeof(kNimModels) / sizeof(kNimModels[0])) - 1);
-        hfModelIndex  = std::clamp(j.value("hfModelIndex", 0),  0, static_cast<int>(sizeof(kHfModels) / sizeof(kHfModels[0])) - 1);
+
+        const int nimCount = static_cast<int>(sizeof(kNimModels) / sizeof(kNimModels[0]));
+        const int hfCount  = static_cast<int>(sizeof(kHfModels) / sizeof(kHfModels[0]));
+        const std::string savedNimModel = trimCopy(j.value("selectedNimModel", std::string{}));
+        const std::string savedHfModel  = trimCopy(j.value("selectedHfModel", std::string{}));
+        if (!savedNimModel.empty()) {
+            selectedNimModel = savedNimModel;
+        } else if (j.contains("nimModelIndex") && j["nimModelIndex"].is_number_integer()) {
+            selectedNimModel = kNimModels[std::clamp(j.value("nimModelIndex", 0), 0, nimCount - 1)];
+        } else {
+            selectedNimModel = kNimModels[0];
+        }
+        if (!savedHfModel.empty()) {
+            selectedHfModel = savedHfModel;
+        } else if (j.contains("hfModelIndex") && j["hfModelIndex"].is_number_integer()) {
+            selectedHfModel = kHfModels[std::clamp(j.value("hfModelIndex", 0), 0, hfCount - 1)];
+        } else {
+            selectedHfModel = kHfModels[0];
+        }
+
         useCustomModel = j.value("useCustomModel", false);
         autoApply = j.value("autoApply", false);
         copyBuf(customModelBuf_.data(), customModelBuf_.size(), j.value("customModel", std::string{}));
@@ -226,8 +266,8 @@ bool EditorAssistant::saveConfig() {
         fs::create_directories(p.parent_path(), ec);
         json j{
             {"provider", static_cast<int>(provider)},
-            {"nimModelIndex", nimModelIndex},
-            {"hfModelIndex", hfModelIndex},
+            {"selectedNimModel", trimCopy(selectedNimModel)},
+            {"selectedHfModel", trimCopy(selectedHfModel)},
             {"useCustomModel", useCustomModel},
             {"customModel", trimCopy(customModelBuf_.data())},
             {"autoApply", autoApply},
@@ -324,6 +364,29 @@ void EditorAssistant::tick(EditorState& editor) {
         if (done.ok && autoApply && !messages.back().proposals.empty()) {
             applyProposal(messages.size() - 1, editor);
         }
+    }
+
+    // Collect async live /v1/models catalog fetch
+    PendingModelsResult modelsDone;
+    bool hasModelsDone = false;
+    {
+        std::lock_guard<std::mutex> lock(modelResultMutex_);
+        if (pendingModels_.ready) {
+            modelsDone = std::move(pendingModels_);
+            pendingModels_ = PendingModelsResult{};
+            hasModelsDone = true;
+        }
+    }
+    if (hasModelsDone) {
+        joinModelWorker();
+        if (modelsDone.ok) {
+            if (modelsDone.provider == AssistantProviderKind::HuggingFace) {
+                liveHfModels = std::move(modelsDone.models);
+            } else {
+                liveNimModels = std::move(modelsDone.models);
+            }
+        }
+        liveModelsStatus = std::move(modelsDone.status);
     }
 }
 
@@ -639,7 +702,7 @@ bool EditorAssistant::postChatCompletionsHttps(
         outError = "WinHttpOpen failed";
         return false;
     }
-    WinHttpSetTimeouts(hSession, 15000, 15000, 60000, 60000);
+    WinHttpSetTimeouts(hSession, 15000, 15000, 120000, 120000);
 
     HINTERNET hConnect = WinHttpConnect(hSession, host.c_str(), port, 0);
     if (!hConnect) {
@@ -715,6 +778,165 @@ bool EditorAssistant::postChatCompletionsHttps(
 #endif
 }
 
+bool EditorAssistant::httpGetJsonHttps(
+    const std::string& url,
+    const std::string& bearerToken,
+    std::string& outResponseBody,
+    std::string& outError,
+    const std::atomic<bool>& cancelFlag) {
+#ifdef _WIN32
+    const std::wstring wUrl = utf8ToWide(url);
+    URL_COMPONENTS uc{};
+    uc.dwStructSize = sizeof(uc);
+    uc.dwSchemeLength = static_cast<DWORD>(-1);
+    uc.dwHostNameLength = static_cast<DWORD>(-1);
+    uc.dwUrlPathLength = static_cast<DWORD>(-1);
+    uc.dwExtraInfoLength = static_cast<DWORD>(-1);
+    if (!WinHttpCrackUrl(wUrl.c_str(), static_cast<DWORD>(wUrl.size()), 0, &uc)) {
+        outError = "Invalid catalog URL";
+        return false;
+    }
+
+    const std::wstring host(uc.lpszHostName, uc.dwHostNameLength);
+    std::wstring path(uc.lpszUrlPath, uc.dwUrlPathLength);
+    if (uc.dwExtraInfoLength > 0) path.append(uc.lpszExtraInfo, uc.dwExtraInfoLength);
+    const bool isHttps = (uc.nScheme == INTERNET_SCHEME_HTTPS);
+    const INTERNET_PORT port = uc.nPort ? uc.nPort : (isHttps ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT);
+
+    HINTERNET hSession = WinHttpOpen(L"HeliosEngine-Assistant/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!hSession) {
+        outError = "WinHttpOpen failed";
+        return false;
+    }
+    WinHttpSetTimeouts(hSession, 15000, 15000, 30000, 30000);
+
+    HINTERNET hConnect = WinHttpConnect(hSession, host.c_str(), port, 0);
+    if (!hConnect) {
+        WinHttpCloseHandle(hSession);
+        outError = "WinHttpConnect failed";
+        return false;
+    }
+
+    HINTERNET hRequest = WinHttpOpenRequest(
+        hConnect, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
+        WINHTTP_DEFAULT_ACCEPT_TYPES, isHttps ? WINHTTP_FLAG_SECURE : 0);
+    if (!hRequest) {
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        outError = "WinHttpOpenRequest failed";
+        return false;
+    }
+
+    std::string headerStr = "Accept: application/json\r\n";
+    if (!bearerToken.empty()) {
+        headerStr += "Authorization: Bearer " + bearerToken + "\r\n";
+    }
+    const std::wstring headers = utf8ToWide(headerStr);
+    WinHttpAddRequestHeaders(hRequest, headers.c_str(), static_cast<DWORD>(headers.size()), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+
+    BOOL sent = WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0);
+    if (!sent || !WinHttpReceiveResponse(hRequest, nullptr)) {
+        const DWORD errCode = GetLastError();
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        outError = "HTTP GET failed (WinHTTP error " + std::to_string(errCode) + ")";
+        return false;
+    }
+
+    DWORD statusCode = 0;
+    DWORD statusSize = sizeof(statusCode);
+    WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                        WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &statusSize, WINHTTP_NO_HEADER_INDEX);
+
+    outResponseBody.clear();
+    DWORD avail = 0;
+    while (!cancelFlag.load() && WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
+        std::string chunk(avail, '\0');
+        DWORD readBytes = 0;
+        if (!WinHttpReadData(hRequest, chunk.data(), avail, &readBytes)) break;
+        chunk.resize(readBytes);
+        outResponseBody += chunk;
+        if (outResponseBody.size() > 4 * 1024 * 1024) break;
+    }
+
+    WinHttpCloseHandle(hRequest);
+    WinHttpCloseHandle(hConnect);
+    WinHttpCloseHandle(hSession);
+
+    if (cancelFlag.load()) {
+        outError = "Request cancelled";
+        return false;
+    }
+    if (statusCode < 200 || statusCode >= 300) {
+        std::string snippet = outResponseBody.substr(0, std::min<size_t>(outResponseBody.size(), 240));
+        outError = "HTTP " + std::to_string(statusCode) + (snippet.empty() ? "" : (": " + snippet));
+        return false;
+    }
+    return true;
+#else
+    (void)url; (void)bearerToken; (void)outResponseBody; (void)cancelFlag;
+    outError = "Live model fetch is currently Windows-only.";
+    return false;
+#endif
+}
+
+void EditorAssistant::fetchLiveModels() {
+    if (provider == AssistantProviderKind::OfflineRecipes || fetchingModels_.load()) return;
+
+    const AssistantProviderKind targetProvider = provider;
+    const std::string provLabel = activeProviderLabel();
+    const std::string endpoint = (targetProvider == AssistantProviderKind::NvidiaNim) ? kNimModelsEndpoint : kHfModelsEndpoint;
+    const std::string key = trimCopy(targetProvider == AssistantProviderKind::NvidiaNim ? nimKeyBuf_.data() : hfKeyBuf_.data());
+
+    joinModelWorker();
+    cancelRequested_.store(false);
+    fetchingModels_.store(true);
+    liveModelsStatus = "Fetching live " + provLabel + " catalog...";
+
+    modelWorker_ = std::thread([this, targetProvider, provLabel, endpoint, key]() {
+        PendingModelsResult res;
+        res.provider = targetProvider;
+        std::string respBody;
+        std::string err;
+        if (!httpGetJsonHttps(endpoint, key, respBody, err, cancelRequested_)) {
+            res.ok = false;
+            res.status = "Catalog fetch failed: " + redactKey(err, key);
+        } else {
+            try {
+                const json r = json::parse(respBody);
+                if (r.contains("data") && r["data"].is_array()) {
+                    for (const auto& item : r["data"]) {
+                        if (item.is_object() && item.contains("id") && item["id"].is_string()) {
+                            const std::string id = trimCopy(item["id"].get<std::string>());
+                            if (!id.empty()) res.models.push_back(id);
+                        }
+                    }
+                }
+                std::sort(res.models.begin(), res.models.end(), [](const std::string& a, const std::string& b) {
+                    return toLowerCopy(a) < toLowerCopy(b);
+                });
+                res.models.erase(std::unique(res.models.begin(), res.models.end()), res.models.end());
+                res.ok = !res.models.empty();
+                if (res.ok) {
+                    res.status = "Loaded " + std::to_string(res.models.size()) + " live " + provLabel + " models";
+                } else {
+                    res.status = "Catalog returned 0 models for " + provLabel;
+                }
+            } catch (const std::exception& ex) {
+                res.ok = false;
+                res.status = "Catalog parse error: " + redactKey(ex.what(), key);
+            }
+        }
+        res.ready = true;
+        {
+            std::lock_guard<std::mutex> lock(modelResultMutex_);
+            pendingModels_ = std::move(res);
+        }
+        fetchingModels_.store(false);
+    });
+}
+
 void EditorAssistant::sendPrompt(
     const std::string& rawPrompt,
     const Registry& registry,
@@ -768,7 +990,7 @@ void EditorAssistant::sendPrompt(
         {"model", modelId},
         {"messages", std::move(chatMsgs)},
         {"temperature", 0.35},
-        {"max_tokens", 1200},
+        {"max_tokens", 2048},
         {"stream", false}
     };
     const std::string bodyStr = payload.dump();

@@ -63,6 +63,10 @@ public:
     void cancelRequest();
     void clearConversation();
 
+    void fetchLiveModels();
+    bool isFetchingModels() const { return fetchingModels_.load(); }
+    const std::vector<std::string>& activeLiveModels() const;
+
     void applyProposal(size_t messageIndex, EditorState& editor);
     void discardProposal(size_t messageIndex);
 
@@ -77,8 +81,12 @@ public:
 
     // UI-bound state
     AssistantProviderKind provider = AssistantProviderKind::NvidiaNim;
-    int nimModelIndex = 0;
-    int hfModelIndex = 0;
+    std::string selectedNimModel = "moonshotai/kimi-k3.1-pro";
+    std::string selectedHfModel = "moonshotai/Kimi-K3.1-Pro";
+    std::vector<std::string> liveNimModels{};
+    std::vector<std::string> liveHfModels{};
+    std::array<char, 96> modelFilterBuf_{};
+    std::string liveModelsStatus{};
     bool useCustomModel = false;
     bool autoApply = false;
     bool showKeys = false;
@@ -108,8 +116,17 @@ private:
         std::vector<AssistantProposalItem> proposals{};
     };
 
+    struct PendingModelsResult {
+        bool ready = false;
+        bool ok = false;
+        AssistantProviderKind provider = AssistantProviderKind::NvidiaNim;
+        std::vector<std::string> models{};
+        std::string status{};
+    };
+
     void loadConfigAndEnv();
     void joinWorker();
+    void joinModelWorker();
     static std::string configFilePath();
     static std::string buildSystemPrompt();
     static std::string buildContextSummary(
@@ -138,11 +155,22 @@ private:
         std::string& outError,
         const std::atomic<bool>& cancelFlag);
 
+    static bool httpGetJsonHttps(
+        const std::string& url,
+        const std::string& bearerToken,
+        std::string& outResponseBody,
+        std::string& outError,
+        const std::atomic<bool>& cancelFlag);
+
     std::atomic<bool> busy_{false};
+    std::atomic<bool> fetchingModels_{false};
     std::atomic<bool> cancelRequested_{false};
     std::thread worker_{};
+    std::thread modelWorker_{};
     std::mutex resultMutex_{};
+    std::mutex modelResultMutex_{};
     PendingResult pendingResult_{};
+    PendingModelsResult pendingModels_{};
     size_t lastAppliedMsgIdx_ = static_cast<size_t>(-1);
     bool initialized_ = false;
 };
