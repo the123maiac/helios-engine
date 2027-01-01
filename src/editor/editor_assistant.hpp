@@ -1,0 +1,150 @@
+#pragma once
+
+#include "core/types.hpp"
+
+#include <array>
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace helios {
+
+class Registry;
+struct AssetLibrary;
+
+enum class AssistantProviderKind : int {
+    NvidiaNim = 0,
+    HuggingFace = 1,
+    OfflineRecipes = 2
+};
+
+struct AssistantProposalItem {
+    std::string actionJson{};
+    std::string summary{};
+};
+
+struct AssistantMessage {
+    bool isUser = false;
+    bool isError = false;
+    std::string providerLabel{};
+    std::string modelLabel{};
+    std::string text{};
+    std::string reasoning{};
+    bool showReasoning = false;
+    std::vector<AssistantProposalItem> proposals{};
+    bool proposalsHandled = false;
+    bool proposalsApplied = false;
+    std::vector<std::string> applyResults{};
+};
+
+class EditorAssistant {
+public:
+    EditorAssistant() = default;
+    ~EditorAssistant();
+
+    EditorAssistant(const EditorAssistant&) = delete;
+    EditorAssistant& operator=(const EditorAssistant&) = delete;
+
+    void init();
+    void shutdown();
+
+    // Polls background HTTP thread for completed responses and syncs execution results.
+    void tick(EditorState& editor);
+
+    void sendPrompt(
+        const std::string& userPrompt,
+        const Registry& registry,
+        const AssetLibrary& assets,
+        const RenderSettings& settings,
+        const EditorState& editor);
+
+    void cancelRequest();
+    void clearConversation();
+
+    void applyProposal(size_t messageIndex, EditorState& editor);
+    void discardProposal(size_t messageIndex);
+
+    bool saveConfig();
+    void clearSavedKeys();
+
+    bool isBusy() const { return busy_.load(); }
+    bool hasAnyKey() const { return nimKeyBuf_[0] != '\0' || hfKeyBuf_[0] != '\0'; }
+    bool hasActiveKey() const;
+    std::string activeProviderLabel() const;
+    std::string activeModelId() const;
+
+    // UI-bound state
+    AssistantProviderKind provider = AssistantProviderKind::NvidiaNim;
+    int nimModelIndex = 0;
+    int hfModelIndex = 0;
+    bool useCustomModel = false;
+    bool autoApply = false;
+    bool showKeys = false;
+    bool settingsExpanded = false;
+    bool configDirty = false;
+    std::string configStatus{};
+
+    std::array<char, 192> customModelBuf_{};
+    std::array<char, 256> nimKeyBuf_{};
+    std::array<char, 256> hfKeyBuf_{};
+    std::array<char, 1024> inputBuf_{};
+
+    std::vector<AssistantMessage> messages{};
+
+    static const char* const* nvidiaModels(int& outCount);
+    static const char* const* huggingFaceModels(int& outCount);
+
+private:
+    struct PendingResult {
+        bool ready = false;
+        bool ok = false;
+        std::string providerLabel{};
+        std::string modelLabel{};
+        std::string text{};
+        std::string reasoning{};
+        std::string errorMsg{};
+        std::vector<AssistantProposalItem> proposals{};
+    };
+
+    void loadConfigAndEnv();
+    void joinWorker();
+    static std::string configFilePath();
+    static std::string buildSystemPrompt();
+    static std::string buildContextSummary(
+        const Registry& registry,
+        const AssetLibrary& assets,
+        const RenderSettings& settings,
+        const EditorState& editor);
+    static void parseAssistantContent(
+        const std::string& raw,
+        std::string& outText,
+        std::string& outReasoning,
+        std::vector<AssistantProposalItem>& outProposals);
+    static std::string summarizeActionJson(const std::string& actionJson);
+
+    AssistantMessage buildOfflineReply(
+        const std::string& prompt,
+        const Registry& registry,
+        const RenderSettings& settings,
+        const EditorState& editor);
+
+    static bool postChatCompletionsHttps(
+        const std::string& url,
+        const std::string& bearerToken,
+        const std::string& bodyJson,
+        std::string& outResponseBody,
+        std::string& outError,
+        const std::atomic<bool>& cancelFlag);
+
+    std::atomic<bool> busy_{false};
+    std::atomic<bool> cancelRequested_{false};
+    std::thread worker_{};
+    std::mutex resultMutex_{};
+    PendingResult pendingResult_{};
+    size_t lastAppliedMsgIdx_ = static_cast<size_t>(-1);
+    bool initialized_ = false;
+};
+
+} // namespace helios

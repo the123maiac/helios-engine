@@ -1940,6 +1940,12 @@ void AgentBridge::publishState(const AgentContext& ctx, bool running) {
     writeFileAtomic(statePath.string(), buildStateJson(ctx, running).dump(2));
 }
 
+BatchCommandResult AgentBridge::executeActionJson(const std::string& cmdJsonStr, AgentContext& ctx) {
+    int waitFrames = 0;
+    bool waitShot = false;
+    return executeJsonCommand(cmdJsonStr, 0, ctx, waitFrames, waitShot);
+}
+
 void AgentBridge::tick(AgentContext& ctx, float dt) {
     // 1. Live IPC mailbox polling
     if (ipcEnabled_) {

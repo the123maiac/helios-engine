@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/interfaces.hpp"
+#include "editor/editor_assistant.hpp"
 
 #include <array>
 #include <cstddef>
@@ -78,6 +79,7 @@ private:
     void drawProfilerPanel(const FrameStats& stats, const Registry& registry);
     void drawConsolePanel();
     void drawDebuggerPanel(EditorState& editor);
+    void drawAssistantPanel(Registry& registry, AssetLibrary& assets, RenderSettings& settings, EditorState& editor);
     void drawPopupsAndModals(Registry& registry, EditorState& editor);
     void evaluateSequencer(Registry& registry, RenderSettings& settings);
 
@@ -102,6 +104,8 @@ private:
     bool showProfiler_ = true;
     bool showConsole_ = true;
     bool showDebugger_ = true;
+    bool showAssistant_ = true;
+    EditorAssistant assistant_{};
 
     // Popups / modals
     bool openSceneModal_ = false;

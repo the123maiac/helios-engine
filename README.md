@@ -38,6 +38,7 @@ Ready-to-run Windows x64 binaries (`helios_engine.exe`, `helios_runtime.exe`, pr
 - Viewport with gizmos and picking, Outliner, Inspector, Content Browser
 - Environment and post-FX panel, material editor, sequencer, GPU profiler, console
 - Script Debugger panel: breakpoints, call stack, frame locals/upvalues, runtime errors, step into/over/out and pause/continue over Luau's built-in debug hooks
+- Built-in **AI Assistant** panel (right dock / toolbar `AI` button): premade **NVIDIA NIM** (`nvapi-...`) & **Hugging Face** (`hf_...`) open-source model integration (Llama 3.3 70B, Qwen 2.5 Coder 32B, DeepSeek V3/R1, Mistral, custom model IDs) + **Offline Recipes**, async WinHTTP HTTPS, live scene/debugger context, and one-click undoable Proposal Cards (`Apply All` / `Discard`)
 - Compact status bar with mode/undo-readiness and debug pause location, plus debugger transport controls in the toolbar and View/Tools menus
 
 **Tiny footprint**

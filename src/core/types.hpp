@@ -851,6 +851,12 @@ struct EditorState {
     bool viewportPickRequested = false;
     glm::vec2 viewportPickCoords{0.0f}; // Local to viewport image rect
     ScriptDebuggerState scriptDebugger{};
+
+    // In-editor AI Assistant bridge queues (no heavy objects in types.hpp)
+    bool showAssistantPanel = true;
+    std::vector<std::string> assistantPendingActionJsons{};
+    std::string assistantPendingUndoLabel{};
+    std::vector<std::string> assistantLastActionResults{};
 };
 
 } // namespace helios

@@ -105,6 +105,9 @@ public:
     // Writes current state.json immediately (throttled inside tick).
     void publishState(const AgentContext& ctx, bool running = true);
 
+    // Executes a single AgentBridge JSON command synchronously on the main thread (used by in-editor AI Assistant).
+    BatchCommandResult executeActionJson(const std::string& cmdJsonStr, AgentContext& ctx);
+
     const std::vector<BatchCommandResult>& batchResults() const { return batchResults_; }
 
 private:

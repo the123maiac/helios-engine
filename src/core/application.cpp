@@ -2148,6 +2148,98 @@ int Application::run() {
             physics_->step(registry_, dt);
         }
 
+#ifndef HELIOS_RUNTIME_ONLY
+        if (!editor_.assistantPendingActionJsons.empty()) {
+            const std::string undoLabel = editor_.assistantPendingUndoLabel.empty()
+                ? std::string("AI Assistant Proposal")
+                : editor_.assistantPendingUndoLabel;
+            undoStack_.pushSnapshot(undoLabel, registry_, settings_, totalTime_);
+
+            AgentContext actx = makeAgentContext();
+            editor_.assistantLastActionResults.clear();
+
+            for (const std::string& rawAction : editor_.assistantPendingActionJsons) {
+                bool handledScript = false;
+                try {
+                    const nlohmann::json j = nlohmann::json::parse(rawAction);
+                    if (j.is_object() && j.value("cmd", "") == "create_script") {
+                        handledScript = true;
+                        std::string name = j.value("name", j.value("path", ""));
+                        const std::string content = j.value("content", "");
+                        // Sanitize strictly to assets/scripts/<safe>.luau (no traversal / absolute paths)
+                        namespace fs = std::filesystem;
+                        if (!name.empty() && name.find("..") == std::string::npos &&
+                            name.find(':') == std::string::npos && name[0] != '/' && name[0] != '\\') {
+                            std::string stem = fs::path(name).filename().string();
+                            std::string clean;
+                            for (char ch : stem) {
+                                if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+                                    (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == '.') {
+                                    clean.push_back(ch);
+                                }
+                            }
+                            if (clean.size() < 5 || clean.substr(clean.size() - 5) != ".luau") {
+                                clean += ".luau";
+                            }
+                            const fs::path scriptsDir = fs::path("assets") / "scripts";
+                            std::error_code ec;
+                            fs::create_directories(scriptsDir, ec);
+                            const fs::path outPath = scriptsDir / clean;
+                            std::ofstream ofs(outPath, std::ios::binary | std::ios::trunc);
+                            if (ofs.is_open()) {
+                                ofs.write(content.data(), static_cast<std::streamsize>(content.size()));
+                                ofs.close();
+                                const std::string relPath = "assets/scripts/" + clean;
+                                std::string attachedTo;
+                                if (j.contains("entity") && j["entity"].is_string()) {
+                                    const std::string entName = j["entity"].get<std::string>();
+                                    const EntityId eid = registry_.findByName(entName);
+                                    if (eid != kInvalidEntity && registry_.isAlive(eid)) {
+                                        auto& sc = registry_.has<ScriptComponent>(eid)
+                                            ? registry_.get<ScriptComponent>(eid)
+                                            : registry_.add<ScriptComponent>(eid);
+                                        sc.scriptPath = relPath;
+                                        sc.enabled = true;
+                                        sc.errorState = false;
+                                        attachedTo = " -> " + entName;
+                                    }
+                                } else if (editor_.selectedEntity != kInvalidEntity && registry_.isAlive(editor_.selectedEntity)) {
+                                    auto& sc = registry_.has<ScriptComponent>(editor_.selectedEntity)
+                                        ? registry_.get<ScriptComponent>(editor_.selectedEntity)
+                                        : registry_.add<ScriptComponent>(editor_.selectedEntity);
+                                    sc.scriptPath = relPath;
+                                    sc.enabled = true;
+                                    sc.errorState = false;
+                                    attachedTo = " -> " + registry_.getName(editor_.selectedEntity);
+                                }
+                                if (scripting_) scripting_->reloadScript(relPath);
+                                editor_.assistantLastActionResults.push_back("[OK] create_script: " + relPath + attachedTo);
+                            } else {
+                                editor_.assistantLastActionResults.push_back("[ERR] create_script: failed to open " + outPath.string());
+                            }
+                        } else {
+                            editor_.assistantLastActionResults.push_back("[ERR] create_script: rejected unsafe path");
+                        }
+                    }
+                } catch (const std::exception& ex) {
+                    handledScript = true;
+                    editor_.assistantLastActionResults.push_back(std::string("[ERR] invalid JSON action: ") + ex.what());
+                }
+
+                if (!handledScript) {
+                    const BatchCommandResult br = agentBridge_.executeActionJson(rawAction, actx);
+                    editor_.assistantLastActionResults.push_back(
+                        (br.ok ? "[OK] " : "[ERR] ") + br.cmd + ": " + br.message);
+                }
+            }
+
+            editor_.assistantPendingActionJsons.clear();
+            editor_.assistantPendingUndoLabel.clear();
+            syncUndoEditorState();
+            editor_.statusMessage = "AI Assistant applied " + std::to_string(editor_.assistantLastActionResults.size()) + " action(s)";
+        }
+#endif
+
         // Handle dirty Terrain/Foliage regenerated via Inspector or scripts.
         registry_.each<TerrainComponent>([this](EntityId id, TerrainComponent& ter) {
             if (ter.dirty) regenerateTerrainEntity(id);

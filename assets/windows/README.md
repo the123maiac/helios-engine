@@ -40,6 +40,7 @@ Or run `helios_engine.exe` directly with flags:
 - **Gizmos:** `W` move, `E` rotate, `R` scale
 - **Play / Stop:** `F5` (in Play mode: `WASD`, `Shift` sprint, `Space` jump, `LMB` launch physics sphere)
 - **Luau Script Debugger:** `F6` pause/continue, `F7` step into, `F8` step over, `Shift+F8` step out, `F9` toggle breakpoint at paused line
+- **Built-in AI Assistant:** Click **`AI`** in the toolbar (or `View -> AI Assistant`), paste your **NVIDIA NIM** (`nvapi-...`) or **Hugging Face** (`hf_...`) API key (or set env vars `NVIDIA_API_KEY` / `HF_TOKEN`), pick an open-source model, or use **Offline Recipes** with zero keys.
 - **General:** `Ctrl+S` save, `Ctrl+Z` / `Ctrl+Y` undo/redo, `F11` fullscreen
 
 ## Use with Any AI Agent

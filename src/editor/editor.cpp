@@ -540,10 +540,12 @@ void EditorUI::init(EditorState& state) {
     }
 
     refreshContentEntries(true);
+    assistant_.init();
     HELIOS_INFO("Editor", "Helios EditorUI initialized (assets root: {})", assetsRoot_.empty() ? "<not found>" : assetsRoot_);
 }
 
 void EditorUI::shutdown() {
+    assistant_.shutdown();
     contentEntries_.clear();
     discoveredScripts_.clear();
     discoveredScenes_.clear();
@@ -669,6 +671,7 @@ void EditorUI::draw(
 
     ensureThemeApplied();
     ImGuizmo::BeginFrame();
+    assistant_.tick(editor);
 
     gizmoActiveThisFrame_ = false;
     sanitizeSelection(registry, editor);
@@ -718,7 +721,7 @@ void EditorUI::draw(
     drawToolbar(registry, settings, editor, stats);
     drawStatusBar(editor, stats);
 
-    const ImGuiID dockspaceId = ImGui::GetID("HeliosMainDockSpace_v3");
+    const ImGuiID dockspaceId = ImGui::GetID("HeliosMainDockSpace_v4");
     const ImVec2 dockAvail = ImGui::GetContentRegionAvail();
     if (dockAvail.x > 64.0f && dockAvail.y > 64.0f) {
         ImGuiDockNode* existingNode = ImGui::DockBuilderGetNode(dockspaceId);
@@ -746,6 +749,7 @@ void EditorUI::draw(
     if (showProfiler_) drawProfilerPanel(stats, registry);
     if (showConsole_) drawConsolePanel();
     if (showDebugger_) drawDebuggerPanel(editor);
+    if (showAssistant_) drawAssistantPanel(registry, assets, settings, editor);
 
     drawPopupsAndModals(registry, editor);
 }
@@ -757,12 +761,13 @@ void EditorUI::buildDefaultLayout(unsigned int dockspaceId, float width, float h
 
     ImGuiID dockMain = dockspaceId;
     ImGuiID dockLeft = ImGui::DockBuilderSplitNode(dockMain, ImGuiDir_Left, 0.19f, nullptr, &dockMain);
-    ImGuiID dockRight = ImGui::DockBuilderSplitNode(dockMain, ImGuiDir_Right, 0.21f, nullptr, &dockMain);
+    ImGuiID dockRight = ImGui::DockBuilderSplitNode(dockMain, ImGuiDir_Right, 0.24f, nullptr, &dockMain);
     ImGuiID dockBottom = ImGui::DockBuilderSplitNode(dockMain, ImGuiDir_Down, 0.24f, nullptr, &dockMain);
 
     ImGui::DockBuilderDockWindow("Viewport", dockMain);
     ImGui::DockBuilderDockWindow("Scene Outliner", dockLeft);
     ImGui::DockBuilderDockWindow("Details", dockRight);
+    ImGui::DockBuilderDockWindow("AI Assistant", dockRight);
     ImGui::DockBuilderDockWindow("Content Browser", dockBottom);
     ImGui::DockBuilderDockWindow("Environment & Post-FX", dockBottom);
     ImGui::DockBuilderDockWindow("Material Editor", dockBottom);
@@ -940,10 +945,11 @@ void EditorUI::drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderS
         ImGui::MenuItem("GPU Profiler", nullptr, &showProfiler_);
         ImGui::MenuItem("Console Log", nullptr, &showConsole_);
         ImGui::MenuItem("Script Debugger", nullptr, &showDebugger_);
+        ImGui::MenuItem("AI Assistant", nullptr, &showAssistant_);
         ImGui::Separator();
         if (ImGui::MenuItem("Reset Default Layout")) {
             showOutliner_ = showInspector_ = showContentBrowser_ = showEnvironment_ =
-                showMaterialEditor_ = showSequencer_ = showProfiler_ = showConsole_ = showDebugger_ = true;
+                showMaterialEditor_ = showSequencer_ = showProfiler_ = showConsole_ = showDebugger_ = showAssistant_ = true;
             resetLayoutRequested_ = true;
         }
         ImGui::Separator();
@@ -1166,6 +1172,20 @@ void EditorUI::drawToolbar(Registry& /*registry*/, RenderSettings& settings, Edi
         const ImVec4 rtFg = stats.rtEnabled ? kAccentAmberHi : (stats.rtSupported ? kColorBlue : kTextMuted);
         const ImVec4 rtBg(rtFg.x * 0.22f, rtFg.y * 0.22f, rtFg.z * 0.22f, 0.92f);
         drawPillBadge(rtText, rtBg, rtFg, ImVec2(7.0f, 3.0f));
+
+        ImGui::SameLine(0.0f, 6.0f);
+        ImGui::SetCursorPosY(rowCenterOffset);
+        const ImVec4 aiCol = assistant_.hasActiveKey()
+            ? (assistant_.provider == AssistantProviderKind::NvidiaNim ? kColorGreen : (assistant_.provider == AssistantProviderKind::HuggingFace ? kColorTeal : kAccentAmber))
+            : kColorPurple;
+        ImGui::PushStyleColor(ImGuiCol_Button, showAssistant_ ? ImVec4(aiCol.x * 0.30f, aiCol.y * 0.30f, aiCol.z * 0.30f, 0.95f) : kBgElevated);
+        ImGui::PushStyleColor(ImGuiCol_Text, showAssistant_ ? aiCol : kTextMuted);
+        if (ImGui::Button("AI", ImVec2(32.0f, btnH))) {
+            showAssistant_ = !showAssistant_;
+            if (showAssistant_) ImGui::SetWindowFocus("AI Assistant");
+        }
+        ImGui::PopStyleColor(2);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Toggle Built-in AI Assistant (NVIDIA NIM / Hugging Face / Offline)");
 
         // Right-aligned Render Scale + FPS/ms telemetry pills
         char scaleBuf[32];
@@ -4252,6 +4272,228 @@ void EditorUI::refreshContentEntries(bool force) {
     std::sort(discoveredScripts_.begin(), discoveredScripts_.end());
     std::sort(discoveredScenes_.begin(), discoveredScenes_.end());
     std::sort(discoveredPrefabs_.begin(), discoveredPrefabs_.end());
+}
+
+// -----------------------------------------------------------------------------
+// Built-in AI Assistant Panel (NVIDIA NIM + Hugging Face + Offline Recipes)
+// -----------------------------------------------------------------------------
+void EditorUI::drawAssistantPanel(
+    Registry& registry,
+    AssetLibrary& assets,
+    RenderSettings& settings,
+    EditorState& editor) {
+    ImGui::SetNextWindowSize(ImVec2(360.0f, 560.0f), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("AI Assistant", &showAssistant_)) {
+        ImGui::End();
+        return;
+    }
+
+    // Header badge row
+    const std::string provLabel = assistant_.activeProviderLabel();
+    const ImVec4 badgeFg =
+        assistant_.provider == AssistantProviderKind::NvidiaNim ? kColorGreen :
+        assistant_.provider == AssistantProviderKind::HuggingFace ? kColorTeal : kAccentAmber;
+    drawPillBadge(provLabel.c_str(), ImVec4(badgeFg.x * 0.22f, badgeFg.y * 0.22f, badgeFg.z * 0.22f, 0.95f), badgeFg, ImVec2(7.0f, 3.0f));
+    ImGui::SameLine();
+    if (assistant_.isBusy()) {
+        ImGui::TextColored(kAccentAmberHi, "Thinking...");
+    } else if (!assistant_.hasActiveKey()) {
+        ImGui::TextColored(kColorRed, "Key needed");
+    } else {
+        ImGui::TextDisabled("%s", assistant_.activeModelId().c_str());
+    }
+    const float clearW = 48.0f;
+    const float hdrAvail = ImGui::GetContentRegionAvail().x;
+    if (hdrAvail > clearW + 8.0f) {
+        ImGui::SameLine(ImGui::GetCursorPosX() + hdrAvail - clearW);
+        if (ImGui::SmallButton("Clear")) assistant_.clearConversation();
+    }
+
+    // Collapsible API Keys & Model drawer
+    if (ImGui::CollapsingHeader("API Keys & Model", assistant_.settingsExpanded ? ImGuiTreeNodeFlags_DefaultOpen : 0)) {
+        assistant_.settingsExpanded = true;
+        int provIdx = static_cast<int>(assistant_.provider);
+        const char* provNames[] = {"NVIDIA NIM (nvapi-...)", "Hugging Face (hf_...)", "Offline Recipes (No Key)"};
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::Combo("##AiProvider", &provIdx, provNames, 3)) {
+            assistant_.provider = static_cast<AssistantProviderKind>(provIdx);
+            assistant_.configDirty = true;
+        }
+
+        if (assistant_.provider == AssistantProviderKind::NvidiaNim) {
+            int cnt = 0;
+            const char* const* models = EditorAssistant::nvidiaModels(cnt);
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::Combo("##NimModel", &assistant_.nimModelIndex, models, cnt)) {
+                assistant_.configDirty = true;
+            }
+        } else if (assistant_.provider == AssistantProviderKind::HuggingFace) {
+            int cnt = 0;
+            const char* const* models = EditorAssistant::huggingFaceModels(cnt);
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::Combo("##HfModel", &assistant_.hfModelIndex, models, cnt)) {
+                assistant_.configDirty = true;
+            }
+        }
+
+        if (assistant_.provider != AssistantProviderKind::OfflineRecipes) {
+            ImGui::Checkbox("Custom Model ID", &assistant_.useCustomModel);
+            if (assistant_.useCustomModel) {
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::InputTextWithHint("##CustomModel", "e.g. Qwen/Qwen3-Coder-480B-A35B-Instruct",
+                                             assistant_.customModelBuf_.data(), assistant_.customModelBuf_.size())) {
+                    assistant_.configDirty = true;
+                }
+            }
+        }
+
+        const ImGuiInputTextFlags keyFlags = assistant_.showKeys ? 0 : ImGuiInputTextFlags_Password;
+        ImGui::TextDisabled("NVIDIA NIM Key (or env NVIDIA_API_KEY):");
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::InputTextWithHint("##NimKey", "nvapi-...", assistant_.nimKeyBuf_.data(), assistant_.nimKeyBuf_.size(), keyFlags)) {
+            assistant_.configDirty = true;
+        }
+        ImGui::TextDisabled("Hugging Face Token (or env HF_TOKEN):");
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::InputTextWithHint("##HfKey", "hf_...", assistant_.hfKeyBuf_.data(), assistant_.hfKeyBuf_.size(), keyFlags)) {
+            assistant_.configDirty = true;
+        }
+
+        ImGui::Checkbox("Show Keys", &assistant_.showKeys);
+        ImGui::SameLine();
+        ImGui::Checkbox("Auto-Apply", &assistant_.autoApply);
+
+        if (ImGui::SmallButton("Save Keys (.helios/)")) {
+            assistant_.saveConfig();
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Clear Keys")) {
+            assistant_.clearSavedKeys();
+        }
+        if (!assistant_.configStatus.empty()) {
+            ImGui::TextWrapped("%s", assistant_.configStatus.c_str());
+        }
+    } else {
+        assistant_.settingsExpanded = false;
+    }
+
+    ImGui::Separator();
+
+    // Compact live context chips
+    const std::string selName = (editor.selectedEntity != kInvalidEntity && registry.isAlive(editor.selectedEntity))
+        ? registry.getName(editor.selectedEntity)
+        : std::string("None");
+    ImGui::TextDisabled("Ctx: %zu ent | Sel: %s | Err: %zu",
+                        registry.entityCount(), selName.c_str(), editor.scriptDebugger.errors.size());
+
+    // Quick-action prompt chips
+    if (ImGui::SmallButton("Sunset")) {
+        assistant_.sendPrompt("Apply a cinematic golden-hour sunset lighting preset.", registry, assets, settings, editor);
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Lanterns")) {
+        assistant_.sendPrompt("Spawn a symmetrical row of glowing stone lanterns near the walkway.", registry, assets, settings, editor);
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Spin Script")) {
+        assistant_.sendPrompt("Create a Luau spin script and attach it to the selected entity.", registry, assets, settings, editor);
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Explain")) {
+        assistant_.sendPrompt("Explain the selected entity and current scene setup.", registry, assets, settings, editor);
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Fix Err")) {
+        assistant_.sendPrompt("Diagnose and fix any current script or debugger error.", registry, assets, settings, editor);
+    }
+
+    ImGui::Separator();
+
+    // Scrollable chat transcript + proposal cards
+    const float footerH = 62.0f;
+    if (ImGui::BeginChild("##AssistantHistory", ImVec2(0.0f, -footerH), kChildBorder)) {
+        for (size_t i = 0; i < assistant_.messages.size(); ++i) {
+            auto& msg = assistant_.messages[i];
+            ImGui::PushID(static_cast<int>(i));
+
+            if (msg.isUser) {
+                ImGui::TextColored(kAccentAmberHi, "You");
+                ImGui::TextWrapped("%s", msg.text.c_str());
+            } else {
+                ImGui::TextColored(msg.isError ? kColorRed : kColorTeal,
+                                   "%s (%s)", msg.providerLabel.c_str(), msg.modelLabel.c_str());
+                if (!msg.reasoning.empty()) {
+                    if (ImGui::TreeNode("Reasoning")) {
+                        ImGui::PushStyleColor(ImGuiCol_Text, kTextMuted);
+                        ImGui::TextWrapped("%s", msg.reasoning.c_str());
+                        ImGui::PopStyleColor();
+                        ImGui::TreePop();
+                    }
+                }
+                ImGui::TextWrapped("%s", msg.text.c_str());
+
+                if (!msg.proposals.empty()) {
+                    ImGui::Spacing();
+                    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.14f, 0.17f, 0.21f, 0.96f));
+                    const float cardH = std::min(190.0f, 52.0f + static_cast<float>(msg.proposals.size()) * 19.0f);
+                    if (ImGui::BeginChild("##ProposalCard", ImVec2(0.0f, cardH), kChildBorder)) {
+                        ImGui::TextColored(kAccentAmberHi, "Proposed Actions (%zu):", msg.proposals.size());
+                        for (const auto& prop : msg.proposals) {
+                            ImGui::BulletText("%s", prop.summary.c_str());
+                        }
+                        if (!msg.proposalsHandled) {
+                            if (ImGui::SmallButton("Apply All (Undoable)")) {
+                                assistant_.applyProposal(i, editor);
+                            }
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("Discard")) {
+                                assistant_.discardProposal(i);
+                            }
+                        } else if (msg.proposalsApplied) {
+                            ImGui::TextColored(kColorGreen, "Applied (Ctrl+Z to undo)");
+                            for (const auto& r : msg.applyResults) {
+                                ImGui::TextWrapped("  %s", r.c_str());
+                            }
+                        } else {
+                            ImGui::TextDisabled("Discarded");
+                        }
+                    }
+                    ImGui::EndChild();
+                    ImGui::PopStyleColor();
+                }
+            }
+            ImGui::Separator();
+            ImGui::PopID();
+        }
+        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 24.0f) {
+            ImGui::SetScrollHereY(1.0f);
+        }
+    }
+    ImGui::EndChild();
+
+    // Composer bar
+    ImGui::BeginDisabled(assistant_.isBusy());
+    const float sendBtnW = 58.0f;
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - sendBtnW - 6.0f);
+    const bool submitted = ImGui::InputTextWithHint(
+        "##AssistantInput", "Ask Helios AI (e.g. 'add neon sunset')...",
+        assistant_.inputBuf_.data(), assistant_.inputBuf_.size(),
+        ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (assistant_.isBusy()) {
+        if (ImGui::Button("Stop", ImVec2(sendBtnW, 0.0f))) {
+            assistant_.cancelRequest();
+        }
+    } else {
+        const bool clicked = ImGui::Button("Send", ImVec2(sendBtnW, 0.0f));
+        if ((submitted || clicked) && assistant_.inputBuf_[0] != '\0') {
+            assistant_.sendPrompt(assistant_.inputBuf_.data(), registry, assets, settings, editor);
+            assistant_.inputBuf_.fill('\0');
+        }
+    }
+
+    ImGui::End();
 }
 
 } // namespace helios
