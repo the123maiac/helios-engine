@@ -115,7 +115,7 @@ Helios is designed to be driven by agents such as Antigravity, Claude Code, Code
 
 - `tools/helios_cli.py`: JSON-first CLI (`doctor`, `build`, `assets`, `scene`, `script`, `capture`, `world`, `prefab`, `live`, `playtest`, `export-game`)
 - `tools/helios_mcp.py`: stdio MCP server exposing 31 tools, including `helios_scene_lint` for offline scene checks
-- Offline workflow: `scene lint` validates scene JSON structure without a compiled binary or GPU; `script create --content` / `--content-file` and `script attach` author and wire Luau scripts
+- Offline workflow: `scene lint` validates scene JSON and `model validate <file.glb>` checks GLB/glTF structure, triangles and bounds without a compiled binary or GPU; `script create --content` / `--content-file` and `script attach` author and wire Luau scripts
 - Installers: `scripts/install.ps1` (toolchain via winget) and `scripts/install_agents.ps1` (local agent configs under `.helios/agent-configs/`)
 - Live IPC: a file mailbox (`.helios/ipc/cmd.json` to `result.json` and `state.json`) for controlling a running editor, with no sockets
 - Headless flags: `--list-assets`, `--validate-scene`, `--export-blank`, `--export-demo`, `--batch-commands`

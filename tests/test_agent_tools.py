@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import struct
 import shutil
 import subprocess
 import sys
@@ -682,6 +683,17 @@ def test_cli_prefab_validate(tmp: Path) -> None:
     record("cli prefab validate catches root/dup/cycle/scale/script", p.returncode != 0 and all(k in errs for k in ("rootId", "duplicate entity id", "cycle", "zero scale", "script not found")), errs[:200])
 
 
+def test_cli_model_validate(tmp: Path) -> None:
+    doc={"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3}]}],
+         "accessors":[{"count":3,"min":[-1,0,-1],"max":[1,2,1]},{"count":3},{"count":3},{"count":3}],"materials":[{}]}
+    js=json.dumps(doc).encode(); js+=b" "*((-len(js))%4)
+    glb=tmp/"tri.glb"; glb.write_bytes(b"glTF"+struct.pack("<II",2,12+8+len(js))+struct.pack("<I4s",len(js),b"JSON")+js)
+    p,d=run_cli("model","validate",str(glb))
+    record("cli model validate good GLB", p.returncode==0 and d.get("ok") and d.get("triangles")==1 and d.get("bounds")==[[-1,0,-1],[1,2,1]], f"rc={p.returncode} {d}")
+    bad=tmp/"bad.glb"; bad.write_bytes(b"nope")
+    p,d=run_cli("model","validate",str(bad))
+    record("cli model validate rejects bad GLB", p.returncode!=0 and not d.get("ok"), f"rc={p.returncode}")
+
 def main() -> int:
     test_cli_global_flags()
     with tempfile.TemporaryDirectory(prefix="helios_agent_offline_") as td:
@@ -692,6 +704,7 @@ def main() -> int:
         test_cli_scene_lint(tmp / "scene")
         test_cli_scene_audit(tmp / "scene")
         test_cli_prefab_validate(tmp / "scene")
+        test_cli_model_validate(tmp / "scene")
         test_cli_script_content_and_attach(tmp / "scripts")
         test_installers(tmp)
         test_mcp_offline(tmp / "mcp")
