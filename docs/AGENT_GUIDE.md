@@ -270,3 +270,5 @@ end
 | `engine.drawHudText` | `(x, y, text [, scale, r, g, b, a, normalized])` |
 | `engine.playAnimation` | `(entity, clipName [, blendDuration, loop])` |
 | `engine.after` | `(seconds, fn)` *(one-shot delayed timer; cleared on reload/destroy)* |
+
+**Offline model validate (no binary/GPU):** `python tools/helios_cli.py model validate assets/models/prop.glb --max-triangles 250000` — checks GLB/glTF structure, counts, triangles, bounds, missing normals/UVs, external buffers and required extensions before import (e.g. TRELLIS.2 output).
