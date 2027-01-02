@@ -13,6 +13,8 @@
 namespace helios {
 
 struct MeshAllocation {
+    static constexpr uint32_t kMaxMeshLods = 3;
+
     uint32_t meshInfoIndex = 0;
     uint32_t indexCount = 0;
     uint32_t indexCapacity = 0;
@@ -23,6 +25,11 @@ struct MeshAllocation {
     uint32_t firstMeshlet = 0;
     uint32_t meshletCount = 0;
     uint32_t meshletCapacity = 0;
+    uint32_t lodCount = 1;
+    uint32_t lodFirstIndex[kMaxMeshLods]{};
+    uint32_t lodIndexCount[kMaxMeshLods]{};
+    uint32_t lodMeshInfoSlot[kMaxMeshLods]{};
+    float    lodDistances[kMaxMeshLods]{0.0f, 35.0f, 80.0f};
     uint64_t signature = 0;
     bool     hasSkinning = false;
     uint32_t skinAttrOffset = 0; // in vertices inside skinAttrBuffer_
@@ -107,6 +114,7 @@ private:
     void buildMeshlets(const MeshData& mesh, uint32_t meshInfoIdx, int32_t vertexOffset,
                        uint32_t firstIndex, std::vector<uint32_t>& outReorderedIndices,
                        std::vector<gpu::GpuMeshlet>& outMeshlets);
+    void buildLodIndices(const MeshData& mesh, uint32_t gridRes, std::vector<uint32_t>& outIndices);
     void updateMeshInPlaceOrRealloc(const VkContext& ctx, uint32_t meshInfoIdx, const MeshData& mesh, uint64_t newSig);
     void compactAllMeshes(const VkContext& ctx, const AssetLibrary& assets);
 

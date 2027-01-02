@@ -1651,10 +1651,12 @@ void Renderer::renderFrame(
     if (instances.capacity() < registry.entityCount()) instances.reserve(registry.entityCount() + 64);
     waterItems_.clear();
     skinnedDraws_.clear();
+    lodDraws_.clear();
     uint64_t totalTris = 0;
 
     uint32_t dynVertCursor = MeshManager::kDynamicVertexBase;
     uint32_t skinSlot = 0;
+    uint32_t lodDowngrades = 0;
     auto* boneDst = static_cast<glm::mat4*>(boneMatrixBuf_[fIdx].mapped);
 
     registry.each<MeshRendererComponent>([&](EntityId ent, MeshRendererComponent& mr) {
@@ -1689,6 +1691,26 @@ void Renderer::renderFrame(
         }
         if (instances.size() >= gpu::kMaxInstances) return;
 
+        uint32_t activeMeshIdx = static_cast<uint32_t>(mIdx);
+        const MeshAllocation* activeAlloc = alloc;
+        if (!isWater && alloc->lodCount > 1 && !alloc->hasSkinning) {
+            const glm::vec3 worldCenter = glm::vec3(tc->world * glm::vec4(alloc->sphere.center, 1.0f));
+            const float camDist = glm::length(worldCenter - camera.position);
+            uint32_t chosenLod = 0;
+            if (alloc->lodCount > 2 && camDist >= alloc->lodDistances[2]) chosenLod = 2;
+            else if (camDist >= alloc->lodDistances[1]) chosenLod = 1;
+            if (chosenLod > 0) {
+                activeMeshIdx = alloc->lodMeshInfoSlot[chosenLod];
+                activeAlloc = meshMgr_.getMeshAlloc(activeMeshIdx);
+                if (!activeAlloc) {
+                    activeMeshIdx = static_cast<uint32_t>(mIdx);
+                    activeAlloc = alloc;
+                } else {
+                    ++lodDowngrades;
+                }
+            }
+        }
+
         const uint32_t instIdx = static_cast<uint32_t>(instances.size());
         gpu::GpuInstance gi{};
         gi.model = tc->world;
@@ -1697,7 +1719,7 @@ void Renderer::renderFrame(
         gi.roughnessMul = mr.roughnessMul;
         gi.metallicMul = mr.metallicMul;
         gi.emissiveMul = mr.emissiveMul;
-        gi.meshIndex = static_cast<uint32_t>(mIdx);
+        gi.meshIndex = activeMeshIdx;
         gi.materialIndex = static_cast<uint32_t>(matIdx);
         gi.entityId = ent;
         gi.flags = gpu::kInstVisible;
@@ -1741,20 +1763,22 @@ void Renderer::renderFrame(
         }
 
         instances.push_back(gi);
-        totalTris += alloc->indexCount / 3;
+        totalTris += activeAlloc->indexCount / 3;
 
         if (!isWater) {
-            if (!isSkinned && useMeshlets && alloc->meshletCount > 0) {
+            if (!isSkinned && useMeshlets && activeMeshIdx == static_cast<uint32_t>(mIdx) && alloc->meshletCount > 0) {
                 for (uint32_t m = 0; m < alloc->meshletCount; ++m) {
                     if (meshletJobs.size() < gpu::kMaxMeshletJobs) {
                         meshletJobs.push_back({instIdx, alloc->firstMeshlet + m});
                     }
                 }
+            } else if (!isSkinned && useMeshlets && activeMeshIdx != static_cast<uint32_t>(mIdx)) {
+                lodDraws_.push_back({instIdx, activeAlloc->indexCount, activeAlloc->firstIndex, activeAlloc->vertexOffset});
             }
             if (useRt && !isSkinned) {
                 const uint64_t blasAddr = rt_.ensureStaticBlas(
-                    ctx_, static_cast<uint32_t>(mIdx), vbAddr, ibAddr,
-                    alloc->vertexCount, alloc->vertexOffset, alloc->indexCount, alloc->firstIndex);
+                    ctx_, activeMeshIdx, vbAddr, ibAddr,
+                    activeAlloc->vertexCount, activeAlloc->vertexOffset, activeAlloc->indexCount, activeAlloc->firstIndex);
                 if (blasAddr != 0) {
                     const uint32_t mask = (gi.flags & gpu::kInstCastShadow) ? 0x03u : 0x02u;
                     rtInstances.push_back({blasAddr, tc->world, instIdx, mask});
@@ -1764,6 +1788,7 @@ void Renderer::renderFrame(
     });
 
     lastSkinnedCount_ = skinSlot;
+    lastLodDowngrades_ = lodDowngrades;
     lastTotalInstances_ = static_cast<uint32_t>(instances.size());
     lastTotalTriangles_ = totalTris;
     lastClusterCount_ = static_cast<uint32_t>(meshletJobs.size());
@@ -2311,10 +2336,13 @@ void Renderer::renderFrame(
             vkCmdDrawIndexedIndirectCount(cmd, indirectCmdBuf_.buffer, 0, drawCountBuf_.buffer, 0,
                                           maxDraws, sizeof(gpu::DrawIndexedIndirectCmd));
 
-            // Direct draw skinned characters cleanly when meshlet culling skips them
+            // Direct draw skinned characters and LOD-downgraded instances cleanly when meshlet culling skips them
             if (useMeshletsThisFrame) {
                 for (const auto& sd : skinnedDraws_) {
                     vkCmdDrawIndexed(cmd, sd.indexCount, 1, sd.firstIndex, static_cast<int32_t>(sd.dstVertexOffset), sd.instanceIndex);
+                }
+                for (const auto& ld : lodDraws_) {
+                    vkCmdDrawIndexed(cmd, ld.indexCount, 1, ld.firstIndex, ld.vertexOffset, ld.instanceIndex);
                 }
             }
         }
@@ -2962,7 +2990,8 @@ void Renderer::renderFrame(
     frameSlot_ = (frameSlot_ + 1) % gpu::kMaxFramesInFlight;
     ++frameCounter_;
 
-    stats.drawCalls = lastVisibleDraws_ + static_cast<uint32_t>(foliageBatches_.size());
+    // Direct draw LOD-downgraded instances count cleanly inside drawCalls
+    stats.drawCalls = lastVisibleDraws_ + static_cast<uint32_t>(foliageBatches_.size()) + (useMeshletsThisFrame ? static_cast<uint32_t>(lodDraws_.size()) : 0u);
     stats.culledDrawCalls = useMeshletsThisFrame
         ? ((lastClusterCount_ >= lastVisibleDraws_) ? (lastClusterCount_ - lastVisibleDraws_) : 0)
         : ((lastTotalInstances_ >= lastVisibleDraws_) ? (lastTotalInstances_ - lastVisibleDraws_) : 0);
@@ -2982,6 +3011,7 @@ void Renderer::renderFrame(
         ? (lastClusterCount_ - lastVisibleDraws_) : 0;
     stats.foliageInstances = lastFoliageCount_;
     stats.skinnedEntities = lastSkinnedCount_;
+    stats.lodDowngrades = lastLodDowngrades_;
 }
 
 EntityId Renderer::pickEntity(int viewportX, int viewportY, const Registry& registry,
