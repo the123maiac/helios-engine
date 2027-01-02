@@ -653,6 +653,20 @@ def test_offline_scene_validation(tmp: Path) -> None:
     p, d = run_cli("scene", "set-settings", str(scene), "--key", "timeOfDay", "--value", "inf")
     record("cli rejects non-finite setting, scene unchanged",
            p.returncode != 0 and scene.read_text(encoding="utf-8") == before, f"rc={p.returncode}")
+def test_cli_scene_audit(tmp: Path) -> None:
+    scene = tmp / "audit_scene.json"
+    scene.write_text((ENGINE_DIR / "assets/scenes/blank_starter.json").read_text(encoding="utf-8"), encoding="utf-8")
+    p, d = run_cli("scene", "audit", str(scene))
+    ok = p.returncode == 0 and isinstance(d, dict) and d.get("ok") is True and d.get("counts", {}).get("entities") == 2 and d.get("counts", {}).get("lights") == 1
+    record("cli scene audit clean scene", ok, f"rc={p.returncode} counts={(d or {}).get('counts') if isinstance(d, dict) else None}")
+    doc = json.loads(scene.read_text(encoding="utf-8"))
+    bad = dict(doc["entities"][1]); bad["name"] = "Ground"; bad["transform"] = dict(bad["transform"], scale=[0, 1, 1])
+    doc["entities"].append(bad)  # duplicate id + name + zero scale
+    scene.write_text(json.dumps(doc), encoding="utf-8")
+    p, d = run_cli("scene", "audit", str(scene), "--max-entities", "2")
+    errs = " ".join((d or {}).get("errors", [])) if isinstance(d, dict) else ""
+    ok = p.returncode != 0 and isinstance(d, dict) and d.get("ok") is False and "duplicate id" in errs and "zero scale" in errs and bool(d.get("budgetBreaches"))
+    record("cli scene audit catches dup/zero-scale/budget", ok, f"rc={p.returncode} errors={errs[:120]}")
 
 
 def main() -> int:
@@ -663,6 +677,7 @@ def main() -> int:
             (tmp / sub).mkdir(parents=True, exist_ok=True)
         test_cli_scene_workflow(tmp / "scene")
         test_cli_scene_lint(tmp / "scene")
+        test_cli_scene_audit(tmp / "scene")
         test_cli_script_content_and_attach(tmp / "scripts")
         test_installers(tmp)
         test_mcp_offline(tmp / "mcp")

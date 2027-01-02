@@ -238,7 +238,7 @@ def exe_path(config: str = "Release") -> Path:
     built = build_dir(config) / "helios_engine.exe"
     if built.exists():
         return built
-    if config == "Release":
+    if config == "Release" and sys.platform == "win32":
         prebuilt = ENGINE_DIR / "assets" / "windows" / "helios_engine.exe"
         if prebuilt.exists():
             return prebuilt
@@ -1331,6 +1331,73 @@ def validate_scene_doc(doc: Any) -> dict[str, Any]:
             break
     return {"valid": not errors, "errors": errors, "warnings": warnings, "entityCount": len(entities)}
 
+def op_scene_audit(path_str: str, max_entities: int = 10000, max_lights: int = 512,
+                   max_shadow_lights: int = 64, max_draw_calls: int = 2000) -> dict[str, Any]:
+    """Offline scene health + performance-budget audit (no binary/GPU needed).
+
+    Catches problems that otherwise only show up as a slow or broken frame:
+    duplicate ids/names, non-finite or degenerate transforms, missing
+    mesh/material names, and counts that exceed clustered-lighting /
+    draw-call budgets. ``ok`` is False when any error or budget breach is
+    found, so CI/agents can gate on the exit code.
+    """
+    p, doc = _load_scene_doc(path_str)
+    entities = doc.get("entities", [])
+    errors: list[str] = []; warnings: list[str] = []
+    if not isinstance(entities, list):
+        return {"ok": False, "path": str(p), "errors": ["entities is not a list"], "warnings": []}
+    seen_ids: dict[Any, str] = {}; seen_names: dict[str, int] = {}
+    lights = shadow_lights = visible = shadow_casters = foliage = scripts = 0
+    meshes: set[str] = set(); materials: set[str] = set()
+    for e in entities:
+        if not isinstance(e, dict):
+            errors.append(f"entity is not an object: {e!r:.80}"); continue
+        name = str(e.get("name") or "<unnamed>"); eid = e.get("id")
+        if eid in seen_ids: errors.append(f"duplicate id {eid}: {seen_ids[eid]} / {name}")
+        seen_ids[eid] = name
+        seen_names[name] = seen_names.get(name, 0) + 1
+        tr = e.get("transform") or {}
+        for key in ("position", "rotationDeg", "scale"):
+            v = tr.get(key)
+            if v is not None and (not isinstance(v, list) or len(v) != 3 or
+                                  any(not isinstance(x, (int, float)) or not math.isfinite(x) for x in v)):
+                errors.append(f"{name}: transform.{key} is not 3 finite numbers: {v!r:.60}")
+        scale = tr.get("scale") or [1, 1, 1]
+        if isinstance(scale, list) and len(scale) == 3 and all(isinstance(x,(int,float)) for x in scale):
+            if any(x == 0 for x in scale): errors.append(f"{name}: zero scale axis {scale}")
+            elif any(x < 0 for x in scale): warnings.append(f"{name}: negative scale {scale} flips winding")
+        mr = e.get("meshRenderer")
+        if isinstance(mr, dict):
+            if not mr.get("meshName"): errors.append(f"{name}: meshRenderer missing meshName")
+            else: meshes.add(str(mr["meshName"]))
+            if not mr.get("materialName"): warnings.append(f"{name}: meshRenderer missing materialName")
+            else: materials.add(str(mr["materialName"]))
+            if mr.get("visible", True): visible += 1
+            if mr.get("castShadows", True): shadow_casters += 1
+        li = e.get("light")
+        if isinstance(li, dict):
+            lights += 1
+            if li.get("castShadows"): shadow_lights += 1
+        fo = e.get("foliage")
+        if isinstance(fo, dict):
+            foliage += int(fo.get("count") or fo.get("instanceCount") or 0)
+        if isinstance(e.get("script"), dict): scripts += 1
+    dup_names = sorted(n for n, c in seen_names.items() if c > 1)
+    if dup_names: warnings.append(f"duplicate entity names (name lookups are ambiguous): {dup_names[:10]}")
+    counts = {"entities": len(entities), "visibleRenderers": visible,
+              "estimatedDrawCalls": visible, "shadowCasters": shadow_casters,
+              "lights": lights, "shadowLights": shadow_lights,
+              "foliageInstances": foliage, "scripts": scripts,
+              "uniqueMeshes": len(meshes), "uniqueMaterials": len(materials)}
+    budgets = {"maxEntities": max_entities, "maxLights": max_lights,
+               "maxShadowLights": max_shadow_lights, "maxDrawCalls": max_draw_calls}
+    breaches = []
+    for key, limit, label in (("entities", max_entities, "entities"), ("lights", max_lights, "lights"),
+                              ("shadowLights", max_shadow_lights, "shadow lights"),
+                              ("estimatedDrawCalls", max_draw_calls, "estimated draw calls")):
+        if counts[key] > limit: breaches.append(f"{label} {counts[key]} exceeds budget {limit}")
+    return {"ok": not errors and not breaches, "path": str(p), "counts": counts,
+            "budgets": budgets, "errors": errors, "warnings": warnings, "budgetBreaches": breaches}
 
 
 def op_scene_validate(path_str: str, config: str = "Release") -> dict[str, Any]:
@@ -3070,6 +3137,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_slint = sc_sub.add_parser("lint", help="Offline structural scene validation (no compiled binary required)")
     p_slint.add_argument("path")
+    p_saud = sc_sub.add_parser("audit", help="Offline health + performance-budget audit (no binary/GPU)")
+    p_saud.add_argument("path")
+    p_saud.add_argument("--max-entities", type=int, default=10000)
+    p_saud.add_argument("--max-lights", type=int, default=512)
+    p_saud.add_argument("--max-shadow-lights", type=int, default=64)
+    p_saud.add_argument("--max-draw-calls", type=int, default=2000)
 
     p_sed = sc_sub.add_parser("export-demo")
     p_sed.add_argument("path")
@@ -3404,6 +3477,9 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
             return op_scene_validate(args.path, config=args.config)
         if sc == "lint":
             return op_scene_lint(args.path)
+        if sc == "audit":
+            return op_scene_audit(args.path, max_entities=args.max_entities, max_lights=args.max_lights,
+                                  max_shadow_lights=args.max_shadow_lights, max_draw_calls=args.max_draw_calls)
         if sc == "export-demo":
             return op_scene_export("demo", args.path, config=args.config)
         if sc == "export-blank":
