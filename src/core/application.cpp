@@ -68,6 +68,8 @@ struct UdpNetState {
     int nextPeerId = 1;
     uint64_t txPackets = 0;
     uint64_t rxPackets = 0;
+    uint64_t txBytes = 0;
+    uint64_t rxBytes = 0;
     double lastPingSentSec = 0.0;
     float pingMs = 0.0f;
 
@@ -103,6 +105,8 @@ struct UdpNetState {
         nextPeerId = 1;
         txPackets = 0;
         rxPackets = 0;
+        txBytes = 0;
+        rxBytes = 0;
         lastPingSentSec = 0.0;
         pingMs = 0.0f;
     }
@@ -202,6 +206,7 @@ struct UdpNetState {
                              reinterpret_cast<const sockaddr*>(&dst), sizeof(dst));
         if (r != SOCKET_ERROR) {
             ++txPackets;
+            txBytes += static_cast<uint64_t>(r);
             return true;
         }
         return false;
@@ -257,6 +262,7 @@ struct UdpNetState {
             const int n = recvfrom(sock, buf, sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &fromLen);
             if (n <= 0) break;
             ++rxPackets;
+            rxBytes += static_cast<uint64_t>(n);
             const std::string data(buf, static_cast<size_t>(n));
             int peerId = hosting ? touchPeer(from, now) : 1;
 
@@ -303,6 +309,8 @@ struct UdpNetState {
         st.pingMs = pingMs;
         st.txPackets = txPackets;
         st.rxPackets = rxPackets;
+        st.txBytes = txBytes;
+        st.rxBytes = rxBytes;
         return st;
     }
 
