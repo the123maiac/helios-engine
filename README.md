@@ -38,7 +38,7 @@ Ready-to-run Windows x64 binaries (`helios_engine.exe`, `helios_runtime.exe`, pr
 - Viewport with gizmos and picking, Outliner, Inspector, Content Browser
 - Environment and post-FX panel, material editor, sequencer, GPU profiler, console
 - Script Debugger panel: breakpoints, call stack, frame locals/upvalues, runtime errors, step into/over/out and pause/continue over Luau's built-in debug hooks
-- Built-in **AI Assistant** panel (right dock / toolbar `AI` button): premade **NVIDIA NIM** (`nvapi-...`) & **Hugging Face** (`hf_...`) open-source model integration (**Kimi K3.1 Pro**, **Mistral Large 4**, **Nemotron 3 Ultra**, **DeepSeek V4**, plus **live `/v1/models` catalog browser** and custom model IDs) + **Offline Recipes**, async WinHTTP HTTPS, live scene/debugger context, and one-click undoable Proposal Cards (`Apply All` / `Discard`)
+- Built-in **AI Assistant** panel (right dock / toolbar `AI` button): live **SSE token streaming**, 4 modes (**Builder**, **Luau Coder**, **LookDev**, **Debugger**), premade **NVIDIA NIM** (`nvapi-...`) & **Hugging Face** (`hf_...`) open-source model integration (**Kimi K3.1 Pro**, **Mistral Large 4**, **Nemotron 3 Ultra**, **DeepSeek V4**, **live `/v1/models` catalog browser**, latency test) + rich **Offline Recipes**, deep live camera/script/console context, custom material & scene commands (`create_material`, `focus_entity`, `duplicate_entity`), multi-line composer (`Ctrl+Enter`), and per-action undoable Proposal Cards (`Apply Selected` / `Discard`)
 - Compact status bar with mode/undo-readiness and debug pause location, plus debugger transport controls in the toolbar and View/Tools menus
 
 **Tiny footprint**

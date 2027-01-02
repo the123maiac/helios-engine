@@ -245,6 +245,9 @@ EntityId resolveEntityRef(const Registry& registry, const json& obj) {
     if (obj.contains("name") && obj["name"].is_string()) {
         return registry.findByName(obj["name"].get<std::string>());
     }
+    if (obj.contains("entity") && obj["entity"].is_string()) {
+        return registry.findByName(obj["entity"].get<std::string>());
+    }
     return kInvalidEntity;
 }
 
@@ -262,8 +265,10 @@ EntityId resolveParentRef(const Registry& registry, const json& val) {
 }
 
 void patchTransform(TransformComponent& tf, const json& obj) {
-    if (obj.contains("position"))    tf.position = jsonToVec3(obj["position"], tf.position);
-    if (obj.contains("rotationDeg")) tf.setEulerDegrees(jsonToVec3(obj["rotationDeg"], tf.eulerDegrees()));
+    if (obj.contains("position"))         tf.position = jsonToVec3(obj["position"], tf.position);
+    else if (obj.contains("pos"))         tf.position = jsonToVec3(obj["pos"], tf.position);
+    if (obj.contains("rotationDeg"))      tf.setEulerDegrees(jsonToVec3(obj["rotationDeg"], tf.eulerDegrees()));
+    else if (obj.contains("rotDeg"))      tf.setEulerDegrees(jsonToVec3(obj["rotDeg"], tf.eulerDegrees()));
     if (obj.contains("rotationQuat") && obj["rotationQuat"].is_array() && obj["rotationQuat"].size() == 4) {
         const auto& q = obj["rotationQuat"];
         tf.rotation = glm::normalize(glm::quat(q[0].get<float>(), q[1].get<float>(), q[2].get<float>(), q[3].get<float>()));
@@ -283,8 +288,10 @@ void patchMeshRenderer(Registry& reg, EntityId id, const AssetLibrary& assets, c
     auto& mr = reg.has<MeshRendererComponent>(id)
         ? reg.get<MeshRendererComponent>(id)
         : reg.add<MeshRendererComponent>(id);
-    if (obj.contains("meshName"))     mr.meshName = obj["meshName"].get<std::string>();
-    if (obj.contains("materialName")) mr.materialName = obj["materialName"].get<std::string>();
+    if (obj.contains("meshName"))         mr.meshName = obj["meshName"].get<std::string>();
+    else if (obj.contains("mesh"))        mr.meshName = obj["mesh"].get<std::string>();
+    if (obj.contains("materialName"))     mr.materialName = obj["materialName"].get<std::string>();
+    else if (obj.contains("material"))    mr.materialName = obj["material"].get<std::string>();
     if (obj.contains("castShadows"))  mr.castShadows = obj["castShadows"].get<bool>();
     if (obj.contains("visible"))      mr.visible = obj["visible"].get<bool>();
     if (obj.contains("albedoTint"))   mr.albedoTint = jsonToVec4(obj["albedoTint"], mr.albedoTint);
@@ -1226,7 +1233,9 @@ BatchCommandResult AgentBridge::executeJsonCommand(
         if (j.contains("transform") && j["transform"].is_object()) {
             patchTransform(ctx.registry->get<TransformComponent>(id), j["transform"]);
         }
-        if (j.contains("meshName") || j.contains("materialName") || j.contains("meshRenderer")) {
+        if (j.contains("meshName") || j.contains("mesh") ||
+            j.contains("materialName") || j.contains("material") ||
+            j.contains("meshRenderer")) {
             patchMeshRenderer(*ctx.registry, id, *ctx.assets,
                 j.contains("meshRenderer") && j["meshRenderer"].is_object() ? j["meshRenderer"] : j);
         }
@@ -1274,7 +1283,8 @@ BatchCommandResult AgentBridge::executeJsonCommand(
             patchTransform(*tf, j);
             if (j.contains("transform") && j["transform"].is_object()) patchTransform(*tf, j["transform"]);
         }
-        if (j.contains("visible") || j.contains("meshName") || j.contains("materialName") ||
+        if (j.contains("visible") || j.contains("meshName") || j.contains("mesh") ||
+            j.contains("materialName") || j.contains("material") ||
             j.contains("castShadows") || j.contains("albedoTint") || j.contains("roughnessMul") ||
             j.contains("metallicMul") || j.contains("emissiveMul")) {
             patchMeshRenderer(*ctx.registry, id, *ctx.assets, j);
@@ -1301,6 +1311,125 @@ BatchCommandResult AgentBridge::executeJsonCommand(
         res.ok = true;
         res.message = "Modified entity " + std::to_string(id);
         res.dataJson = json{{"id", id}, {"name", ctx.registry->getName(id)}}.dump();
+        return res;
+    }
+
+    if (cmd == "create_material") {
+        if (!ctx.assets) {
+            res.message = "AssetLibrary unavailable";
+            return res;
+        }
+        const std::string name = j.value("name", "");
+        if (name.empty()) {
+            res.message = "Missing material 'name'";
+            return res;
+        }
+        MaterialDesc mat;
+        mat.name = name;
+        if (j.contains("baseColor") && j["baseColor"].is_array()) {
+            const auto& c = j["baseColor"];
+            if (c.size() >= 4) mat.baseColor = jsonToVec4(c, mat.baseColor);
+            else if (c.size() == 3) mat.baseColor = glm::vec4(jsonToVec3(c, glm::vec3(1.0f)), 1.0f);
+        } else if (j.contains("color") && j["color"].is_array()) {
+            const auto& c = j["color"];
+            if (c.size() >= 4) mat.baseColor = jsonToVec4(c, mat.baseColor);
+            else if (c.size() == 3) mat.baseColor = glm::vec4(jsonToVec3(c, glm::vec3(1.0f)), 1.0f);
+        }
+        if (j.contains("roughness") && j["roughness"].is_number()) {
+            mat.roughness = std::clamp(j["roughness"].get<float>(), 0.0f, 1.0f);
+        }
+        if (j.contains("metallic") && j["metallic"].is_number()) {
+            mat.metallic = std::clamp(j["metallic"].get<float>(), 0.0f, 1.0f);
+        }
+        if (j.contains("emissiveColor") && j["emissiveColor"].is_array()) {
+            mat.emissiveColor = jsonToVec3(j["emissiveColor"], mat.emissiveColor);
+        } else if (j.contains("emissive") && j["emissive"].is_array()) {
+            mat.emissiveColor = jsonToVec3(j["emissive"], mat.emissiveColor);
+        }
+        if (j.contains("emissiveIntensity") && j["emissiveIntensity"].is_number()) {
+            mat.emissiveIntensity = std::max(0.0f, j["emissiveIntensity"].get<float>());
+        }
+        if (j.contains("doubleSided") && j["doubleSided"].is_boolean()) {
+            mat.doubleSided = j["doubleSided"].get<bool>();
+        }
+        if (j.contains("isWater") && j["isWater"].is_boolean()) {
+            mat.isWater = j["isWater"].get<bool>();
+        }
+        const uint32_t matIdx = ctx.assets->addMaterial(std::move(mat));
+        res.ok = true;
+        res.message = "Created material '" + name + "'";
+        res.dataJson = json{{"index", matIdx}, {"name", name}}.dump();
+        return res;
+    }
+
+    if (cmd == "focus_entity") {
+        if (!ctx.registry || !ctx.cb.setCamera || !ctx.cb.getCamera) {
+            res.message = "Registry or camera callback unavailable";
+            return res;
+        }
+        const EntityId id = resolveEntityRef(*ctx.registry, j);
+        if (id == kInvalidEntity) {
+            res.message = "Entity not found";
+            return res;
+        }
+        const auto* tf = ctx.registry->tryGet<TransformComponent>(id);
+        if (!tf) {
+            res.message = "Entity has no TransformComponent";
+            return res;
+        }
+        const glm::vec3 target = tf->worldPosition();
+        const float defaultDist = std::clamp(glm::length(tf->scale) * 3.8f, 3.5f, 22.0f);
+        const float dist = (j.contains("distance") && j["distance"].is_number())
+            ? std::clamp(j["distance"].get<float>(), 1.0f, 120.0f)
+            : defaultDist;
+        const CameraState cur = ctx.cb.getCamera();
+        glm::vec3 viewDir = glm::length(cur.forward) > 1e-4f
+            ? glm::normalize(cur.forward)
+            : glm::normalize(glm::vec3(0.0f, -0.22f, -1.0f));
+        const glm::vec3 pos = target - viewDir * dist;
+        const glm::vec3 toTarget = glm::normalize(target - pos);
+        const float pitchRad = std::asin(std::clamp(toTarget.y, -0.99f, 0.99f));
+        const float yawRad = std::atan2(-toTarget.x, -toTarget.z);
+        ctx.cb.setCamera(pos, yawRad, pitchRad);
+        if (ctx.cb.markCameraTeleported) ctx.cb.markCameraTeleported();
+        res.ok = true;
+        res.message = "Focused camera on '" + ctx.registry->getName(id) + "'";
+        res.dataJson = json{{"id", id}, {"name", ctx.registry->getName(id)}, {"pos", vec3ToJson(pos)}}.dump();
+        return res;
+    }
+
+    if (cmd == "duplicate_entity") {
+        if (!ctx.registry) {
+            res.message = "Registry unavailable";
+            return res;
+        }
+        const EntityId srcId = resolveEntityRef(*ctx.registry, j);
+        if (srcId == kInvalidEntity) {
+            res.message = "Entity not found";
+            return res;
+        }
+        if (ctx.cb.recordUndo) ctx.cb.recordUndo("Duplicate " + ctx.registry->getName(srcId));
+        const EntityId dupId = ctx.registry->duplicateEntity(srcId);
+        if (dupId == kInvalidEntity || !ctx.registry->isAlive(dupId)) {
+            res.message = "Failed to duplicate entity";
+            return res;
+        }
+        if (j.contains("newName") && j["newName"].is_string()) {
+            ctx.registry->setName(dupId, j["newName"].get<std::string>());
+        }
+        if (auto* tf = ctx.registry->tryGet<TransformComponent>(dupId)) {
+            patchTransform(*tf, j);
+            if (j.contains("transform") && j["transform"].is_object()) patchTransform(*tf, j["transform"]);
+            if (j.contains("offset") && j["offset"].is_array()) {
+                tf->position += jsonToVec3(j["offset"]);
+                tf->dirty = true;
+            }
+        }
+        ctx.registry->updateHierarchy();
+        if (ctx.editor) ctx.editor->selectedEntity = dupId;
+        res.ok = true;
+        res.message = "Duplicated entity '" + ctx.registry->getName(dupId) + "'";
+        res.dataJson = json{{"id", dupId}, {"name", ctx.registry->getName(dupId)}}.dump();
         return res;
     }
 

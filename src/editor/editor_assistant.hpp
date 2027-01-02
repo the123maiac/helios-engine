@@ -4,6 +4,8 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -20,9 +22,17 @@ enum class AssistantProviderKind : int {
     OfflineRecipes = 2
 };
 
+enum class AssistantMode : int {
+    Builder = 0,
+    LuauCoder = 1,
+    LookDev = 2,
+    Debugger = 3
+};
+
 struct AssistantProposalItem {
     std::string actionJson{};
     std::string summary{};
+    bool enabled = true;
 };
 
 struct AssistantMessage {
@@ -60,10 +70,17 @@ public:
         const RenderSettings& settings,
         const EditorState& editor);
 
+    void retryLastPrompt(
+        const Registry& registry,
+        const AssetLibrary& assets,
+        const RenderSettings& settings,
+        const EditorState& editor);
+
     void cancelRequest();
     void clearConversation();
 
     void fetchLiveModels();
+    void testConnection();
     bool isFetchingModels() const { return fetchingModels_.load(); }
     const std::vector<std::string>& activeLiveModels() const;
 
@@ -77,10 +94,16 @@ public:
     bool hasAnyKey() const { return nimKeyBuf_[0] != '\0' || hfKeyBuf_[0] != '\0'; }
     bool hasActiveKey() const;
     std::string activeProviderLabel() const;
+    const char* activeModeLabel() const;
     std::string activeModelId() const;
+    double activeRequestElapsedSec() const;
 
     // UI-bound state
     AssistantProviderKind provider = AssistantProviderKind::NvidiaNim;
+    AssistantMode mode = AssistantMode::Builder;
+    bool streamTokens = true;
+    std::string lastUserPrompt{};
+    std::string connectionStatus{};
     std::string selectedNimModel = "moonshotai/kimi-k3.1-pro";
     std::string selectedHfModel = "moonshotai/Kimi-K3.1-Pro";
     std::vector<std::string> liveNimModels{};
@@ -92,6 +115,8 @@ public:
     bool showKeys = false;
     bool settingsExpanded = false;
     bool configDirty = false;
+    bool autoFetchedNim_ = false;
+    bool autoFetchedHf_ = false;
     std::string configStatus{};
 
     std::array<char, 192> customModelBuf_{};
@@ -128,7 +153,7 @@ private:
     void joinWorker();
     void joinModelWorker();
     static std::string configFilePath();
-    static std::string buildSystemPrompt();
+    static std::string buildSystemPrompt(AssistantMode mode);
     static std::string buildContextSummary(
         const Registry& registry,
         const AssetLibrary& assets,
@@ -147,11 +172,16 @@ private:
         const RenderSettings& settings,
         const EditorState& editor);
 
-    static bool postChatCompletionsHttps(
+    using StreamCallback = std::function<void(const std::string& contentDelta, const std::string& reasoningDelta)>;
+
+    static bool postChatCompletionsStreamingHttps(
         const std::string& url,
         const std::string& bearerToken,
         const std::string& bodyJson,
-        std::string& outResponseBody,
+        bool expectSse,
+        const StreamCallback& onDelta,
+        std::string& outFullContent,
+        std::string& outFullReasoning,
         std::string& outError,
         const std::atomic<bool>& cancelFlag);
 
@@ -169,6 +199,14 @@ private:
     std::thread modelWorker_{};
     std::mutex resultMutex_{};
     std::mutex modelResultMutex_{};
+    std::mutex streamMutex_{};
+    std::string streamLiveContent_{};
+    std::string streamLiveReasoning_{};
+    bool streamActive_ = false;
+    size_t streamMsgIdx_ = static_cast<size_t>(-1);
+    std::chrono::steady_clock::time_point requestStartTime_{};
+    bool testingConnection_ = false;
+    std::chrono::steady_clock::time_point testStartTime_{};
     PendingResult pendingResult_{};
     PendingModelsResult pendingModels_{};
     size_t lastAppliedMsgIdx_ = static_cast<size_t>(-1);

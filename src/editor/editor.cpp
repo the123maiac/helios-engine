@@ -4282,32 +4282,40 @@ void EditorUI::drawAssistantPanel(
     AssetLibrary& assets,
     RenderSettings& settings,
     EditorState& editor) {
-    ImGui::SetNextWindowSize(ImVec2(360.0f, 560.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(370.0f, 580.0f), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("AI Assistant", &showAssistant_)) {
         ImGui::End();
         return;
     }
 
-    // Header badge row
+    // 2-line header: Row 1 = Provider pill + Mode pill + Clear; Row 2 = Full model ID + live status
     const std::string provLabel = assistant_.activeProviderLabel();
     const ImVec4 badgeFg =
         assistant_.provider == AssistantProviderKind::NvidiaNim ? kColorGreen :
         assistant_.provider == AssistantProviderKind::HuggingFace ? kColorTeal : kAccentAmber;
     drawPillBadge(provLabel.c_str(), ImVec4(badgeFg.x * 0.22f, badgeFg.y * 0.22f, badgeFg.z * 0.22f, 0.95f), badgeFg, ImVec2(7.0f, 3.0f));
     ImGui::SameLine();
-    if (assistant_.isBusy()) {
-        ImGui::TextColored(kAccentAmberHi, "Thinking...");
-    } else if (!assistant_.hasActiveKey()) {
-        ImGui::TextColored(kColorRed, "Key needed");
-    } else {
-        ImGui::TextDisabled("%s", assistant_.activeModelId().c_str());
-    }
-    const float clearW = 48.0f;
+    drawPillBadge(assistant_.activeModeLabel(), kBgElevated, kAccentAmberHi, ImVec2(6.0f, 3.0f));
+    const float clearW = 46.0f;
     const float hdrAvail = ImGui::GetContentRegionAvail().x;
     if (hdrAvail > clearW + 8.0f) {
         ImGui::SameLine(ImGui::GetCursorPosX() + hdrAvail - clearW);
         if (ImGui::SmallButton("Clear")) assistant_.clearConversation();
     }
+
+    const std::string modelId = assistant_.activeModelId();
+    if (assistant_.isBusy()) {
+        ImGui::TextColored(kAccentAmberHi, "%s %.1fs", assistant_.streamTokens ? "Streaming" : "Thinking", assistant_.activeRequestElapsedSec());
+        ImGui::SameLine();
+        ImGui::TextDisabled("| %s", modelId.c_str());
+    } else if (!assistant_.hasActiveKey()) {
+        ImGui::TextColored(kColorRed, "Key needed");
+        ImGui::SameLine();
+        ImGui::TextDisabled("| %s", modelId.c_str());
+    } else {
+        ImGui::TextDisabled("%s", modelId.c_str());
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Active model: %s", modelId.c_str());
 
     // Collapsible API Keys & Model drawer
     if (ImGui::CollapsingHeader("API Keys & Model", assistant_.settingsExpanded ? ImGuiTreeNodeFlags_DefaultOpen : 0)) {
@@ -4320,9 +4328,26 @@ void EditorUI::drawAssistantPanel(
             assistant_.configDirty = true;
         }
 
+        int modeIdx = static_cast<int>(assistant_.mode);
+        const char* modeNames[] = {"Mode: Builder (Scene & Props)", "Mode: Luau Coder", "Mode: LookDev & Lighting", "Mode: Debugger"};
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::Combo("##AiMode", &modeIdx, modeNames, 4)) {
+            assistant_.mode = static_cast<AssistantMode>(modeIdx);
+            assistant_.configDirty = true;
+        }
+
         if (assistant_.provider == AssistantProviderKind::NvidiaNim ||
             assistant_.provider == AssistantProviderKind::HuggingFace) {
             const bool isNim = (assistant_.provider == AssistantProviderKind::NvidiaNim);
+            // Auto-fetch live catalog once when drawer is opened for a provider with no cached catalog yet
+            if (assistant_.activeLiveModels().empty() && !assistant_.isFetchingModels()) {
+                bool& already = isNim ? assistant_.autoFetchedNim_ : assistant_.autoFetchedHf_;
+                if (!already) {
+                    already = true;
+                    assistant_.fetchLiveModels();
+                }
+            }
+
             std::string& selectedModel = isNim ? assistant_.selectedNimModel : assistant_.selectedHfModel;
             int curatedCnt = 0;
             const char* const* curated = isNim
@@ -4330,8 +4355,9 @@ void EditorUI::drawAssistantPanel(
                 : EditorAssistant::huggingFaceModels(curatedCnt);
             const auto& liveModels = assistant_.activeLiveModels();
 
-            const float fetchBtnW = 76.0f;
-            ImGui::SetNextItemWidth(std::max(80.0f, ImGui::GetContentRegionAvail().x - fetchBtnW - 6.0f));
+            const float fetchBtnW = 50.0f;
+            const float testBtnW = 42.0f;
+            ImGui::SetNextItemWidth(std::max(60.0f, ImGui::GetContentRegionAvail().x - fetchBtnW - testBtnW - 12.0f));
             if (ImGui::BeginCombo("##AiModelCombo", selectedModel.c_str())) {
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::InputTextWithHint("##ModelFilter", "Filter models...",
@@ -4378,12 +4404,21 @@ void EditorUI::drawAssistantPanel(
             }
             ImGui::SameLine();
             ImGui::BeginDisabled(assistant_.isFetchingModels());
-            if (ImGui::Button(assistant_.isFetchingModels() ? "...##FetchModels" : "Fetch Live", ImVec2(fetchBtnW, 0.0f))) {
+            if (ImGui::Button(assistant_.isFetchingModels() ? "...##FetchModels" : "Fetch", ImVec2(fetchBtnW, 0.0f))) {
                 assistant_.fetchLiveModels();
             }
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
                 ImGui::SetTooltip("Query live /v1/models catalog from %s", isNim ? "build.nvidia.com (NIM)" : "Hugging Face Router");
+            }
+            ImGui::SameLine();
+            ImGui::BeginDisabled(assistant_.isFetchingModels());
+            if (ImGui::Button("Test", ImVec2(testBtnW, 0.0f))) {
+                assistant_.testConnection();
+            }
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("Verify API reachability & measure latency");
             }
             if (!assistant_.liveModelsStatus.empty()) {
                 ImGui::TextColored(kColorTeal, "%s", assistant_.liveModelsStatus.c_str());
@@ -4394,7 +4429,7 @@ void EditorUI::drawAssistantPanel(
             ImGui::Checkbox("Custom Model ID", &assistant_.useCustomModel);
             if (assistant_.useCustomModel) {
                 ImGui::SetNextItemWidth(-1.0f);
-                if (ImGui::InputTextWithHint("##CustomModel", "e.g. Qwen/Qwen3-Coder-480B-A35B-Instruct",
+                if (ImGui::InputTextWithHint("##CustomModel", "e.g. moonshotai/kimi-k3.1-pro",
                                              assistant_.customModelBuf_.data(), assistant_.customModelBuf_.size())) {
                     assistant_.configDirty = true;
                 }
@@ -4413,6 +4448,8 @@ void EditorUI::drawAssistantPanel(
             assistant_.configDirty = true;
         }
 
+        ImGui::Checkbox("Stream", &assistant_.streamTokens);
+        ImGui::SameLine();
         ImGui::Checkbox("Show Keys", &assistant_.showKeys);
         ImGui::SameLine();
         ImGui::Checkbox("Auto-Apply", &assistant_.autoApply);
@@ -4433,48 +4470,66 @@ void EditorUI::drawAssistantPanel(
 
     ImGui::Separator();
 
-    // Compact live context chips
+    // Compact live context readout
     const std::string selName = (editor.selectedEntity != kInvalidEntity && registry.isAlive(editor.selectedEntity))
         ? registry.getName(editor.selectedEntity)
         : std::string("None");
     ImGui::TextDisabled("Ctx: %zu ent | Sel: %s | Err: %zu",
                         registry.entityCount(), selName.c_str(), editor.scriptDebugger.errors.size());
 
-    // Quick-action prompt chips (2 compact rows so nothing clips at narrow dock widths)
+    // 2 compact rows of quick-action prompt chips (no clipping at narrow dock widths)
     if (ImGui::SmallButton("Sunset")) {
         assistant_.sendPrompt("Apply a cinematic golden-hour sunset lighting preset.", registry, assets, settings, editor);
     }
     ImGui::SameLine();
-    if (ImGui::SmallButton("Lanterns")) {
-        assistant_.sendPrompt("Spawn a symmetrical row of glowing stone lanterns near the walkway.", registry, assets, settings, editor);
+    if (ImGui::SmallButton("Neon Night")) {
+        assistant_.sendPrompt("Set twilight neon night mood with glowing cyan and magenta pylons.", registry, assets, settings, editor);
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Build Shrine")) {
+        assistant_.sendPrompt("Build a glowing solar shrine with custom gold material in front of the camera and focus on it.", registry, assets, settings, editor);
+    }
+    if (ImGui::SmallButton("Physics Tower")) {
+        assistant_.sendPrompt("Spawn a 4-high dynamic physics crate tower in front of the camera.", registry, assets, settings, editor);
     }
     ImGui::SameLine();
     if (ImGui::SmallButton("Spin Script")) {
         assistant_.sendPrompt("Create a Luau spin script and attach it to the selected entity.", registry, assets, settings, editor);
     }
-    if (ImGui::SmallButton("Explain")) {
-        assistant_.sendPrompt("Explain the selected entity and current scene setup.", registry, assets, settings, editor);
-    }
     ImGui::SameLine();
     if (ImGui::SmallButton("Fix Err")) {
-        assistant_.sendPrompt("Diagnose and fix any current script or debugger error.", registry, assets, settings, editor);
+        assistant_.sendPrompt("Diagnose and fix any current script or console error.", registry, assets, settings, editor);
     }
 
     ImGui::Separator();
 
-    // Scrollable chat transcript + proposal cards
-    const float footerH = 62.0f;
+    // Scrollable chat transcript + per-action proposal cards
+    const float footerH = 74.0f;
     if (ImGui::BeginChild("##AssistantHistory", ImVec2(0.0f, -footerH), kChildBorder)) {
-        for (size_t i = 0; i < assistant_.messages.size(); ++i) {
+        const size_t msgCount = assistant_.messages.size();
+        for (size_t i = 0; i < msgCount; ++i) {
             auto& msg = assistant_.messages[i];
+            const bool isStreamingHere = assistant_.isBusy() && (i + 1 == msgCount) && !msg.isUser;
             ImGui::PushID(static_cast<int>(i));
 
             if (msg.isUser) {
                 ImGui::TextColored(kAccentAmberHi, "You");
                 ImGui::TextWrapped("%s", msg.text.c_str());
             } else {
-                ImGui::TextColored(msg.isError ? kColorRed : kColorTeal,
-                                   "%s (%s)", msg.providerLabel.c_str(), msg.modelLabel.c_str());
+                ImGui::TextColored(msg.isError ? kColorRed : kColorTeal, "%s", msg.providerLabel.c_str());
+                if (!isStreamingHere) {
+                    const float copyBtnW = 42.0f;
+                    const float rowRem = ImGui::GetContentRegionAvail().x;
+                    if (rowRem > copyBtnW + 8.0f) {
+                        ImGui::SameLine(ImGui::GetCursorPosX() + rowRem - copyBtnW);
+                        if (ImGui::SmallButton("Copy")) {
+                            ImGui::SetClipboardText(msg.text.c_str());
+                        }
+                    }
+                }
+                if (!msg.modelLabel.empty()) {
+                    ImGui::TextDisabled("%s", msg.modelLabel.c_str());
+                }
                 if (!msg.reasoning.empty()) {
                     if (ImGui::TreeNode("Reasoning")) {
                         ImGui::PushStyleColor(ImGuiCol_Text, kTextMuted);
@@ -4483,21 +4538,48 @@ void EditorUI::drawAssistantPanel(
                         ImGui::TreePop();
                     }
                 }
-                ImGui::TextWrapped("%s", msg.text.c_str());
+                if (isStreamingHere) {
+                    const bool cursorOn = (static_cast<int>(ImGui::GetTime() * 2.5) % 2) == 0;
+                    const std::string liveTxt = msg.text.empty()
+                        ? (cursorOn ? "Streaming... |" : "Streaming...")
+                        : (msg.text + (cursorOn ? " |" : ""));
+                    ImGui::TextWrapped("%s", liveTxt.c_str());
+                } else {
+                    ImGui::TextWrapped("%s", msg.text.c_str());
+                }
+
+                if (msg.isError && !assistant_.isBusy() && !assistant_.lastUserPrompt.empty()) {
+                    if (ImGui::SmallButton("Retry")) {
+                        assistant_.retryLastPrompt(registry, assets, settings, editor);
+                    }
+                }
 
                 if (!msg.proposals.empty()) {
                     ImGui::Spacing();
                     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.14f, 0.17f, 0.21f, 0.96f));
-                    const float cardH = std::min(190.0f, 52.0f + static_cast<float>(msg.proposals.size()) * 19.0f);
+                    const float cardH = std::min(220.0f, 58.0f + static_cast<float>(msg.proposals.size()) * 23.0f);
                     if (ImGui::BeginChild("##ProposalCard", ImVec2(0.0f, cardH), kChildBorder)) {
-                        ImGui::TextColored(kAccentAmberHi, "Proposed Actions (%zu):", msg.proposals.size());
-                        for (const auto& prop : msg.proposals) {
-                            ImGui::BulletText("%s", prop.summary.c_str());
+                        size_t enabledCount = 0;
+                        for (const auto& p : msg.proposals) if (p.enabled) ++enabledCount;
+                        ImGui::TextColored(kAccentAmberHi, "Proposed Actions (%zu/%zu):", enabledCount, msg.proposals.size());
+                        for (size_t pi = 0; pi < msg.proposals.size(); ++pi) {
+                            auto& prop = msg.proposals[pi];
+                            ImGui::PushID(static_cast<int>(pi));
+                            if (!msg.proposalsHandled) {
+                                ImGui::Checkbox("##En", &prop.enabled);
+                                ImGui::SameLine();
+                                ImGui::TextWrapped("%s", prop.summary.c_str());
+                            } else {
+                                ImGui::BulletText("%s%s", prop.enabled ? "" : "[skip] ", prop.summary.c_str());
+                            }
+                            ImGui::PopID();
                         }
                         if (!msg.proposalsHandled) {
-                            if (ImGui::SmallButton("Apply All (Undoable)")) {
+                            ImGui::BeginDisabled(enabledCount == 0);
+                            if (ImGui::SmallButton("Apply Selected (Undoable)")) {
                                 assistant_.applyProposal(i, editor);
                             }
+                            ImGui::EndDisabled();
                             ImGui::SameLine();
                             if (ImGui::SmallButton("Discard")) {
                                 assistant_.discardProposal(i);
@@ -4518,33 +4600,36 @@ void EditorUI::drawAssistantPanel(
             ImGui::Separator();
             ImGui::PopID();
         }
-        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 24.0f) {
+        if (assistant_.isBusy() || ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 24.0f) {
             ImGui::SetScrollHereY(1.0f);
         }
     }
     ImGui::EndChild();
 
-    // Composer bar
-    ImGui::BeginDisabled(assistant_.isBusy());
+    // Multi-line composer bar (Ctrl+Enter to send)
     const float sendBtnW = 58.0f;
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - sendBtnW - 6.0f);
-    const bool submitted = ImGui::InputTextWithHint(
-        "##AssistantInput", "Ask Helios AI (e.g. 'add neon sunset')...",
+    const float composerH = 46.0f;
+    ImGui::BeginDisabled(assistant_.isBusy());
+    ImGui::InputTextMultiline(
+        "##AssistantInput",
         assistant_.inputBuf_.data(), assistant_.inputBuf_.size(),
-        ImGuiInputTextFlags_EnterReturnsTrue);
+        ImVec2(std::max(80.0f, ImGui::GetContentRegionAvail().x - sendBtnW - 6.0f), composerH),
+        ImGuiInputTextFlags_WordWrap);
+    const bool ctrlEnter = ImGui::IsItemFocused() && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Enter);
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (assistant_.isBusy()) {
-        if (ImGui::Button("Stop", ImVec2(sendBtnW, 0.0f))) {
+        if (ImGui::Button("Stop", ImVec2(sendBtnW, composerH))) {
             assistant_.cancelRequest();
         }
     } else {
-        const bool clicked = ImGui::Button("Send", ImVec2(sendBtnW, 0.0f));
-        if ((submitted || clicked) && assistant_.inputBuf_[0] != '\0') {
+        const bool clicked = ImGui::Button("Send", ImVec2(sendBtnW, composerH));
+        if ((ctrlEnter || clicked) && assistant_.inputBuf_[0] != '\0') {
             assistant_.sendPrompt(assistant_.inputBuf_.data(), registry, assets, settings, editor);
             assistant_.inputBuf_.fill('\0');
         }
     }
+    ImGui::TextDisabled("Ctrl+Enter to send");
 
     ImGui::End();
 }
