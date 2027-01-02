@@ -32,10 +32,12 @@ void main() {
 
     // Distance-compensated alpha cutout BEFORE any TBN/normal/tint/AO work to slash overdraw!
     if ((mat.flags & HELIOS_MAT_ALPHA_CUTOUT) != 0u) {
-        if (alpha < 0.12) {
+        if (alpha < 0.16) {
             discard;
         }
-        float mipBoost = clamp(max(length(dFdx(vUv)), length(dFdy(vUv))) * 16.0, 0.0, 0.20);
+        vec2 duvX = dFdx(vUv);
+        vec2 duvY = dFdy(vUv);
+        float mipBoost = clamp(max(length(duvX), length(duvY)) * 16.0, 0.0, 0.20);
         float cutoff = max(mat.pbrParams.z > 0.01 ? mat.pbrParams.z : 0.38, 0.30);
         if (alpha + mipBoost < cutoff) {
             discard;
@@ -59,7 +61,9 @@ void main() {
     if (!gl_FrontFacing) {
         N = -N;
     }
-    if ((mat.flags & HELIOS_MAT_HAS_NORMAL) != 0u) {
+    // Skip expensive tangent-space normal/ORM fetches on distant foliage (zero-ALU view depth from vertex clip.w)
+    float camDist = max(vCurrClipUnjittered.w, 0.0);
+    if ((mat.flags & HELIOS_MAT_HAS_NORMAL) != 0u && camDist < 34.0) {
         mat3 TBN = buildTBN(N, vWorldTangent);
         vec3 tsN = unpackNormalMap(texture(uTextures[nonuniformEXT(mat.normalTex)], vUv).xyz, mat.pbrParams.w);
         N = safeNormalize(TBN * tsN, N);
@@ -68,7 +72,7 @@ void main() {
     float ao = clamp(mix(0.42, 1.0, tipT * 0.55 + radialAO * 0.45), 0.32, 1.0);
     float roughness = clamp(mat.pbrParams.x, 0.28, 0.96);
     float metallic = 0.0;
-    if ((mat.flags & HELIOS_MAT_HAS_ORM) != 0u) {
+    if ((mat.flags & HELIOS_MAT_HAS_ORM) != 0u && camDist < 42.0) {
         vec3 orm = texture(uTextures[nonuniformEXT(mat.ormTex)], vUv).rgb;
         ao *= clamp(orm.r, 0.25, 1.0);
         roughness = clamp(roughness * orm.g, 0.28, 0.96);

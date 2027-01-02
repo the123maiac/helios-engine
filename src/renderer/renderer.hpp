@@ -312,6 +312,7 @@ private:
     uint32_t lastClusterCount_ = 0;
     uint32_t lastFoliageCount_ = 0;
     uint32_t lastSkinnedCount_ = 0;
+    uint32_t lastLodDowngrades_ = 0;
     bool initialized_ = false;
 
     struct WaterDrawItem {
@@ -341,9 +342,17 @@ private:
         glm::mat4 model;
     };
 
+    struct LodDrawItem {
+        uint32_t instanceIndex;
+        uint32_t indexCount;
+        uint32_t firstIndex;
+        int32_t  vertexOffset;
+    };
+
     std::vector<WaterDrawItem> waterItems_;
     std::vector<FoliageBatch> foliageBatches_;
     std::vector<SkinnedDrawItem> skinnedDraws_;
+    std::vector<LodDrawItem> lodDraws_;
     std::vector<gpu::GpuInstance> frameInstances_;
     std::vector<gpu::GpuMeshletJob> frameMeshletJobs_;
     std::vector<RtInstanceDesc> frameRtInstances_;

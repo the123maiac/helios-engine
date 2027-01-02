@@ -15,6 +15,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -1204,6 +1205,61 @@ def op_scene_create(
 
 
 # ---------------------------------------------------------------------------
+
+# Offline GLB/glTF model validation (no binary/GPU): catch broken TRELLIS etc.
+def op_model_validate(path_str: str, max_triangles: int = 1000000) -> dict[str, Any]:
+    p = resolve_engine_path(path_str)
+    errors=[]; warnings=[]
+    if not p.exists(): return {"ok":False,"path":str(p),"errors":[f"file not found: {p}"],"warnings":[]}
+    data=p.read_bytes(); doc=None; binary_len=0
+    if p.suffix.lower()==".glb":
+        if len(data)<20 or data[:4]!=b"glTF": errors.append("not a GLB (bad magic)")
+        else:
+            ver,length=struct.unpack_from("<II",data,4)
+            if ver!=2: errors.append(f"GLB version {ver}, expected 2")
+            if length!=len(data): errors.append(f"GLB length {length} != file size {len(data)}")
+            off=12; first=True
+            while off+8<=len(data):
+                clen,ctype=struct.unpack_from("<I4s",data,off); off+=8
+                if off+clen>len(data): errors.append("chunk overruns file"); break
+                chunk=data[off:off+clen]
+                if first and ctype!=b"JSON": errors.append("first GLB chunk is not JSON")
+                if ctype==b"JSON":
+                    try: doc=_strict_json_loads(chunk.decode("utf-8").rstrip("\x00 "))
+                    except Exception as e: errors.append(f"invalid GLB JSON: {e}")
+                elif ctype==b"BIN\x00": binary_len=clen
+                first=False; off+=clen
+    elif p.suffix.lower()==".gltf":
+        try: doc=_strict_json_loads(data.decode("utf-8"))
+        except Exception as e: errors.append(f"invalid glTF JSON: {e}")
+    else: errors.append("expected .glb or .gltf")
+    counts={}; tris=0; bounds=None
+    if isinstance(doc,dict):
+        if str(doc.get("asset",{}).get("version","")) not in ("2.0","2"): errors.append("asset.version must be 2.0")
+        for k in ("meshes","materials","textures","images","nodes","accessors","bufferViews","animations","skins"):
+            counts[k]=len(doc.get(k,[])) if isinstance(doc.get(k),list) else 0
+        if not counts["meshes"]: errors.append("no meshes")
+        acc=doc.get("accessors",[])
+        for mi,mesh in enumerate(doc.get("meshes",[])):
+            for prim in mesh.get("primitives",[]):
+                attrs=prim.get("attributes",{})
+                if "POSITION" not in attrs: errors.append(f"mesh {mi} primitive missing POSITION"); continue
+                if "NORMAL" not in attrs: warnings.append(f"mesh {mi} has no NORMAL (flat shading)")
+                if "TEXCOORD_0" not in attrs: warnings.append(f"mesh {mi} has no TEXCOORD_0 (untextured)")
+                pa=acc[attrs["POSITION"]] if attrs["POSITION"]<len(acc) else {}
+                idx=prim.get("indices"); n=acc[idx].get("count",0) if isinstance(idx,int) and idx<len(acc) else pa.get("count",0)
+                mode=prim.get("mode",4); tris += n//3 if mode==4 else max(0,n-2) if mode in (5,6) else 0
+                if pa.get("min") and pa.get("max"):
+                    lo,hi=pa["min"],pa["max"]
+                    bounds=[lo[:],hi[:]] if bounds is None else [[min(bounds[0][i],lo[i]) for i in range(3)],[max(bounds[1][i],hi[i]) for i in range(3)]]
+        for b in doc.get("buffers",[]):
+            uri=b.get("uri","")
+            if uri and not uri.startswith("data:"): warnings.append(f"external buffer {uri} must ship with model")
+        if tris>max_triangles: warnings.append(f"{tris} triangles over budget {max_triangles}; decimate before import")
+        ext=doc.get("extensionsRequired",[])
+        if ext: warnings.append(f"extensionsRequired {ext} may not load in tinygltf")
+    return {"ok":not errors,"path":str(p),"bytes":len(data),"binaryChunkBytes":binary_len,"counts":counts,"triangles":tris,"bounds":bounds,"errors":errors,"warnings":sorted(set(warnings))}
+
 # Offline structural scene validation (no compiled binary / GPU required).
 # Mirrors docs/scene.schema.json + the invariants scene.cpp relies on, so
 # agents and CI on any OS can catch broken scenes before launching Windows.
@@ -2619,6 +2675,57 @@ def op_world_architecture(
     return {"ok": True, "path": str(p), "style": style, "createdCount": len(created), "totalEntities": len(entities)}
 
 
+def op_prefab_validate(path_str: str) -> dict[str, Any]:
+    """Offline prefab validation: structure, hierarchy, transforms, script refs."""
+    path = Path(path_str)
+    if not path.is_absolute(): path = (ENGINE_DIR / path).resolve()
+    errors=[]; warnings=[]
+    try: doc=read_json_file(path)
+    except Exception as e: return {"ok":False,"path":str(path),"errors":[str(e)],"warnings":[]}
+    if not isinstance(doc,dict): errors.append("root must be a JSON object"); doc={}
+    if doc.get("type") not in (None,"prefab"): warnings.append(f"type is {doc.get('type')!r}, expected 'prefab'")
+    entities=doc.get("entities")
+    if not isinstance(entities,list) or not entities:
+        errors.append("entities must be a non-empty list"); entities=[]
+    ids={}; names={}
+    for i,e in enumerate(entities):
+        if not isinstance(e,dict): errors.append(f"entities[{i}] must be an object"); continue
+        eid=e.get("id"); name=e.get("name")
+        if not isinstance(eid,int): errors.append(f"entities[{i}] id must be an integer")
+        elif eid in ids: errors.append(f"duplicate entity id {eid}")
+        else: ids[eid]=e
+        if not isinstance(name,str) or not name.strip(): errors.append(f"entities[{i}] name must be non-empty")
+        elif name in names: warnings.append(f"duplicate entity name {name!r}")
+        else: names[name]=e
+        t=e.get("transform") or {}
+        for k in ("position","rotationDeg","scale"):
+            v=t.get(k)
+            if v is not None and (not isinstance(v,list) or len(v)!=3 or any(not isinstance(x,(int,float)) or not math.isfinite(x) for x in v)):
+                errors.append(f"{name or i} transform.{k} must be 3 finite numbers")
+        sc=t.get("scale")
+        if isinstance(sc,list) and any(x==0 for x in sc if isinstance(x,(int,float))): errors.append(f"{name or i} has zero scale")
+        sp=(e.get("script") or {}).get("scriptPath")
+        if sp:
+            cand=Path(sp); cand=cand if cand.is_absolute() else ENGINE_DIR/cand
+            if not cand.exists(): errors.append(f"{name or i} script not found: {sp}")
+    root=doc.get("rootId")
+    if root is not None and root not in ids: errors.append(f"rootId {root} not found in entities")
+    if doc.get("rootName") and doc["rootName"] not in names: warnings.append(f"rootName {doc['rootName']!r} not found")
+    for e in entities:
+        if not isinstance(e,dict): continue
+        parent=e.get("parent")
+        if parent is not None and parent not in ids: errors.append(f"{e.get('name')} parent {parent} not found")
+        # cycle check
+        seen=set(); cur=e
+        while isinstance(cur,dict) and cur.get("parent") is not None:
+            pid=cur["parent"]
+            if pid in seen: errors.append(f"parent cycle involving {e.get('name')}"); break
+            seen.add(pid); cur=ids.get(pid)
+    counts={"entities":len(entities),"lights":sum(1 for e in entities if isinstance(e,dict) and e.get("light")),"meshRenderers":sum(1 for e in entities if isinstance(e,dict) and e.get("meshRenderer")),"scripts":sum(1 for e in entities if isinstance(e,dict) and e.get("script"))}
+    if counts["lights"]>32: warnings.append(f"{counts['lights']} lights in one prefab is expensive to spawn repeatedly")
+    return {"ok":not errors,"path":str(path),"rootId":root,"rootName":doc.get("rootName"),"counts":counts,"errors":errors,"warnings":warnings}
+
+
 def op_prefab_list(directory: str | None = None) -> dict[str, Any]:
     target = Path(directory) if directory else PREFABS_DIR
     if not target.is_absolute():
@@ -3122,6 +3229,11 @@ def build_parser() -> argparse.ArgumentParser:
     pa.add_argument("--category", choices=["meshes", "materials", "textures", "audioClips"], default=None)
     pa.add_argument("--filter", default=None)
 
+    pm = sub.add_parser("model", help="Validate GLB/glTF models offline before import")
+    m_sub = pm.add_subparsers(dest="model_cmd", required=True)
+    p_mv = m_sub.add_parser("validate", help="Offline GLB/glTF check: structure, triangles, bounds, budgets")
+    p_mv.add_argument("path"); p_mv.add_argument("--max-triangles", type=int, default=1000000)
+
     # scene
     psc = sub.add_parser("scene", help="Inspect, create, validate, and edit scene JSON files")
     sc_sub = psc.add_subparsers(dest="scene_cmd", required=True)
@@ -3395,6 +3507,9 @@ def build_parser() -> argparse.ArgumentParser:
     ppfl = pf_sub.add_parser("list")
     ppfl.add_argument("--dir", default=None)
 
+    ppfv = pf_sub.add_parser("validate", help="Offline prefab validation (no binary/GPU)")
+    ppfv.add_argument("path")
+
     ppfs = pf_sub.add_parser("save")
     ppfs.add_argument("path")
     ppfs.add_argument("--entity", required=True, help="Entity ID or name")
@@ -3472,6 +3587,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
     if cmd == "assets":
         return op_assets(config=args.config, category=args.category, name_filter=args.filter)
 
+    if cmd == "model":
+        return op_model_validate(args.path, max_triangles=args.max_triangles)
     if cmd == "scene":
         sc = args.scene_cmd
         if sc == "list":
@@ -3656,6 +3773,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         pc = args.prefab_cmd
         if pc == "list":
             return op_prefab_list(args.dir)
+        if pc == "validate":
+            return op_prefab_validate(args.path)
         if pc == "save":
             eref: str | int = int(args.entity) if args.entity.isdigit() else args.entity
             return op_prefab_save(args.path, eref, scene_path=args.scene, live=args.live, ipc_dir=args.ipc_dir)

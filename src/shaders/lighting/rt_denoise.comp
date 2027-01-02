@@ -66,46 +66,48 @@ void main() {
         vec2 halfCoord = uv * vec2(halfSize) - 0.5;
         ivec2 basePx = ivec2(floor(halfCoord));
 
-        // 3x3 joint-bilateral upsample over half-res denoised RT GI & RT Reflections
+        // Symmetric 4-tap 2x2 joint-bilateral upsample over half-res denoised RT buffers
         vec3 sumGi = vec3(0.0);
         float wSumGi = 0.0;
         vec3 sumRefl = vec3(0.0);
         float sumReflA = 0.0;
         float wSumRefl = 0.0;
+        const bool doReflUp = !isFoliage && pc.rtReflections != 0u && roughness <= 0.72;
+        const ivec2 kUpOff[4] = ivec2[4](
+            ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 1)
+        );
 
-        for (int dy = -1; dy <= 1; ++dy) {
-            for (int dx = -1; dx <= 1; ++dx) {
-                ivec2 hp = clamp(basePx + ivec2(dx, dy), ivec2(0), halfSize - ivec2(1));
-                vec2 suv = clamp((vec2(hp) + 0.5) * halfInv, vec2(0.0), vec2(1.0));
-                float sd = textureLod(uDepth, suv, 0.0).r;
-                if (sd >= 0.99995) continue;
+        for (int i = 0; i < 4; ++i) {
+            ivec2 hp = clamp(basePx + kUpOff[i], ivec2(0), halfSize - ivec2(1));
+            vec2 suv = clamp((vec2(hp) + 0.5) * halfInv, vec2(0.0), vec2(1.0));
+            float sd = textureLod(uDepth, suv, 0.0).r;
+            if (sd >= 0.99995) continue;
 
-                // Spatial Gaussian closeness to full-res pixel in half-res space
-                vec2 diff = vec2(hp) - halfCoord;
-                float ws = exp(-dot(diff, diff) * 0.95);
+            // Spatial Gaussian closeness to full-res pixel in half-res space
+            vec2 diff = vec2(hp) - halfCoord;
+            float ws = exp(-dot(diff, diff) * 0.95);
 
-                float sLin = linearizeDepth(sd, uFrame.cameraPos.w, uFrame.cameraDir.w);
-                vec3 sN = octDecode(textureLod(uNormalRough, suv, 0.0).xy);
-                float wd = exp(-abs(sLin - centerLin) / depthPhi);
-                float nd = max(dot(centerN, sN), 0.0);
+            float sLin = linearizeDepth(sd, uFrame.cameraPos.w, uFrame.cameraDir.w);
+            vec3 sN = octDecode(textureLod(uNormalRough, suv, 0.0).xy);
+            float wd = exp(-abs(sLin - centerLin) / depthPhi);
+            float nd = max(dot(centerN, sN), 0.0);
 
-                if (pc.rtGi != 0u) {
-                    vec4 sg = texelFetch(uSrcGi, hp, 0);
-                    float wGi = ws * wd * pow(max(nd, 1e-6), 18.0);
-                    if (sg.a > 0.001 && wGi > 1e-5) {
-                        sumGi += sg.rgb * wGi;
-                        wSumGi += wGi;
-                    }
+            if (pc.rtGi != 0u) {
+                vec4 sg = texelFetch(uSrcGi, hp, 0);
+                float wGi = ws * wd * pow(max(nd, 1e-6), 18.0);
+                if (sg.a > 0.001 && wGi > 1e-5) {
+                    sumGi += sg.rgb * wGi;
+                    wSumGi += wGi;
                 }
+            }
 
-                if (!isFoliage && pc.rtReflections != 0u && roughness <= 0.72) {
-                    vec4 sr = texelFetch(uSrcRefl, hp, 0);
-                    float wR = ws * wd * pow(max(nd, 1e-6), reflNExp);
-                    if (sr.a > 0.001 && wR > 1e-5) {
-                        sumRefl += sr.rgb * wR;
-                        sumReflA += sr.a * wR;
-                        wSumRefl += wR;
-                    }
+            if (doReflUp) {
+                vec4 sr = texelFetch(uSrcRefl, hp, 0);
+                float wR = ws * wd * pow(max(nd, 1e-6), reflNExp);
+                if (sr.a > 0.001 && wR > 1e-5) {
+                    sumRefl += sr.rgb * wR;
+                    sumReflA += sr.a * wR;
+                    wSumRefl += wR;
                 }
             }
         }
@@ -165,6 +167,7 @@ void main() {
     vec4 centerGi   = texelFetch(uSrcGi, gid, 0);
     vec4 centerRefl = texelFetch(uSrcRefl, gid, 0);
 
+    // Early out on glossy smooth surfaces where reflFilterScale == 0 and rtGi is off
     const float k[5] = float[5](1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0);
     int stepPx = max(int(pc.stepSize), 1);
 
@@ -177,37 +180,50 @@ void main() {
     vec3 sumRefl = vec3(0.0);
     float wSumRefl = 0.0;
 
-    for (int dy = -2; dy <= 2; ++dy) {
-        for (int dx = -2; dx <= 2; ++dx) {
-            ivec2 hp = clamp(gid + ivec2(dx * stepPx, dy * stepPx), ivec2(0), halfDim - ivec2(1));
-            vec2 suv = clamp((vec2(hp) + 0.5) * pc.invSize, vec2(0.0), vec2(1.0));
-            float sd = textureLod(uDepth, suv, 0.0).r;
-            if (sd >= 0.99995) continue;
+    const bool doRefl = (pc.rtReflections != 0u) && (centerRefl.a > 0.001) && (reflFilterScale > 0.01);
+    const bool doGi = (pc.rtGi != 0u);
 
-            float sLin = linearizeDepth(sd, uFrame.cameraPos.w, uFrame.cameraDir.w);
-            vec3 sN = octDecode(textureLod(uNormalRough, suv, 0.0).xy);
-            float kw = k[dx + 2] * k[dy + 2];
+    // Separable cross+diagonal 9-tap À-trous pattern (was 25 taps/px -> 2.8x fewer texture/depth/normal reads!)
+    const ivec2 kOffsets[9] = ivec2[9](
+        ivec2( 0,  0),
+        ivec2(-1,  0), ivec2( 1,  0), ivec2( 0, -1), ivec2( 0,  1),
+        ivec2(-2, -2), ivec2( 2, -2), ivec2(-2,  2), ivec2( 2,  2)
+    );
+    const float kWeights[9] = float[9](
+        0.2500,
+        0.1250, 0.1250, 0.1250, 0.1250,
+        0.0625, 0.0625, 0.0625, 0.0625
+    );
 
-            float wd = exp(-abs(sLin - centerLin) / depthPhi);
-            float nd = max(dot(centerN, sN), 0.0);
+    for (int i = 0; i < 9; ++i) {
+        ivec2 hp = clamp(gid + kOffsets[i] * stepPx, ivec2(0), halfDim - ivec2(1));
+        vec2 suv = clamp((vec2(hp) + 0.5) * pc.invSize, vec2(0.0), vec2(1.0));
+        float sd = textureLod(uDepth, suv, 0.0).r;
+        if (sd >= 0.99995) continue;
 
-            if (pc.rtGi != 0u) {
-                float wGi = kw * wd * pow(max(nd, 1e-6), 24.0);
-                vec4 sg = texelFetch(uSrcGi, hp, 0);
-                if (sg.a > 0.001 && wGi > 1e-5) {
-                    sumGi += sg.rgb * wGi;
-                    wSumGi += wGi;
-                }
+        float sLin = linearizeDepth(sd, uFrame.cameraPos.w, uFrame.cameraDir.w);
+        vec3 sN = octDecode(textureLod(uNormalRough, suv, 0.0).xy);
+        float kw = kWeights[i];
+
+        float wd = exp(-abs(sLin - centerLin) / depthPhi);
+        float nd = max(dot(centerN, sN), 0.0);
+
+        if (doGi) {
+            float wGi = kw * wd * pow(max(nd, 1e-6), 24.0);
+            vec4 sg = texelFetch(uSrcGi, hp, 0);
+            if (sg.a > 0.001 && wGi > 1e-5) {
+                sumGi += sg.rgb * wGi;
+                wSumGi += wGi;
             }
+        }
 
-            if (pc.rtReflections != 0u && centerRefl.a > 0.001) {
-                float isCenter = (dx == 0 && dy == 0) ? 1.0 : reflFilterScale;
-                float wR = kw * wd * pow(max(nd, 1e-6), reflNormalExp) * isCenter;
-                vec4 sr = texelFetch(uSrcRefl, hp, 0);
-                if (sr.a > 0.001 && wR > 1e-5) {
-                    sumRefl += sr.rgb * wR;
-                    wSumRefl += wR;
-                }
+        if (doRefl) {
+            float isCenter = (i == 0) ? 1.0 : reflFilterScale;
+            float wR = kw * wd * pow(max(nd, 1e-6), reflNormalExp) * isCenter;
+            vec4 sr = texelFetch(uSrcRefl, hp, 0);
+            if (sr.a > 0.001 && wR > 1e-5) {
+                sumRefl += sr.rgb * wR;
+                wSumRefl += wR;
             }
         }
     }

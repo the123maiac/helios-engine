@@ -68,6 +68,8 @@ struct UdpNetState {
     int nextPeerId = 1;
     uint64_t txPackets = 0;
     uint64_t rxPackets = 0;
+    uint64_t txBytes = 0;
+    uint64_t rxBytes = 0;
     double lastPingSentSec = 0.0;
     float pingMs = 0.0f;
 
@@ -103,6 +105,8 @@ struct UdpNetState {
         nextPeerId = 1;
         txPackets = 0;
         rxPackets = 0;
+        txBytes = 0;
+        rxBytes = 0;
         lastPingSentSec = 0.0;
         pingMs = 0.0f;
     }
@@ -202,6 +206,7 @@ struct UdpNetState {
                              reinterpret_cast<const sockaddr*>(&dst), sizeof(dst));
         if (r != SOCKET_ERROR) {
             ++txPackets;
+            txBytes += static_cast<uint64_t>(r);
             return true;
         }
         return false;
@@ -257,6 +262,7 @@ struct UdpNetState {
             const int n = recvfrom(sock, buf, sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &fromLen);
             if (n <= 0) break;
             ++rxPackets;
+            rxBytes += static_cast<uint64_t>(n);
             const std::string data(buf, static_cast<size_t>(n));
             int peerId = hosting ? touchPeer(from, now) : 1;
 
@@ -303,6 +309,8 @@ struct UdpNetState {
         st.pingMs = pingMs;
         st.txPackets = txPackets;
         st.rxPackets = rxPackets;
+        st.txBytes = txBytes;
+        st.rxBytes = rxBytes;
         return st;
     }
 
@@ -454,6 +462,8 @@ LaunchOptions parseLaunchOptions(int argc, char** argv) {
             opt.showEditorUI = false;
         } else if (arg == "--validation") {
             opt.enableValidation = true;
+        } else if (arg == "--no-rt") {
+            opt.noRt = true;
         } else if (arg == "--quality") {
             const std::string q = toLower(nextVal());
             if (q == "low" || q == "perf" || q == "performance" || q == "0") opt.qualityPresetOverride = 0;
@@ -501,7 +511,7 @@ LaunchOptions parseLaunchOptions(int argc, char** argv) {
                 "Helios Engine flags: --scene <path> --demo --valley --voxel --world-config <path> "
                 "--screenshot <path> --frames <N> "
                 "--res <WxH> --time-of-day <0..24> --camera <x,y,z,yawDeg,pitchDeg> "
-                "--play --no-ui --validation --headless "
+                "--play --no-ui --validation --no-rt --headless "
                 "--json-report <path> --list-assets [path|-] --validate-scene <path> "
                 "--export-demo <path> --export-blank <path> --export-valley <path> "
                 "--export-game <outDir> --title <Name> --batch-commands <path> "
@@ -1025,6 +1035,12 @@ void Application::loadDefaultOrRequestedScene() {
 
     registry_.updateHierarchy();
     registry_.snapshotPrevTransforms();
+    if (options_.noRt) {
+        settings_.rayTracingEnabled = false;
+        settings_.rtShadows = false;
+        settings_.rtReflections = false;
+        settings_.rtGi = false;
+    }
 }
 
 EntityId Application::ensurePlayerEntity() {
@@ -2143,12 +2159,27 @@ void Application::logBenchmarkSummary() const {
     const float minMs = sorted.front();
     const float maxMs = sorted.back();
 
+    // Steady-state window skips first 30 frames of recorded data (or 25 warmup frames past the initial 5).
+    float steadyAvgMs = avgMs;
+    float steadyP99Ms = p99Ms;
+    const size_t steadyStart = (frameTimesMs_.size() > 60) ? 25 : 0;
+    if (steadyStart > 0) {
+        std::vector<float> steady(frameTimesMs_.begin() + steadyStart, frameTimesMs_.end());
+        std::sort(steady.begin(), steady.end());
+        const double sSum = std::accumulate(steady.begin(), steady.end(), 0.0);
+        steadyAvgMs = static_cast<float>(sSum / static_cast<double>(steady.size()));
+        steadyP99Ms = steady[std::min(steady.size() - 1, static_cast<size_t>(steady.size() * 0.99))];
+    }
+    const float steadyAvgFps = (steadyAvgMs > 0.001f) ? 1000.0f / steadyAvgMs : 0.0f;
+
     HELIOS_INFO("Benchmark", "========================================================");
     HELIOS_INFO("Benchmark", "GPU: {}", editor_.gpuName);
     HELIOS_INFO("Benchmark", "Frames: {} | Output: {}x{} | Render: {}x{}",
         frameCount_, stats_.outputWidth, stats_.outputHeight, stats_.renderWidth, stats_.renderHeight);
     HELIOS_INFO("Benchmark", "Avg FPS: {:.2f} | Avg Frame: {:.2f} ms | Min: {:.2f} ms | P99: {:.2f} ms | Max: {:.2f} ms",
         avgFps, avgMs, minMs, p99Ms, maxMs);
+    HELIOS_INFO("Benchmark", "Steady FPS: {:.2f} | Steady Avg: {:.2f} ms | Steady P99: {:.2f} ms",
+        steadyAvgFps, steadyAvgMs, steadyP99Ms);
     HELIOS_INFO("Benchmark", "Last Frame CPU: {:.2f} ms | GPU: {:.2f} ms | DrawCalls: {} (Culled: {}) | Tris: {} | Entities: {} | VRAM: {:.1f} MB",
         stats_.cpuTimeMs, stats_.gpuTimeMs, stats_.drawCalls, stats_.culledDrawCalls,
         stats_.triangleCount, stats_.entityCount, stats_.vramUsedMB);

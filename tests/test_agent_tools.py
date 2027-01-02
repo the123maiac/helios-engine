@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import struct
 import shutil
 import subprocess
 import sys
@@ -672,6 +673,26 @@ def test_cli_scene_audit(tmp: Path) -> None:
     ok = p.returncode != 0 and isinstance(d, dict) and d.get("ok") is False and "duplicate id" in errs and "zero scale" in errs and bool(d.get("budgetBreaches"))
     record("cli scene audit catches dup/zero-scale/budget", ok, f"rc={p.returncode} errors={errs[:120]}")
 
+def test_cli_prefab_validate(tmp: Path) -> None:
+    p, d = run_cli("prefab", "validate", "assets/prefabs/brazier.prefab.json")
+    record("cli prefab validate shipped brazier", p.returncode == 0 and isinstance(d, dict) and d.get("ok") is True and d.get("counts", {}).get("entities") == 3, f"rc={p.returncode} d={d}")
+    bad = tmp / "bad.prefab.json"
+    bad.write_text(json.dumps({"type":"prefab","rootId":99,"entities":[{"id":1,"name":"A","parent":2,"transform":{"scale":[0,1,1]},"script":{"scriptPath":"assets/scripts/nope.luau"}},{"id":2,"name":"B","parent":1},{"id":1,"name":"C"}]}), encoding="utf-8")
+    p, d = run_cli("prefab", "validate", str(bad))
+    errs = " | ".join((d or {}).get("errors", [])) if isinstance(d, dict) else ""
+    record("cli prefab validate catches root/dup/cycle/scale/script", p.returncode != 0 and all(k in errs for k in ("rootId", "duplicate entity id", "cycle", "zero scale", "script not found")), errs[:200])
+
+
+def test_cli_model_validate(tmp: Path) -> None:
+    doc={"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3}]}],
+         "accessors":[{"count":3,"min":[-1,0,-1],"max":[1,2,1]},{"count":3},{"count":3},{"count":3}],"materials":[{}]}
+    js=json.dumps(doc).encode(); js+=b" "*((-len(js))%4)
+    glb=tmp/"tri.glb"; glb.write_bytes(b"glTF"+struct.pack("<II",2,12+8+len(js))+struct.pack("<I4s",len(js),b"JSON")+js)
+    p,d=run_cli("model","validate",str(glb))
+    record("cli model validate good GLB", p.returncode==0 and d.get("ok") and d.get("triangles")==1 and d.get("bounds")==[[-1,0,-1],[1,2,1]], f"rc={p.returncode} {d}")
+    bad=tmp/"bad.glb"; bad.write_bytes(b"nope")
+    p,d=run_cli("model","validate",str(bad))
+    record("cli model validate rejects bad GLB", p.returncode!=0 and not d.get("ok"), f"rc={p.returncode}")
 
 def main() -> int:
     test_cli_global_flags()
@@ -682,6 +703,8 @@ def main() -> int:
         test_cli_scene_workflow(tmp / "scene")
         test_cli_scene_lint(tmp / "scene")
         test_cli_scene_audit(tmp / "scene")
+        test_cli_prefab_validate(tmp / "scene")
+        test_cli_model_validate(tmp / "scene")
         test_cli_script_content_and_attach(tmp / "scripts")
         test_installers(tmp)
         test_mcp_offline(tmp / "mcp")

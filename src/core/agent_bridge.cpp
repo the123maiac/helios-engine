@@ -910,6 +910,19 @@ bool writeRunJsonReport(
     const float minFps = (maxMs > 0.001f) ? 1000.0f / maxMs : 0.0f;
     const float p99Fps = (p99Ms > 0.001f) ? 1000.0f / p99Ms : 0.0f;
 
+    float steadyAvgMs = avgMs;
+    float steadyP99Ms = p99Ms;
+    size_t steadySampleCount = frameTimesMs.size();
+    if (frameTimesMs.size() > 60) {
+        std::vector<float> steady(frameTimesMs.begin() + 25, frameTimesMs.end());
+        steadySampleCount = steady.size();
+        std::sort(steady.begin(), steady.end());
+        const double sSum = std::accumulate(steady.begin(), steady.end(), 0.0);
+        steadyAvgMs = static_cast<float>(sSum / static_cast<double>(steady.size()));
+        steadyP99Ms = steady[std::min(steady.size() - 1, static_cast<size_t>(steady.size() * 0.99))];
+    }
+    const float steadyAvgFps = (steadyAvgMs > 0.001f) ? 1000.0f / steadyAvgMs : 0.0f;
+
     const auto logs = Log::snapshot();
     uint32_t warnCount = 0;
     uint32_t errCount = 0;
@@ -976,6 +989,10 @@ bool writeRunJsonReport(
         {"p99Fps", p99Fps},
         {"avgFrameMs", avgMs},
         {"p99FrameMs", p99Ms},
+        {"steadyAvgFps", steadyAvgFps},
+        {"steadyAvgMs", steadyAvgMs},
+        {"steadyP99Ms", steadyP99Ms},
+        {"steadySampleCount", steadySampleCount},
         {"minFrameMs", minMs},
         {"maxFrameMs", maxMs},
         {"gpuMs", stats.gpuTimeMs},
@@ -993,6 +1010,7 @@ bool writeRunJsonReport(
         {"culledClusters", stats.culledClusters},
         {"foliageInstances", stats.foliageInstances},
         {"skinnedEntities", stats.skinnedEntities},
+        {"lodDowngrades", stats.lodDowngrades},
         {"camera", json{
             {"pos", vec3ToJson(camera.position)},
             {"yawDeg", glm::degrees(camera.yaw)},

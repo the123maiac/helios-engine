@@ -846,6 +846,10 @@ int l_netGetStats(lua_State* L) {
     lua_setfield(L, -2, "txPackets");
     lua_pushnumber(L, static_cast<double>(st.rxPackets));
     lua_setfield(L, -2, "rxPackets");
+    lua_pushnumber(L, static_cast<double>(st.txBytes));
+    lua_setfield(L, -2, "txBytes");
+    lua_pushnumber(L, static_cast<double>(st.rxBytes));
+    lua_setfield(L, -2, "rxBytes");
     return 1;
 }
 

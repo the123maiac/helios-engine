@@ -35,6 +35,7 @@ struct LaunchOptions {
     float camYawDeg = 0.0f;
     float camPitchDeg = 0.0f;
     bool enableValidation = false;
+    bool noRt = false;
     int qualityPresetOverride = -1; // -1 unset, 0..3 low/medium/high/ultra
     bool headless = false;
 

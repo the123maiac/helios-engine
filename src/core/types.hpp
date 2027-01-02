@@ -724,6 +724,7 @@ struct FrameStats {
     uint32_t culledClusters = 0;
     uint32_t foliageInstances = 0;
     uint32_t skinnedEntities = 0;
+    uint32_t lodDowngrades = 0;
 };
 
 // -----------------------------------------------------------------------------
