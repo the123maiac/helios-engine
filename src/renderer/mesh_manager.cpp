@@ -598,6 +598,42 @@ static uint64_t computeMeshSignature(const MeshData& mesh) {
     return h;
 }
 
+void MeshManager::buildLodIndices(const MeshData& mesh, uint32_t gridRes, std::vector<uint32_t>& outIndices) {
+    outIndices.clear();
+    const uint32_t triCount = static_cast<uint32_t>(mesh.indices.size() / 3);
+    if (triCount == 0 || gridRes < 2) return;
+
+    const glm::vec3 bmin = mesh.bounds.min;
+    const glm::vec3 size = glm::max(mesh.bounds.max - bmin, glm::vec3(1e-4f));
+    const float gMax = static_cast<float>(gridRes - 1);
+
+    // Map each vertex to its spatial quantization cell and pick a representative vertex index
+    std::unordered_map<uint64_t, uint32_t> cellRep;
+    cellRep.reserve(mesh.vertices.size());
+    std::vector<uint32_t> remap(mesh.vertices.size(), 0);
+
+    for (size_t vi = 0; vi < mesh.vertices.size(); ++vi) {
+        const glm::vec3 t = glm::clamp((mesh.vertices[vi].pos - bmin) / size, glm::vec3(0.0f), glm::vec3(1.0f));
+        const uint64_t cx = static_cast<uint64_t>(t.x * gMax + 0.5f);
+        const uint64_t cy = static_cast<uint64_t>(t.y * gMax + 0.5f);
+        const uint64_t cz = static_cast<uint64_t>(t.z * gMax + 0.5f);
+        const uint64_t key = (cx) | (cy << 21) | (cz << 42);
+        auto [it, inserted] = cellRep.emplace(key, static_cast<uint32_t>(vi));
+        remap[vi] = it->second;
+    }
+
+    outIndices.reserve(mesh.indices.size() / 2);
+    for (uint32_t t = 0; t < triCount; ++t) {
+        const uint32_t i0 = remap[mesh.indices[t * 3 + 0]];
+        const uint32_t i1 = remap[mesh.indices[t * 3 + 1]];
+        const uint32_t i2 = remap[mesh.indices[t * 3 + 2]];
+        if (i0 == i1 || i1 == i2 || i2 == i0) continue;
+        outIndices.push_back(i0);
+        outIndices.push_back(i1);
+        outIndices.push_back(i2);
+    }
+}
+
 void MeshManager::buildMeshlets(
     const MeshData& mesh,
     uint32_t meshInfoIdx,
@@ -788,6 +824,13 @@ MeshHandle MeshManager::uploadMesh(const VkContext& ctx, const MeshData& mesh) {
     alloc.firstMeshlet = firstMeshlet;
     alloc.meshletCount = meshletCount;
     alloc.meshletCapacity = meshletCap;
+    alloc.lodCount = 1;
+    alloc.lodFirstIndex[0] = alloc.firstIndex;
+    alloc.lodIndexCount[0] = alloc.indexCount;
+    alloc.lodMeshInfoSlot[0] = meshInfoIdx;
+    alloc.lodDistances[0] = 0.0f;
+    alloc.lodDistances[1] = 28.0f;
+    alloc.lodDistances[2] = 64.0f;
     alloc.signature = computeMeshSignature(bounded);
     alloc.hasSkinning = hasSkin;
     alloc.skinAttrOffset = skinOffset;
@@ -816,6 +859,66 @@ MeshHandle MeshManager::uploadMesh(const VkContext& ctx, const MeshData& mesh) {
     meshInfos_.push_back(info);
     meshMap_[mesh.name] = meshInfoIdx;
     meshesDirty_ = true;
+
+    // Automatic spatial vertex-clustering LOD generation for dense static meshes (> 1000 tris)
+    const uint32_t baseTris = idxCount / 3;
+    if (!isChunk && !hasSkin && baseTris > 1000) {
+        static const uint32_t kGridRes[2] = {24u, 12u};
+        static const float kMaxRatio[2] = {0.82f, 0.55f};
+        for (int li = 0; li < 2; ++li) {
+            std::vector<uint32_t> lodIdx;
+            buildLodIndices(bounded, kGridRes[li], lodIdx);
+            const uint32_t lodTris = static_cast<uint32_t>(lodIdx.size() / 3);
+            const uint32_t prevTris = meshes_[meshInfoIdx].lodIndexCount[meshes_[meshInfoIdx].lodCount - 1] / 3;
+            if (lodTris < 24 || lodTris >= static_cast<uint32_t>(prevTris * kMaxRatio[li])) continue;
+            const VkDeviceSize lodBytes = static_cast<VkDeviceSize>(lodIdx.size()) * sizeof(uint32_t);
+            if (indexCursor_ + lodBytes > kIndexBufferBytes || meshes_.size() >= kMaxStaticMeshes) break;
+
+            vkutil::uploadBufferStaged(ctx, indexBuffer_, lodIdx.data(), lodBytes, indexCursor_);
+            const uint32_t lodFirstIdx = indexCount_;
+            const uint32_t lodCountIdx = static_cast<uint32_t>(lodIdx.size());
+            const uint32_t lodSlot = static_cast<uint32_t>(meshes_.size());
+
+            gpu::GpuMeshInfo lInfo = info;
+            lInfo.firstIndex = lodFirstIdx;
+            lInfo.indexCount = lodCountIdx;
+            lInfo.firstMeshlet = 0;
+            lInfo.meshletCount = 0;
+
+            MeshAllocation lAlloc{};
+            lAlloc.meshInfoIndex = lodSlot;
+            lAlloc.indexCount = lodCountIdx;
+            lAlloc.indexCapacity = lodCountIdx;
+            lAlloc.firstIndex = lodFirstIdx;
+            lAlloc.vertexOffset = alloc.vertexOffset;
+            lAlloc.vertexCount = alloc.vertexCount;
+            lAlloc.vertexCapacity = alloc.vertexCapacity;
+            lAlloc.bounds = bounded.bounds;
+            lAlloc.sphere = bounded.sphere;
+            lAlloc.lodCount = 1;
+            lAlloc.lodFirstIndex[0] = lodFirstIdx;
+            lAlloc.lodIndexCount[0] = lodCountIdx;
+            lAlloc.lodMeshInfoSlot[0] = lodSlot;
+
+            indexCursor_ += lodBytes;
+            indexCount_ += lodCountIdx;
+
+            meshes_.push_back(lAlloc);
+            meshNames_.push_back(mesh.name + "__lod" + std::to_string(meshes_[meshInfoIdx].lodCount));
+            meshInfos_.push_back(lInfo);
+
+            const uint32_t targetLod = meshes_[meshInfoIdx].lodCount++;
+            meshes_[meshInfoIdx].lodFirstIndex[targetLod] = lodFirstIdx;
+            meshes_[meshInfoIdx].lodIndexCount[targetLod] = lodCountIdx;
+            meshes_[meshInfoIdx].lodMeshInfoSlot[targetLod] = lodSlot;
+        }
+        if (meshes_[meshInfoIdx].lodCount > 1) {
+            HELIOS_INFO("LOD", "Generated {} LODs for '{}' ({} -> {} / {} tris)",
+                        meshes_[meshInfoIdx].lodCount, mesh.name, baseTris,
+                        meshes_[meshInfoIdx].lodIndexCount[1] / 3,
+                        meshes_[meshInfoIdx].lodCount > 2 ? (meshes_[meshInfoIdx].lodIndexCount[2] / 3) : 0u);
+        }
+    }
 
     return meshInfoIdx + 1;
 }
@@ -1358,10 +1461,32 @@ bool MeshManager::loadGltf(const VkContext& ctx, const std::string& path, Regist
         }
         if (node.mesh >= 0 && node.mesh < static_cast<int>(meshPrims.size())) {
             const auto& prims = meshPrims[node.mesh];
+            auto attachAutoCollision = [&](EntityId targetEnt, const std::string& meshName) {
+                const MeshData* md = assets.findMesh(meshName);
+                if (!md || !md->bounds.valid()) return;
+                if (!registry.has<RigidBodyComponent>(targetEnt)) {
+                    auto& rb = registry.add<RigidBodyComponent>(targetEnt);
+                    rb.type = RigidBodyType::Static;
+                }
+                if (!registry.has<ColliderComponent>(targetEnt)) {
+                    auto& col = registry.add<ColliderComponent>(targetEnt);
+                    const uint32_t triCount = static_cast<uint32_t>(md->indices.size() / 3);
+                    if (triCount > 0 && triCount <= 8000 && !md->vertices.empty()) {
+                        col.type = ColliderType::Mesh;
+                        col.halfExtents = glm::max(md->bounds.extents(), glm::vec3(0.05f));
+                        col.offset = md->bounds.center();
+                    } else {
+                        col.type = ColliderType::Box;
+                        col.halfExtents = glm::max(md->bounds.extents(), glm::vec3(0.05f));
+                        col.offset = md->bounds.center();
+                    }
+                }
+            };
             if (prims.size() == 1) {
                 auto& mr = registry.add<MeshRendererComponent>(ent);
                 mr.meshName = prims[0].first;
                 mr.materialName = prims[0].second;
+                attachAutoCollision(ent, mr.meshName);
             } else {
                 for (size_t pi = 0; pi < prims.size(); ++pi) {
                     EntityId child = registry.createEntity(registry.getName(ent) + "_p" + std::to_string(pi));
@@ -1370,6 +1495,7 @@ bool MeshManager::loadGltf(const VkContext& ctx, const std::string& path, Regist
                     auto& mr = registry.add<MeshRendererComponent>(child);
                     mr.meshName = prims[pi].first;
                     mr.materialName = prims[pi].second;
+                    attachAutoCollision(child, mr.meshName);
                 }
             }
         }

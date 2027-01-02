@@ -1010,6 +1010,7 @@ bool writeRunJsonReport(
         {"culledClusters", stats.culledClusters},
         {"foliageInstances", stats.foliageInstances},
         {"skinnedEntities", stats.skinnedEntities},
+        {"lodDowngrades", stats.lodDowngrades},
         {"camera", json{
             {"pos", vec3ToJson(camera.position)},
             {"yawDeg", glm::degrees(camera.yaw)},
