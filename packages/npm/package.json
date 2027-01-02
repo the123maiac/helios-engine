@@ -1,0 +1,32 @@
+{
+  "name": "@the123maiac/helios-engine",
+  "version": "3.3.0",
+  "description": "Helios Engine CLI, MCP server launcher, and Windows release downloader for AI agents",
+  "bin": {
+    "helios-engine": "./bin/helios.js",
+    "helios-mcp": "./bin/helios-mcp.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/the123maiac/helios-engine.git"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "files": [
+    "bin/",
+    "vendor/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "helios-engine",
+    "game-engine",
+    "vulkan",
+    "mcp",
+    "ai-agent",
+    "luau"
+  ]
+}

@@ -2,6 +2,7 @@
 build/
 dist/
 out/
+packages/npm/vendor/
 *.exe
 *.dll
 *.lib

@@ -14,6 +14,33 @@ Ready-to-run Windows x64 binaries (`helios_engine.exe`, `helios_runtime.exe`, pr
 .\assets\windows\Launch_Helios_Editor.bat --valley
 ```
 
+## Releases & Packages
+
+Tagged releases (`vX.Y.Z`) automatically build and publish downloadable archives and GitHub Packages via [`.github/workflows/release.yml`](.github/workflows/release.yml):
+
+- **GitHub Releases** — download from the repo **Releases** page:
+  - `HeliosEngine-vX.Y.Z-win64.zip` — Full Vulkan 1.3 + Hardware RT Editor, standalone runtime, precompiled shaders, scenes, scripts, and AI agent configs
+  - `HeliosRuntime-vX.Y.Z-win64.zip` — Lightweight standalone Windows x64 player runtime + shaders
+  - `HeliosAgentToolkit-vX.Y.Z-any.zip` — Cross-platform zero-dependency AI agent CLI, MCP server, schemas, and configs
+  - `SHA256SUMS.txt` — SHA-256 checksums for all archives
+- **Container Package (GHCR):**
+  ```bash
+  docker run --rm ghcr.io/the123maiac/helios-engine-tools:latest doctor --pretty
+  ```
+- **npm Package (GitHub Packages — `@the123maiac/helios-engine`):**
+  ```bash
+  npm config set @the123maiac:registry https://npm.pkg.github.com
+  npm install -g @the123maiac/helios-engine
+  helios-engine download ./helios-win64   # fetch latest Windows x64 release zip
+  helios-mcp                              # launch stdio MCP server
+  ```
+- **Package locally or cut a release:**
+  ```powershell
+  .\scripts\package_release.ps1 -Version 3.3.0 -UsePrebuilt
+  git tag -a v3.3.0 -m "Helios Engine v3.3.0"
+  git push origin v3.3.0
+  ```
+
 ## Features
 
 **Rendering**
