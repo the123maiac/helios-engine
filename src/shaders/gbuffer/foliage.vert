@@ -65,6 +65,7 @@ void main() {
     vec3 instOrigin = fi.model[3].xyz;
     float instHash = hash12(instOrigin.xz * 1.37 + vec2(float(fi.entityId) * 0.31, 7.19));
 
+    // Distance-aware fade/skip check isn't needed on static root; trim redundant work for very far canopy cards
     vec3 wDispCurr = computeWindOffset(instOrigin, inPos, fi.windStrength, pc.time);
     vec3 wDispPrev = computeWindOffset(instOrigin, inPos, fi.windStrength, pc.time - uFrame.exposureParams.y);
 

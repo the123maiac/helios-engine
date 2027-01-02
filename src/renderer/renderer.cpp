@@ -2160,7 +2160,7 @@ void Renderer::renderFrame(
             if (fb.castShadows) { hasShadowFoliage = true; break; }
         }
     }
-    const uint32_t maxShadowCascades = runCsm ? gpu::kMaxCascades : (settings.qualityPreset >= 3 ? 3u : 2u);
+    const uint32_t maxShadowCascades = runCsm ? (settings.qualityPreset >= 3 ? gpu::kMaxCascades : 3u) : (settings.qualityPreset >= 3 ? 3u : 2u);
     if (runCsm || hasShadowFoliage) {
         GpuPassScope scope(ctx_, cmd, fIdx, "CSM Shadows");
         ImageTransition toDepth{};
@@ -2207,7 +2207,7 @@ void Renderer::renderFrame(
                                                   ubo.instanceCount, sizeof(gpu::DrawIndexedIndirectCmd));
                 }
 
-                if (hasShadowFoliage && (runCsm || c < 3)) {
+                if (hasShadowFoliage && (runCsm ? c < 2 : c < 2)) {
                     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, foliageShadowPipe_);
                     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, foliageShadowPipeLayout_, 0, 3, globalSets3, 0, nullptr);
                     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, foliageShadowPipeLayout_, 3, 1, &foliageSets_[fIdx], 0, nullptr);
