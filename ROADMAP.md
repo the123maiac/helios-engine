@@ -82,12 +82,9 @@ valid scene, script, build, and packaged game without guessing.
       batch test (`tests/test_debugger.py`)
 - [x] Editor Assistant and Beginners Guide design plans:
       `docs/EDITOR_ASSISTANT_PLAN.md` and `docs/BEGINNERS_GUIDE_PLAN.md`
-- [ ] Implement the Editor Assistant per `docs/EDITOR_ASSISTANT_PLAN.md`
-      (offline recipes, proposal-only edits, undo integration, optional provider)
-- [ ] Write `docs/BEGINNERS_GUIDE.md` and add the in-editor checklist per
-      `docs/BEGINNERS_GUIDE_PLAN.md`
-- [ ] `--content` / `--content-file` script creation and `script attach` /
-      `helios_script_attach` parity across CLI and MCP
+- [x] Implement the Editor Assistant (NVIDIA NIM, Hugging Face, live `/v1/models` fetch, SSE streaming, 4 modes, Offline Recipes, proposal checkboxes, undo integration)
+- [x] Write `docs/BEGINNERS_GUIDE.md`, `docs/LUAU_API.md`, `docs/MULTIPLAYER_GUIDE.md`, and playable `assets/scenes/arena_starter.json` example
+- [x] `--content` / `--content-file` script creation and `script attach` / `helios_script_attach` parity across CLI and MCP
 - [ ] Keep C++ `--validate-scene` and offline `scene lint` error categories in
       lockstep with a shared fixture corpus in `tests/`
 - [ ] `scene diff` (semantic entity/settings diff) and safe `scene merge` / patch
@@ -162,7 +159,8 @@ Goal: make builds and exported games easy to ship and reproduce.
 
 - [ ] Export presets (resolution, fullscreen, default scene, icon/title metadata)
 - [ ] Reproducible export verification (size budget, referenced asset manifest)
-- [ ] Windows CI builds + offline agent test job
+- [x] Automated GitHub Releases & Packages pipeline (`.github/workflows/release.yml`, GHCR container, GitHub npm, Win64 zips)
+- [x] Cross-platform CI (`ubuntu-latest` + `windows-latest`) running offline agent tooling tests (`tests/test_agent_tools.py`)
 - [ ] Code-signing hook for exported runtime (optional)
 - [ ] Evaluate a Linux/Vulkan build path after the Windows pipeline stabilizes
 

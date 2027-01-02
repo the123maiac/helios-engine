@@ -344,6 +344,10 @@ private:
     std::vector<WaterDrawItem> waterItems_;
     std::vector<FoliageBatch> foliageBatches_;
     std::vector<SkinnedDrawItem> skinnedDraws_;
+    std::vector<gpu::GpuInstance> frameInstances_;
+    std::vector<gpu::GpuMeshletJob> frameMeshletJobs_;
+    std::vector<RtInstanceDesc> frameRtInstances_;
+    std::vector<gpu::GpuLight> frameLights_;
 
     // Cached culled foliage buffers to keep CPU overhead near zero
     std::vector<gpu::GpuFoliageInstance> cachedFoliage_;

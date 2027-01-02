@@ -10,6 +10,7 @@
 #endif
 #define TINYGLTF_IMPLEMENTATION
 #include <tiny_gltf.h>
+#include <glm/gtx/matrix_decompose.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -110,6 +111,7 @@ bool MeshManager::init(const VkContext& ctx) {
     defMat.uvScaleX = 1.0f;
     defMat.uvScaleY = 1.0f;
     materials_.push_back(defMat);
+    materialNames_.push_back("default");
     materialMap_["default"] = 0;
     materialsDirty_ = true;
 
@@ -541,6 +543,7 @@ MaterialHandle MeshManager::registerMaterial(const MaterialDesc& mat) {
     }
     const uint32_t idx = static_cast<uint32_t>(materials_.size());
     materials_.push_back(gm);
+    materialNames_.push_back(mat.name);
     materialMap_[mat.name] = idx;
     materialsDirty_ = true;
     return idx;
@@ -809,6 +812,7 @@ MeshHandle MeshManager::uploadMesh(const VkContext& ctx, const MeshData& mesh) {
     indexCount_ += idxCap;
 
     meshes_.push_back(alloc);
+    meshNames_.push_back(mesh.name);
     meshInfos_.push_back(info);
     meshMap_[mesh.name] = meshInfoIdx;
     meshesDirty_ = true;
@@ -928,6 +932,7 @@ void MeshManager::compactAllMeshes(const VkContext& ctx, const AssetLibrary& ass
     indexCount_ = 0;
     skinVertCursor_ = 0;
     meshes_.clear();
+    meshNames_.clear();
     meshInfos_.clear();
     meshlets_.clear();
     meshMap_.clear();
@@ -1100,7 +1105,12 @@ bool MeshManager::loadGltf(const VkContext& ctx, const std::string& path, Regist
             static_cast<float>(gm.emissiveFactor[0]),
             static_cast<float>(gm.emissiveFactor[1]),
             static_cast<float>(gm.emissiveFactor[2]));
-        md.emissiveIntensity = glm::length(md.emissiveColor) > 0.0f ? 1.0f : 0.0f;
+        float emissiveStrength = glm::length(md.emissiveColor) > 0.0f ? 1.0f : 0.0f;
+        if (auto extIt = gm.extensions.find("KHR_materials_emissive_strength");
+            extIt != gm.extensions.end() && extIt->second.IsObject() && extIt->second.Has("emissiveStrength")) {
+            emissiveStrength = static_cast<float>(extIt->second.Get("emissiveStrength").GetNumberAsDouble());
+        }
+        md.emissiveIntensity = emissiveStrength;
         md.doubleSided = gm.doubleSided;
         md.alphaCutout = (gm.alphaMode == "MASK");
         md.alphaCutoff = static_cast<float>(gm.alphaCutoff);
@@ -1118,6 +1128,17 @@ bool MeshManager::loadGltf(const VkContext& ctx, const std::string& path, Regist
             int src = model.textures[gm.normalTexture.index].source;
             if (src >= 0 && src < static_cast<int>(imageNames.size())) {
                 md.normalTexture = imageNames[src];
+            }
+        }
+        if (pbr.metallicRoughnessTexture.index >= 0 && pbr.metallicRoughnessTexture.index < static_cast<int>(model.textures.size())) {
+            int src = model.textures[pbr.metallicRoughnessTexture.index].source;
+            if (src >= 0 && src < static_cast<int>(imageNames.size())) {
+                md.ormTexture = imageNames[src];
+            }
+        } else if (gm.occlusionTexture.index >= 0 && gm.occlusionTexture.index < static_cast<int>(model.textures.size())) {
+            int src = model.textures[gm.occlusionTexture.index].source;
+            if (src >= 0 && src < static_cast<int>(imageNames.size())) {
+                md.ormTexture = imageNames[src];
             }
         }
         if (gm.emissiveTexture.index >= 0 && gm.emissiveTexture.index < static_cast<int>(model.textures.size())) {
@@ -1177,13 +1198,7 @@ bool MeshManager::loadGltf(const VkContext& ctx, const std::string& path, Regist
                 std::memcpy(&vert.pos, posBase + vi * posStride, 12);
                 if (nrmBase) std::memcpy(&vert.normal, nrmBase + vi * nrmStride, 12);
                 if (uvBase) std::memcpy(&vert.uv, uvBase + vi * uvStride, 8);
-                if (tanBase) {
-                    std::memcpy(&vert.tangent, tanBase + vi * tanStride, 16);
-                } else {
-                    glm::vec3 ref = (std::abs(vert.normal.y) < 0.99f) ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
-                    glm::vec3 t = glm::normalize(glm::cross(ref, vert.normal));
-                    vert.tangent = glm::vec4(t, 1.0f);
-                }
+                if (tanBase) std::memcpy(&vert.tangent, tanBase + vi * tanStride, 16);
                 md.vertices[vi] = vert;
             }
 
@@ -1238,6 +1253,61 @@ bool MeshManager::loadGltf(const VkContext& ctx, const std::string& path, Regist
                 for (size_t ii = 0; ii < posAcc.count; ++ii) md.indices[ii] = static_cast<uint32_t>(ii);
             }
 
+            // Smooth face-normal synthesis when NORMAL attribute is absent
+            if (!nrmBase && md.indices.size() >= 3) {
+                for (size_t ii = 0; ii + 2 < md.indices.size(); ii += 3) {
+                    const uint32_t i0 = md.indices[ii];
+                    const uint32_t i1 = md.indices[ii + 1];
+                    const uint32_t i2 = md.indices[ii + 2];
+                    if (i0 >= md.vertices.size() || i1 >= md.vertices.size() || i2 >= md.vertices.size()) continue;
+                    const glm::vec3 fn = glm::cross(md.vertices[i1].pos - md.vertices[i0].pos,
+                                                    md.vertices[i2].pos - md.vertices[i0].pos);
+                    md.vertices[i0].normal += fn;
+                    md.vertices[i1].normal += fn;
+                    md.vertices[i2].normal += fn;
+                }
+            }
+            for (auto& vert : md.vertices) {
+                const float nlen = glm::length(vert.normal);
+                vert.normal = (std::isfinite(nlen) && nlen > 1e-6f) ? (vert.normal / nlen) : glm::vec3(0.0f, 1.0f, 0.0f);
+            }
+
+            // UV-aligned tangent synthesis when TANGENT attribute is absent
+            if (!tanBase) {
+                std::vector<glm::vec3> tanAccum(md.vertices.size(), glm::vec3(0.0f));
+                for (size_t ii = 0; ii + 2 < md.indices.size(); ii += 3) {
+                    const uint32_t i0 = md.indices[ii];
+                    const uint32_t i1 = md.indices[ii + 1];
+                    const uint32_t i2 = md.indices[ii + 2];
+                    if (i0 >= md.vertices.size() || i1 >= md.vertices.size() || i2 >= md.vertices.size()) continue;
+                    const glm::vec3 e1 = md.vertices[i1].pos - md.vertices[i0].pos;
+                    const glm::vec3 e2 = md.vertices[i2].pos - md.vertices[i0].pos;
+                    const glm::vec2 duv1 = md.vertices[i1].uv - md.vertices[i0].uv;
+                    const glm::vec2 duv2 = md.vertices[i2].uv - md.vertices[i0].uv;
+                    const float det = duv1.x * duv2.y - duv2.x * duv1.y;
+                    if (std::abs(det) > 1e-7f) {
+                        const float invDet = 1.0f / det;
+                        const glm::vec3 t = (e1 * duv2.y - e2 * duv1.y) * invDet;
+                        if (std::isfinite(t.x) && std::isfinite(t.y) && std::isfinite(t.z)) {
+                            tanAccum[i0] += t;
+                            tanAccum[i1] += t;
+                            tanAccum[i2] += t;
+                        }
+                    }
+                }
+                for (size_t vi = 0; vi < md.vertices.size(); ++vi) {
+                    const glm::vec3& n = md.vertices[vi].normal;
+                    glm::vec3 t = tanAccum[vi] - n * glm::dot(n, tanAccum[vi]);
+                    const float tlen = glm::length(t);
+                    if (std::isfinite(tlen) && tlen > 1e-6f) {
+                        md.vertices[vi].tangent = glm::vec4(t / tlen, 1.0f);
+                    } else {
+                        const glm::vec3 ref = (std::abs(n.y) < 0.99f) ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
+                        md.vertices[vi].tangent = glm::vec4(glm::normalize(glm::cross(ref, n)), 1.0f);
+                    }
+                }
+            }
+
             md.computeBounds();
             std::string matName = (prim.material >= 0 && prim.material < static_cast<int>(matNames.size()))
                 ? matNames[prim.material] : "default";
@@ -1253,18 +1323,35 @@ bool MeshManager::loadGltf(const VkContext& ctx, const std::string& path, Regist
         const auto& node = model.nodes[nodeIdx];
         EntityId ent = registry.createEntity(node.name.empty() ? (stem + "_node_" + std::to_string(nodeIdx)) : node.name);
         auto& tc = registry.add<TransformComponent>(ent);
-        if (node.translation.size() == 3) {
-            tc.position = glm::vec3(node.translation[0], node.translation[1], node.translation[2]);
-        }
-        if (node.rotation.size() == 4) {
-            tc.rotation = glm::normalize(glm::quat(
-                static_cast<float>(node.rotation[3]),
-                static_cast<float>(node.rotation[0]),
-                static_cast<float>(node.rotation[1]),
-                static_cast<float>(node.rotation[2])));
-        }
-        if (node.scale.size() == 3) {
-            tc.scale = glm::vec3(node.scale[0], node.scale[1], node.scale[2]);
+        if (node.matrix.size() == 16) {
+            glm::mat4 m(1.0f);
+            for (int c = 0; c < 4; ++c) {
+                for (int r = 0; r < 4; ++r) {
+                    m[c][r] = static_cast<float>(node.matrix[static_cast<size_t>(c * 4 + r)]);
+                }
+            }
+            glm::vec3 scale(1.0f), pos(0.0f), skew(0.0f);
+            glm::vec4 persp(0.0f);
+            glm::quat rot(1.0f, 0.0f, 0.0f, 0.0f);
+            if (glm::decompose(m, scale, rot, pos, skew, persp)) {
+                tc.position = pos;
+                tc.rotation = glm::normalize(rot);
+                tc.scale = scale;
+            }
+        } else {
+            if (node.translation.size() == 3) {
+                tc.position = glm::vec3(node.translation[0], node.translation[1], node.translation[2]);
+            }
+            if (node.rotation.size() == 4) {
+                tc.rotation = glm::normalize(glm::quat(
+                    static_cast<float>(node.rotation[3]),
+                    static_cast<float>(node.rotation[0]),
+                    static_cast<float>(node.rotation[1]),
+                    static_cast<float>(node.rotation[2])));
+            }
+            if (node.scale.size() == 3) {
+                tc.scale = glm::vec3(node.scale[0], node.scale[1], node.scale[2]);
+            }
         }
         if (parentId != kInvalidEntity) {
             registry.setParent(ent, parentId);
@@ -1475,6 +1562,61 @@ bool loadGltfIntoAssetLibrary(const std::string& path, AssetLibrary& assets) {
             } else {
                 md.indices.resize(posAcc.count);
                 for (size_t ii = 0; ii < posAcc.count; ++ii) md.indices[ii] = static_cast<uint32_t>(ii);
+            }
+
+            // Smooth face-normal synthesis when NORMAL attribute is absent
+            if (!nrmBase && md.indices.size() >= 3) {
+                for (size_t ii = 0; ii + 2 < md.indices.size(); ii += 3) {
+                    const uint32_t i0 = md.indices[ii];
+                    const uint32_t i1 = md.indices[ii + 1];
+                    const uint32_t i2 = md.indices[ii + 2];
+                    if (i0 >= md.vertices.size() || i1 >= md.vertices.size() || i2 >= md.vertices.size()) continue;
+                    const glm::vec3 fn = glm::cross(md.vertices[i1].pos - md.vertices[i0].pos,
+                                                    md.vertices[i2].pos - md.vertices[i0].pos);
+                    md.vertices[i0].normal += fn;
+                    md.vertices[i1].normal += fn;
+                    md.vertices[i2].normal += fn;
+                }
+            }
+            for (auto& vert : md.vertices) {
+                const float nlen = glm::length(vert.normal);
+                vert.normal = (std::isfinite(nlen) && nlen > 1e-6f) ? (vert.normal / nlen) : glm::vec3(0.0f, 1.0f, 0.0f);
+            }
+
+            // UV-aligned tangent synthesis when TANGENT attribute is absent
+            if (!tanBase) {
+                std::vector<glm::vec3> tanAccum(md.vertices.size(), glm::vec3(0.0f));
+                for (size_t ii = 0; ii + 2 < md.indices.size(); ii += 3) {
+                    const uint32_t i0 = md.indices[ii];
+                    const uint32_t i1 = md.indices[ii + 1];
+                    const uint32_t i2 = md.indices[ii + 2];
+                    if (i0 >= md.vertices.size() || i1 >= md.vertices.size() || i2 >= md.vertices.size()) continue;
+                    const glm::vec3 e1 = md.vertices[i1].pos - md.vertices[i0].pos;
+                    const glm::vec3 e2 = md.vertices[i2].pos - md.vertices[i0].pos;
+                    const glm::vec2 duv1 = md.vertices[i1].uv - md.vertices[i0].uv;
+                    const glm::vec2 duv2 = md.vertices[i2].uv - md.vertices[i0].uv;
+                    const float det = duv1.x * duv2.y - duv2.x * duv1.y;
+                    if (std::abs(det) > 1e-7f) {
+                        const float invDet = 1.0f / det;
+                        const glm::vec3 t = (e1 * duv2.y - e2 * duv1.y) * invDet;
+                        if (std::isfinite(t.x) && std::isfinite(t.y) && std::isfinite(t.z)) {
+                            tanAccum[i0] += t;
+                            tanAccum[i1] += t;
+                            tanAccum[i2] += t;
+                        }
+                    }
+                }
+                for (size_t vi = 0; vi < md.vertices.size(); ++vi) {
+                    const glm::vec3& n = md.vertices[vi].normal;
+                    glm::vec3 t = tanAccum[vi] - n * glm::dot(n, tanAccum[vi]);
+                    const float tlen = glm::length(t);
+                    if (std::isfinite(tlen) && tlen > 1e-6f) {
+                        md.vertices[vi].tangent = glm::vec4(t / tlen, 1.0f);
+                    } else {
+                        const glm::vec3 ref = (std::abs(n.y) < 0.99f) ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
+                        md.vertices[vi].tangent = glm::vec4(glm::normalize(glm::cross(ref, n)), 1.0f);
+                    }
+                }
             }
 
             md.computeBounds();

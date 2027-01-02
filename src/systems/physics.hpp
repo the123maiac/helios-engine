@@ -51,9 +51,11 @@ public:
     void setLinearVelocity(EntityId entity, const glm::vec3& velocity) override;
     glm::vec3 getLinearVelocity(EntityId entity) const override;
     void setWaterLevel(float waterLevel) override { waterLevel_ = waterLevel; }
+    void setGravity(const glm::vec3& gravity) override;
     void updateChunkCollider(EntityId entity, const MeshData& mesh) override;
     void removeChunkCollider(EntityId entity) override;
     void addStaticBoxCollider(EntityId entity, const glm::vec3& pos, const glm::vec3& halfExtents) override;
+    void addDynamicBoxCollider(EntityId entity, const glm::vec3& pos, const glm::vec3& halfExtents, float mass = 5.0f) override;
 
 private:
     struct PendingContact {
@@ -69,6 +71,8 @@ private:
     bool initialized_ = false;
     bool inPlay_ = false;
     bool playerGrounded_ = false;
+    float coyoteTimer_ = 0.0f;
+    float jumpBufferTimer_ = 0.0f;
     float accumulator_ = 0.0f;
     float waterLevel_ = -100.0f;
     uint32_t launchedCount_ = 0;

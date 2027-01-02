@@ -1623,6 +1623,22 @@ BatchCommandResult AgentBridge::executeJsonCommand(
         return res;
     }
 
+    if (cmd == "import_gltf") {
+        if (!ctx.cb.importGltf) { res.message = "import_gltf unavailable"; return res; }
+        const std::string path = j.value("path", "");
+        if (path.empty()) { res.message = "Missing 'path' for import_gltf"; return res; }
+        const glm::vec3 pos = j.contains("position") ? jsonToVec3(j["position"])
+                            : (j.contains("pos") ? jsonToVec3(j["pos"]) : glm::vec3(0.0f));
+        float uniformScale = 1.0f;
+        if (j.contains("scale") && j["scale"].is_number()) {
+            uniformScale = std::max(0.001f, j["scale"].get<float>());
+        }
+        res.ok = ctx.cb.importGltf(path, pos, uniformScale);
+        res.message = res.ok ? ("Imported glTF/GLB: " + path) : ("Failed to import glTF/GLB: " + path);
+        res.dataJson = json{{"path", path}, {"pos", vec3ToJson(pos)}, {"scale", uniformScale}}.dump();
+        return res;
+    }
+
     if (cmd == "undo") {
         if (!ctx.cb.undo) { res.message = "Undo unavailable"; return res; }
         res.ok = ctx.cb.undo();

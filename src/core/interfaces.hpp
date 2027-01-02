@@ -107,9 +107,11 @@ public:
     virtual void setLinearVelocity(EntityId /*entity*/, const glm::vec3& /*velocity*/) {}
     virtual glm::vec3 getLinearVelocity(EntityId /*entity*/) const { return glm::vec3(0.0f); }
     virtual void setWaterLevel(float /*waterLevel*/) {}
+    virtual void setGravity(const glm::vec3& /*gravity*/) {}
     virtual void updateChunkCollider(EntityId /*entity*/, const MeshData& /*mesh*/) {}
     virtual void removeChunkCollider(EntityId /*entity*/) {}
     virtual void addStaticBoxCollider(EntityId /*entity*/, const glm::vec3& /*pos*/, const glm::vec3& /*halfExtents*/) {}
+    virtual void addDynamicBoxCollider(EntityId /*entity*/, const glm::vec3& /*pos*/, const glm::vec3& /*halfExtents*/, float /*mass*/ = 5.0f) {}
 };
 
 // -----------------------------------------------------------------------------
@@ -168,7 +170,33 @@ struct ScriptBridgeCallbacks {
     std::function<bool(const std::string& host, int port)> netJoin;
     std::function<void()> netClose;
     std::function<bool(const std::string& msg)> netSend;
+    std::function<bool(int peerId, const std::string& msg)> netSendTo;
     std::function<std::vector<std::pair<std::string, std::string>>()> netPoll;
+    // v3.3 Multi-peer UDP + Physics polish callbacks
+    struct NetPacketInfo {
+        std::string data{};
+        std::string from{};
+        int peerId = 0;
+    };
+    struct NetStatsInfo {
+        bool hosting = false;
+        bool connected = false;
+        int peerCount = 0;
+        float pingMs = 0.0f;
+        uint64_t txPackets = 0;
+        uint64_t rxPackets = 0;
+    };
+    struct NetPeerInfo {
+        int id = 0;
+        std::string addr{};
+        double ageSec = 0.0;
+    };
+    std::function<std::vector<NetPacketInfo>()> netPollEx;
+    std::function<NetStatsInfo()> netGetStats;
+    std::function<std::vector<NetPeerInfo>()> netGetPeers;
+    std::function<bool()> isPlayerGrounded;
+    std::function<void(const glm::vec3& gravity)> setGravity;
+    std::function<EntityId(const std::string& name, const std::string& meshName, const std::string& matName, const glm::vec3& pos, const glm::vec3& scale, float mass)> spawnDynamicBox;
 };
 
 class IScriptingSystem {

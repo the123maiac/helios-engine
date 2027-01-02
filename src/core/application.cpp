@@ -51,12 +51,37 @@ namespace {
 
 #ifdef _WIN32
 struct UdpNetState {
+    struct NetPeer {
+        int id = 0;
+        sockaddr_in addr{};
+        std::string addrStr{};
+        double lastSeenSec = 0.0;
+    };
+
     bool wsaInit = false;
     bool hosting = false;
     SOCKET sock = INVALID_SOCKET;
     bool hasServer = false;
     sockaddr_in serverAddr{};
-    std::vector<sockaddr_in> peers;
+    std::string serverAddrStr{};
+    std::vector<NetPeer> peers;
+    int nextPeerId = 1;
+    uint64_t txPackets = 0;
+    uint64_t rxPackets = 0;
+    double lastPingSentSec = 0.0;
+    float pingMs = 0.0f;
+
+    static double nowSec() {
+        using clock = std::chrono::steady_clock;
+        static const auto t0 = clock::now();
+        return std::chrono::duration<double>(clock::now() - t0).count();
+    }
+
+    static std::string formatAddr(const sockaddr_in& a) {
+        char ipBuf[64]{};
+        inet_ntop(AF_INET, &a.sin_addr, ipBuf, sizeof(ipBuf));
+        return std::string(ipBuf) + ":" + std::to_string(ntohs(a.sin_port));
+    }
 
     bool ensureWsa() {
         if (wsaInit) return true;
@@ -73,11 +98,41 @@ struct UdpNetState {
         }
         hosting = false;
         hasServer = false;
+        serverAddrStr.clear();
         peers.clear();
+        nextPeerId = 1;
+        txPackets = 0;
+        rxPackets = 0;
+        lastPingSentSec = 0.0;
+        pingMs = 0.0f;
     }
 
     static bool sameAddr(const sockaddr_in& a, const sockaddr_in& b) {
         return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
+    }
+
+    void pruneStalePeers(double now) {
+        peers.erase(std::remove_if(peers.begin(), peers.end(), [now](const NetPeer& p) {
+            return (now - p.lastSeenSec) > 10.0;
+        }), peers.end());
+    }
+
+    int touchPeer(const sockaddr_in& from, double now) {
+        for (auto& p : peers) {
+            if (sameAddr(p.addr, from)) {
+                p.lastSeenSec = now;
+                return p.id;
+            }
+        }
+        if (peers.size() >= 16) return 0;
+        NetPeer np;
+        np.id = nextPeerId++;
+        np.addr = from;
+        np.addrStr = formatAddr(from);
+        np.lastSeenSec = now;
+        peers.push_back(np);
+        HELIOS_INFO("Net", "Peer #{} connected ({})", np.id, np.addrStr);
+        return np.id;
     }
 
     bool host(int port) {
@@ -134,48 +189,132 @@ struct UdpNetState {
         }
         sock = s;
         serverAddr = dst;
+        serverAddrStr = formatAddr(dst);
         hasServer = true;
+        lastPingSentSec = 0.0;
         HELIOS_INFO("Net", "UDP client targeting {}:{}", hostStr, port);
         return true;
+    }
+
+    bool sendRaw(const sockaddr_in& dst, const std::string& msg) {
+        if (sock == INVALID_SOCKET || msg.empty() || msg.size() > 1400) return false;
+        const int r = sendto(sock, msg.data(), static_cast<int>(msg.size()), 0,
+                             reinterpret_cast<const sockaddr*>(&dst), sizeof(dst));
+        if (r != SOCKET_ERROR) {
+            ++txPackets;
+            return true;
+        }
+        return false;
     }
 
     bool send(const std::string& msg) {
         if (sock == INVALID_SOCKET || msg.empty() || msg.size() > 1400) return false;
         if (hosting) {
+            bool any = false;
             for (const auto& p : peers) {
-                sendto(sock, msg.data(), static_cast<int>(msg.size()), 0,
-                       reinterpret_cast<const sockaddr*>(&p), sizeof(p));
+                if (sendRaw(p.addr, msg)) any = true;
             }
-            return true;
+            return any || peers.empty();
         }
         if (hasServer) {
-            const int r = sendto(sock, msg.data(), static_cast<int>(msg.size()), 0,
-                                 reinterpret_cast<const sockaddr*>(&serverAddr), sizeof(serverAddr));
-            return r != SOCKET_ERROR;
+            return sendRaw(serverAddr, msg);
         }
         return false;
     }
 
-    std::vector<std::pair<std::string, std::string>> poll() {
-        std::vector<std::pair<std::string, std::string>> out;
+    bool sendTo(int peerId, const std::string& msg) {
+        if (sock == INVALID_SOCKET || msg.empty() || msg.size() > 1400) return false;
+        if (hosting) {
+            for (const auto& p : peers) {
+                if (p.id == peerId) return sendRaw(p.addr, msg);
+            }
+            return false;
+        }
+        if (hasServer && (peerId == 0 || peerId == 1)) {
+            return sendRaw(serverAddr, msg);
+        }
+        return false;
+    }
+
+    std::vector<ScriptBridgeCallbacks::NetPacketInfo> pollEx() {
+        std::vector<ScriptBridgeCallbacks::NetPacketInfo> out;
         if (sock == INVALID_SOCKET) return out;
-        char buf[1024];
-        for (int i = 0; i < 32; ++i) {
+        const double now = nowSec();
+        if (hosting) {
+            pruneStalePeers(now);
+        } else if (hasServer && (now - lastPingSentSec) >= 1.0) {
+            lastPingSentSec = now;
+            char pingBuf[64];
+            std::snprintf(pingBuf, sizeof(pingBuf), "__H_PING:%.4f", now);
+            sendto(sock, pingBuf, static_cast<int>(std::strlen(pingBuf)), 0,
+                   reinterpret_cast<const sockaddr*>(&serverAddr), sizeof(serverAddr));
+        }
+
+        char buf[1408];
+        for (int i = 0; i < 64; ++i) {
             sockaddr_in from{};
             int fromLen = sizeof(from);
             const int n = recvfrom(sock, buf, sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &fromLen);
             if (n <= 0) break;
-            if (hosting) {
-                bool known = false;
-                for (const auto& p : peers) {
-                    if (sameAddr(p, from)) { known = true; break; }
-                }
-                if (!known && peers.size() < 16) peers.push_back(from);
+            ++rxPackets;
+            const std::string data(buf, static_cast<size_t>(n));
+            int peerId = hosting ? touchPeer(from, now) : 1;
+
+            // Internal RTT heartbeat handling (filtered from gameplay packets)
+            if (data.rfind("__H_PING:", 0) == 0) {
+                const std::string pong = "__H_PONG:" + data.substr(9);
+                sendto(sock, pong.data(), static_cast<int>(pong.size()), 0,
+                       reinterpret_cast<const sockaddr*>(&from), sizeof(from));
+                continue;
             }
-            char ipBuf[64]{};
-            inet_ntop(AF_INET, &from.sin_addr, ipBuf, sizeof(ipBuf));
-            const std::string fromStr = std::string(ipBuf) + ":" + std::to_string(ntohs(from.sin_port));
-            out.emplace_back(std::string(buf, static_cast<size_t>(n)), fromStr);
+            if (data.rfind("__H_PONG:", 0) == 0) {
+                try {
+                    const double sentT = std::stod(data.substr(9));
+                    const float rtt = static_cast<float>((now - sentT) * 1000.0);
+                    if (rtt >= 0.0f && rtt < 10000.0f) {
+                        pingMs = (pingMs <= 0.01f) ? rtt : (pingMs * 0.7f + rtt * 0.3f);
+                    }
+                } catch (...) {}
+                continue;
+            }
+
+            ScriptBridgeCallbacks::NetPacketInfo pkt;
+            pkt.data = data;
+            pkt.from = formatAddr(from);
+            pkt.peerId = peerId;
+            out.push_back(std::move(pkt));
+        }
+        return out;
+    }
+
+    std::vector<std::pair<std::string, std::string>> poll() {
+        auto ex = pollEx();
+        std::vector<std::pair<std::string, std::string>> out;
+        out.reserve(ex.size());
+        for (auto& p : ex) out.emplace_back(std::move(p.data), std::move(p.from));
+        return out;
+    }
+
+    ScriptBridgeCallbacks::NetStatsInfo getStats() const {
+        ScriptBridgeCallbacks::NetStatsInfo st;
+        st.hosting = hosting;
+        st.connected = (sock != INVALID_SOCKET) && (hosting ? !peers.empty() : hasServer);
+        st.peerCount = hosting ? static_cast<int>(peers.size()) : (hasServer ? 1 : 0);
+        st.pingMs = pingMs;
+        st.txPackets = txPackets;
+        st.rxPackets = rxPackets;
+        return st;
+    }
+
+    std::vector<ScriptBridgeCallbacks::NetPeerInfo> getPeers() const {
+        const double now = nowSec();
+        std::vector<ScriptBridgeCallbacks::NetPeerInfo> out;
+        if (hosting) {
+            for (const auto& p : peers) {
+                out.push_back({p.id, p.addrStr, std::max(0.0, now - p.lastSeenSec)});
+            }
+        } else if (hasServer) {
+            out.push_back({1, serverAddrStr, 0.0});
         }
         return out;
     }
@@ -186,7 +325,11 @@ struct UdpNetState {
     bool host(int) { return false; }
     bool join(const std::string&, int) { return false; }
     bool send(const std::string&) { return false; }
+    bool sendTo(int, const std::string&) { return false; }
+    std::vector<ScriptBridgeCallbacks::NetPacketInfo> pollEx() { return {}; }
     std::vector<std::pair<std::string, std::string>> poll() { return {}; }
+    ScriptBridgeCallbacks::NetStatsInfo getStats() const { return {}; }
+    std::vector<ScriptBridgeCallbacks::NetPeerInfo> getPeers() const { return {}; }
 };
 #endif
 
@@ -615,7 +758,40 @@ bool Application::init(const LaunchOptions& options) {
     sbc.netJoin = [](const std::string& host, int port) { return gUdpNet.join(host, port); };
     sbc.netClose = []() { gUdpNet.close(); };
     sbc.netSend = [](const std::string& msg) { return gUdpNet.send(msg); };
+    sbc.netSendTo = [](int peerId, const std::string& msg) { return gUdpNet.sendTo(peerId, msg); };
     sbc.netPoll = []() { return gUdpNet.poll(); };
+    sbc.netPollEx = []() { return gUdpNet.pollEx(); };
+    sbc.netGetStats = []() { return gUdpNet.getStats(); };
+    sbc.netGetPeers = []() { return gUdpNet.getPeers(); };
+    sbc.isPlayerGrounded = [this]() { return physics_ ? physics_->isPlayerGrounded() : false; };
+    sbc.setGravity = [this](const glm::vec3& g) { if (physics_) physics_->setGravity(g); };
+    sbc.spawnDynamicBox = [this](const std::string& name, const std::string& meshName, const std::string& matName,
+                                 const glm::vec3& pos, const glm::vec3& scale, float mass) {
+        const EntityId id = registry_.createEntity(name.empty() ? "DynBox" : name);
+        auto& tf = registry_.get<TransformComponent>(id);
+        tf.position = pos;
+        tf.scale = scale;
+        tf.dirty = true;
+        if (!meshName.empty()) {
+            auto& mr = registry_.add<MeshRendererComponent>(id);
+            mr.meshName = meshName;
+            mr.materialName = matName;
+            const int32_t mIdx = assets_.findMeshIndex(meshName);
+            const int32_t mtIdx = assets_.findMaterialIndex(matName);
+            if (mIdx >= 0) mr.meshHandle = static_cast<uint32_t>(mIdx + 1);
+            if (mtIdx >= 0) mr.materialHandle = static_cast<uint32_t>(mtIdx + 1);
+        }
+        auto& rb = registry_.add<RigidBodyComponent>(id);
+        rb.type = RigidBodyType::Dynamic;
+        rb.mass = std::max(mass, 0.2f);
+        rb.enabled = true;
+        auto& col = registry_.add<ColliderComponent>(id);
+        col.type = ColliderType::Box;
+        col.halfExtents = glm::vec3(0.5f);
+        registry_.updateHierarchy();
+        if (physics_) physics_->addDynamicBoxCollider(id, pos, glm::abs(scale) * 0.5f, rb.mass);
+        return id;
+    };
     scripting_->setBridgeCallbacks(sbc);
 
     loadDefaultOrRequestedScene();
@@ -1517,6 +1693,36 @@ void Application::handleShortcuts() {
     if (editor_.requestNewEmptyScene) newEmptyScene();
     if (editor_.requestResetScene) resetScene();
     if (editor_.requestOpenValley) loadValleyScene();
+    if (editor_.requestOpenArena) {
+        editor_.requestOpenArena = false;
+        loadScene(resolveAssetPath("assets/scenes/arena_starter.json"));
+    }
+    if (editor_.requestImportGltf) {
+        editor_.requestImportGltf = false;
+        const std::string path = resolveAssetPath(editor_.pendingGltfPath);
+        editor_.pendingGltfPath.clear();
+        if (!path.empty() && renderer_) {
+            const size_t beforeCount = registry_.entityCount();
+            undoStack_.pushSnapshot("Import glTF", registry_, settings_, totalTime_);
+            if (renderer_->loadGltf(path, registry_, assets_, kInvalidEntity)) {
+                const auto& ents = registry_.entities();
+                if (ents.size() > beforeCount) {
+                    const EntityId rootId = ents[beforeCount];
+                    if (auto* tf = registry_.tryGet<TransformComponent>(rootId)) {
+                        tf->position = editor_.editorCamPos + forwardFromYawPitch(editor_.editorCamYaw, editor_.editorCamPitch) * 6.0f;
+                        tf->dirty = true;
+                    }
+                    editor_.selectedEntity = rootId;
+                }
+                registry_.updateHierarchy();
+                uploadedAssetVersion_ = assets_.version;
+                syncUndoEditorState();
+                editor_.statusMessage = "Imported glTF: " + std::filesystem::path(path).filename().string();
+            } else {
+                editor_.statusMessage = "Failed to import glTF: " + path;
+            }
+        }
+    }
     if (editor_.requestOpenVoxel) {
         loadVoxelWorld(editor_.voxelConfigPath, false, 0, false, 0);
     }
@@ -1947,6 +2153,27 @@ AgentContext Application::makeAgentContext() {
     ctx.cb.loadScene = [this](const std::string& path) {
         loadScene(path);
         return editor_.statusMessage.rfind("Loaded ", 0) == 0;
+    };
+    ctx.cb.importGltf = [this](const std::string& path, const glm::vec3& pos, float uniformScale) {
+        if (!renderer_) return false;
+        const std::string resolved = resolveAssetPath(path);
+        const size_t beforeCount = registry_.entityCount();
+        undoStack_.pushSnapshot("Import glTF", registry_, settings_, totalTime_, false);
+        if (!renderer_->loadGltf(resolved, registry_, assets_, kInvalidEntity)) return false;
+        const auto& ents = registry_.entities();
+        if (ents.size() > beforeCount) {
+            const EntityId rootId = ents[beforeCount];
+            if (auto* tf = registry_.tryGet<TransformComponent>(rootId)) {
+                tf->position = pos;
+                tf->scale = glm::vec3(uniformScale);
+                tf->dirty = true;
+            }
+            editor_.selectedEntity = rootId;
+        }
+        registry_.updateHierarchy();
+        uploadedAssetVersion_ = assets_.version;
+        syncUndoEditorState();
+        return true;
     };
     ctx.cb.saveScene = [this](const std::string& path) {
         const std::string target = path.empty() ? editor_.activeScenePath : path;

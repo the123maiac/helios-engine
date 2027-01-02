@@ -559,6 +559,8 @@ void PhysicsSystem::beginPlay(Registry& registry, const AssetLibrary& assets) {
     inPlay_ = true;
     accumulator_ = 0.0f;
     playerGrounded_ = false;
+    coyoteTimer_ = 0.0f;
+    jumpBufferTimer_ = 0.0f;
     playerEntity_ = kInvalidEntity;
     HELIOS_INFO("Physics", "Play started: {} heightfields, {} static, {} dynamic, {} kinematic, {} joints.",
                 heightFieldCount, staticCount, dynamicCount, kinematicCount, jointCount);
@@ -571,6 +573,8 @@ void PhysicsSystem::endPlay() {
     impl_->characterShape = nullptr;
     playerEntity_ = kInvalidEntity;
     playerGrounded_ = false;
+    coyoteTimer_ = 0.0f;
+    jumpBufferTimer_ = 0.0f;
 
     for (auto& c : impl_->constraints) {
         if (c) impl_->physicsSystem->RemoveConstraint(c);
@@ -626,7 +630,7 @@ void PhysicsSystem::step(Registry& registry, float dt) {
             bodyInterface.ActivateBody(bid);
         });
 
-        // Apply Archimedes water buoyancy + drag to dynamic bodies inside the water basin
+        // Generalized Archimedes water buoyancy + fluid drag across any scene with waterLevel > -50
         if (waterLevel_ > -50.0f) {
             registry.each<RigidBodyComponent>([&](EntityId entity, RigidBodyComponent& rb) {
                 if (rb.type != RigidBodyType::Dynamic) return;
@@ -634,11 +638,9 @@ void PhysicsSystem::step(Registry& registry, float dt) {
                 if (it == entityToBodyRaw_.end()) return;
                 const JPH::BodyID id(it->second);
                 const glm::vec3 pos = fromJolt(bodyInterface.GetPosition(id));
-                const bool inPoolXZ = (std::abs(pos.x) < 4.5f && pos.z > -1.3f && pos.z < 8.7f);
-                if (inPoolXZ && pos.y < waterLevel_ + 0.35f) {
+                if (pos.y < waterLevel_ + 0.35f) {
                     const float submersion = std::clamp((waterLevel_ + 0.35f - pos.y) / 0.70f, 0.0f, 1.0f);
                     const float mass = std::max(rb.mass, 0.5f);
-                    // Upward buoyant lift gently overcoming gravity at full submersion + fluid drag
                     const float upForce = mass * 16.5f * submersion;
                     bodyInterface.AddForce(id, JPH::Vec3(0.0f, upForce, 0.0f));
                     const glm::vec3 v = fromJolt(bodyInterface.GetLinearVelocity(id));
@@ -767,6 +769,12 @@ void PhysicsSystem::updatePlayer(
     const bool grounded = (ch->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround);
     playerGrounded_ = grounded;
 
+    // Responsive platformer polish: 0.12s coyote time + 0.12s jump buffering
+    constexpr float kCoyoteSec = 0.12f;
+    constexpr float kJumpBufferSec = 0.12f;
+    coyoteTimer_ = grounded ? kCoyoteSec : std::max(0.0f, coyoteTimer_ - dt);
+    jumpBufferTimer_ = jump ? kJumpBufferSec : std::max(0.0f, jumpBufferTimer_ - dt);
+
     glm::vec3 wish = wishDirWorld;
     wish.y = 0.0f;
     const float wishLen = glm::length(wish);
@@ -782,14 +790,17 @@ void PhysicsSystem::updatePlayer(
         const float blend = 1.0f - std::exp(-16.0f * dt);
         horizVel = glm::mix(horizVel, desiredHoriz, blend);
         vertVel = std::max(ch->GetGroundVelocity().GetY(), 0.0f);
-        if (jump) {
-            vertVel = pc->jumpSpeed;
-            playerGrounded_ = false;
-        }
     } else {
         const float airBlend = 1.0f - std::exp(-4.0f * dt);
         horizVel = glm::mix(horizVel, desiredHoriz, airBlend);
         vertVel -= 18.0f * dt;
+    }
+
+    if (coyoteTimer_ > 0.0f && jumpBufferTimer_ > 0.0f) {
+        vertVel = pc->jumpSpeed;
+        coyoteTimer_ = 0.0f;
+        jumpBufferTimer_ = 0.0f;
+        playerGrounded_ = false;
     }
 
     ch->SetLinearVelocity(JPH::Vec3(horizVel.x, vertVel, horizVel.z));
@@ -1047,6 +1058,44 @@ void PhysicsSystem::addStaticBoxCollider(EntityId entity, const glm::vec3& pos, 
     settings.mUserData = static_cast<JPH::uint64>(entity);
     JPH::BodyInterface& bodyInterface = impl_->physicsSystem->GetBodyInterface();
     const JPH::BodyID id = bodyInterface.CreateAndAddBody(settings, JPH::EActivation::DontActivate);
+    if (!id.IsInvalid()) {
+        const uint32_t raw = id.GetIndexAndSequenceNumber();
+        entityToBodyRaw_[entity] = raw;
+        bodyRawToEntity_[raw] = entity;
+    }
+}
+
+void PhysicsSystem::setGravity(const glm::vec3& gravity) {
+    if (!initialized_ || !impl_->physicsSystem) return;
+    impl_->physicsSystem->SetGravity(toJolt(gravity));
+}
+
+void PhysicsSystem::addDynamicBoxCollider(EntityId entity, const glm::vec3& pos, const glm::vec3& halfExtents, float mass) {
+    if (!initialized_ || !inPlay_ || !impl_->physicsSystem || entity == kInvalidEntity) return;
+    removeChunkCollider(entity);
+    const glm::vec3 he(
+        std::max(halfExtents.x, 0.05f),
+        std::max(halfExtents.y, 0.05f),
+        std::max(halfExtents.z, 0.05f));
+    const float convexRadius = std::min({0.02f, he.x * 0.2f, he.y * 0.2f, he.z * 0.2f});
+    JPH::BoxShapeSettings shapeSettings(toJolt(he), convexRadius);
+    auto shapeRes = shapeSettings.Create();
+    if (!shapeRes.IsValid()) return;
+    JPH::BodyCreationSettings settings(
+        shapeRes.Get(),
+        toJolt(pos),
+        JPH::Quat::sIdentity(),
+        JPH::EMotionType::Dynamic,
+        Layers::MOVING);
+    settings.mFriction = 0.58f;
+    settings.mRestitution = 0.18f;
+    settings.mLinearDamping = 0.05f;
+    settings.mAngularDamping = 0.08f;
+    settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+    settings.mMassPropertiesOverride.mMass = std::max(mass, 0.2f);
+    settings.mUserData = static_cast<JPH::uint64>(entity);
+    JPH::BodyInterface& bodyInterface = impl_->physicsSystem->GetBodyInterface();
+    const JPH::BodyID id = bodyInterface.CreateAndAddBody(settings, JPH::EActivation::Activate);
     if (!id.IsInvalid()) {
         const uint32_t raw = id.GetIndexAndSequenceNumber();
         entityToBodyRaw_[entity] = raw;

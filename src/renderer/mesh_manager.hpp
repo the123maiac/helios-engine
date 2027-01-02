@@ -64,6 +64,14 @@ public:
     int32_t findMaterialIndex(const std::string& name) const;
     uint32_t findTextureSlot(const std::string& name, uint32_t fallbackSlot) const;
     const MeshAllocation* getMeshAlloc(uint32_t idx) const;
+    const std::string& meshName(uint32_t idx) const {
+        static const std::string kEmpty{};
+        return (idx < meshNames_.size()) ? meshNames_[idx] : kEmpty;
+    }
+    const std::string& materialName(uint32_t idx) const {
+        static const std::string kEmpty{};
+        return (idx < materialNames_.size()) ? materialNames_[idx] : kEmpty;
+    }
     const std::vector<MeshAllocation>& meshes() const { return meshes_; }
     const std::vector<gpu::GpuMaterial>& gpuMaterials() const { return materials_; }
 
@@ -131,10 +139,12 @@ private:
     std::vector<GpuImage> textures_;
     std::unordered_map<std::string, uint32_t> textureSlots_;
     std::vector<MeshAllocation> meshes_;
+    std::vector<std::string> meshNames_;
     std::vector<gpu::GpuMeshInfo> meshInfos_;
     std::vector<gpu::GpuMeshlet> meshlets_;
     std::unordered_map<std::string, uint32_t> meshMap_;
     std::vector<gpu::GpuMaterial> materials_;
+    std::vector<std::string> materialNames_;
     std::unordered_map<std::string, uint32_t> materialMap_;
 
     uint64_t syncedAssetVersion_ = 0;

@@ -142,6 +142,13 @@ Run **`Setup_AI_Agents.bat`** for local absolute-path configs, or **`Setup_AI_Ag
 
 Planned editor features are designed in [`docs/EDITOR_ASSISTANT_PLAN.md`](docs/EDITOR_ASSISTANT_PLAN.md) and [`docs/BEGINNERS_GUIDE_PLAN.md`](docs/BEGINNERS_GUIDE_PLAN.md).
 
+## Learn & Build Games
+
+- **[`docs/BEGINNERS_GUIDE.md`](docs/BEGINNERS_GUIDE.md)** — Step-by-step guide from launching the editor to exporting a ~5.5 MB standalone game
+- **[`docs/LUAU_API.md`](docs/LUAU_API.md)** — Full `engine.*` Luau scripting, physics (`overlapSphere`, `isPlayerGrounded`, `setGravity`, `spawnDynamicBox`), and multiplayer API reference
+- **[`docs/MULTIPLAYER_GUIDE.md`](docs/MULTIPLAYER_GUIDE.md)** — Multi-peer LAN UDP + internet room relay server ([`tools/helios_relay.py`](tools/helios_relay.py))
+- **[`assets/scenes/arena_starter.json`](assets/scenes/arena_starter.json)** (`File -> Open Playable Arena Example`) — Complete **Solar Arena** game example with collectibles, jump pad, stacked physics crates, HUD, and `[H]` Host / `[J]` Join multiplayer
+
 ```powershell
 .\Setup_AI_Agents.bat
 python tools\helios_cli.py doctor --pretty

@@ -784,17 +784,149 @@ int l_netSend(lua_State* L) {
 int l_netPoll(lua_State* L) {
     auto* ctx = getCtx<LuaCtx>(L);
     lua_newtable(L);
-    if (ctx && ctx->bridge && ctx->bridge->netPoll) {
-        const auto pkts = ctx->bridge->netPoll();
-        for (size_t i = 0; i < pkts.size(); ++i) {
+    if (ctx && ctx->bridge) {
+        if (ctx->bridge->netPollEx) {
+            const auto pkts = ctx->bridge->netPollEx();
+            for (size_t i = 0; i < pkts.size(); ++i) {
+                lua_newtable(L);
+                lua_pushlstring(L, pkts[i].data.data(), pkts[i].data.size());
+                lua_setfield(L, -2, "data");
+                lua_pushlstring(L, pkts[i].from.data(), pkts[i].from.size());
+                lua_setfield(L, -2, "from");
+                lua_pushinteger(L, pkts[i].peerId);
+                lua_setfield(L, -2, "peerId");
+                lua_rawseti(L, -2, static_cast<int>(i + 1));
+            }
+        } else if (ctx->bridge->netPoll) {
+            const auto pkts = ctx->bridge->netPoll();
+            for (size_t i = 0; i < pkts.size(); ++i) {
+                lua_newtable(L);
+                lua_pushlstring(L, pkts[i].first.data(), pkts[i].first.size());
+                lua_setfield(L, -2, "data");
+                lua_pushlstring(L, pkts[i].second.data(), pkts[i].second.size());
+                lua_setfield(L, -2, "from");
+                lua_pushinteger(L, 0);
+                lua_setfield(L, -2, "peerId");
+                lua_rawseti(L, -2, static_cast<int>(i + 1));
+            }
+        }
+    }
+    return 1;
+}
+
+int l_netSendTo(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const int peerId = static_cast<int>(luaL_checkinteger(L, 1));
+    size_t len = 0;
+    const char* msg = luaL_checklstring(L, 2, &len);
+    bool ok = false;
+    if (ctx && ctx->bridge && ctx->bridge->netSendTo && msg) {
+        ok = ctx->bridge->netSendTo(peerId, std::string(msg, len));
+    }
+    lua_pushboolean(L, ok ? 1 : 0);
+    return 1;
+}
+
+int l_netGetStats(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    ScriptBridgeCallbacks::NetStatsInfo st{};
+    if (ctx && ctx->bridge && ctx->bridge->netGetStats) {
+        st = ctx->bridge->netGetStats();
+    }
+    lua_newtable(L);
+    lua_pushboolean(L, st.hosting ? 1 : 0);
+    lua_setfield(L, -2, "hosting");
+    lua_pushboolean(L, st.connected ? 1 : 0);
+    lua_setfield(L, -2, "connected");
+    lua_pushinteger(L, st.peerCount);
+    lua_setfield(L, -2, "peerCount");
+    lua_pushnumber(L, st.pingMs);
+    lua_setfield(L, -2, "pingMs");
+    lua_pushnumber(L, static_cast<double>(st.txPackets));
+    lua_setfield(L, -2, "txPackets");
+    lua_pushnumber(L, static_cast<double>(st.rxPackets));
+    lua_setfield(L, -2, "rxPackets");
+    return 1;
+}
+
+int l_netGetPeers(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    lua_newtable(L);
+    if (ctx && ctx->bridge && ctx->bridge->netGetPeers) {
+        const auto peers = ctx->bridge->netGetPeers();
+        for (size_t i = 0; i < peers.size(); ++i) {
             lua_newtable(L);
-            lua_pushlstring(L, pkts[i].first.data(), pkts[i].first.size());
-            lua_setfield(L, -2, "data");
-            lua_pushlstring(L, pkts[i].second.data(), pkts[i].second.size());
-            lua_setfield(L, -2, "from");
+            lua_pushinteger(L, peers[i].id);
+            lua_setfield(L, -2, "id");
+            lua_pushlstring(L, peers[i].addr.data(), peers[i].addr.size());
+            lua_setfield(L, -2, "addr");
+            lua_pushnumber(L, peers[i].ageSec);
+            lua_setfield(L, -2, "ageSec");
             lua_rawseti(L, -2, static_cast<int>(i + 1));
         }
     }
+    return 1;
+}
+
+int l_isPlayerGrounded(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const bool grounded = (ctx && ctx->bridge && ctx->bridge->isPlayerGrounded)
+        ? ctx->bridge->isPlayerGrounded() : false;
+    lua_pushboolean(L, grounded ? 1 : 0);
+    return 1;
+}
+
+int l_setGravity(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const float gx = static_cast<float>(luaL_checknumber(L, 1));
+    const float gy = static_cast<float>(luaL_checknumber(L, 2));
+    const float gz = static_cast<float>(luaL_checknumber(L, 3));
+    if (ctx && ctx->bridge && ctx->bridge->setGravity) {
+        ctx->bridge->setGravity(glm::vec3(gx, gy, gz));
+    }
+    return 0;
+}
+
+int l_overlapSphere(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const glm::vec3 center(
+        static_cast<float>(luaL_checknumber(L, 1)),
+        static_cast<float>(luaL_checknumber(L, 2)),
+        static_cast<float>(luaL_checknumber(L, 3)));
+    const float radius = std::max(0.0f, static_cast<float>(luaL_checknumber(L, 4)));
+    const float rSq = radius * radius;
+    lua_newtable(L);
+    if (ctx && ctx->registry) {
+        int idx = 1;
+        ctx->registry->each<TransformComponent>([&](EntityId id, const TransformComponent& tf) {
+            const glm::vec3 d = tf.worldPosition() - center;
+            if (glm::dot(d, d) <= rSq) {
+                lua_pushinteger(L, static_cast<int>(id));
+                lua_rawseti(L, -2, idx++);
+            }
+        });
+    }
+    return 1;
+}
+
+int l_spawnDynamicBox(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const char* name = luaL_checkstring(L, 1);
+    const char* mesh = luaL_checkstring(L, 2);
+    const char* mat  = luaL_checkstring(L, 3);
+    const float x = static_cast<float>(luaL_checknumber(L, 4));
+    const float y = static_cast<float>(luaL_checknumber(L, 5));
+    const float z = static_cast<float>(luaL_checknumber(L, 6));
+    const float sx = static_cast<float>(luaL_optnumber(L, 7, 1.0));
+    const float sy = static_cast<float>(luaL_optnumber(L, 8, 1.0));
+    const float sz = static_cast<float>(luaL_optnumber(L, 9, 1.0));
+    const float mass = static_cast<float>(luaL_optnumber(L, 10, 5.0));
+    EntityId id = kInvalidEntity;
+    if (ctx && ctx->bridge && ctx->bridge->spawnDynamicBox) {
+        id = ctx->bridge->spawnDynamicBox(name ? name : "DynBox", mesh ? mesh : "Cube", mat ? mat : "CedarWood",
+                                          glm::vec3(x, y, z), glm::vec3(sx, sy, sz), mass);
+    }
+    lua_pushinteger(L, static_cast<int>(id));
     return 1;
 }
 
@@ -851,7 +983,16 @@ const luaL_Reg kEngineLib[] = {
     {"netJoin", l_netJoin},
     {"netClose", l_netClose},
     {"netSend", l_netSend},
+    {"netBroadcast", l_netSend},
+    {"netSendTo", l_netSendTo},
     {"netPoll", l_netPoll},
+    {"netGetStats", l_netGetStats},
+    {"netGetPeers", l_netGetPeers},
+    // v3.3 Physics polish
+    {"isPlayerGrounded", l_isPlayerGrounded},
+    {"setGravity", l_setGravity},
+    {"overlapSphere", l_overlapSphere},
+    {"spawnDynamicBox", l_spawnDynamicBox},
     {nullptr, nullptr}
 };
 

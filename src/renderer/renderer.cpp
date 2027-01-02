@@ -1641,11 +1641,14 @@ void Renderer::renderFrame(
     const uint64_t vbAddr = rt_.isSupported() ? ctx_.getBufferDeviceAddress(meshMgr_.vertexBuffer()) : 0;
     const uint64_t ibAddr = rt_.isSupported() ? ctx_.getBufferDeviceAddress(meshMgr_.indexBuffer()) : 0;
 
-    // Gather ECS renderable instances, skinned rigs & RT instances
-    std::vector<gpu::GpuInstance> instances;
-    std::vector<gpu::GpuMeshletJob> meshletJobs;
-    std::vector<RtInstanceDesc> rtInstances;
-    instances.reserve(registry.entityCount());
+    // Gather ECS renderable instances, skinned rigs & RT instances (reusing persistent vectors to eliminate per-frame heap allocs)
+    auto& instances = frameInstances_;
+    auto& meshletJobs = frameMeshletJobs_;
+    auto& rtInstances = frameRtInstances_;
+    instances.clear();
+    meshletJobs.clear();
+    rtInstances.clear();
+    if (instances.capacity() < registry.entityCount()) instances.reserve(registry.entityCount() + 64);
     waterItems_.clear();
     skinnedDraws_.clear();
     uint64_t totalTris = 0;
@@ -1659,13 +1662,25 @@ void Renderer::renderFrame(
         const auto* tc = registry.tryGet<TransformComponent>(ent);
         if (!tc) return;
 
-        int32_t mIdx = meshMgr_.findMeshIndex(mr.meshName);
-        if (mIdx < 0 && mr.meshHandle > 0) mIdx = static_cast<int32_t>(mr.meshHandle - 1);
+        int32_t mIdx = -1;
+        if (mr.meshHandle > 0 && mr.meshHandle <= meshMgr_.meshCount() &&
+            (mr.meshName.empty() || meshMgr_.meshName(mr.meshHandle - 1) == mr.meshName)) {
+            mIdx = static_cast<int32_t>(mr.meshHandle - 1);
+        } else {
+            mIdx = meshMgr_.findMeshIndex(mr.meshName);
+            if (mIdx >= 0) mr.meshHandle = static_cast<uint32_t>(mIdx + 1);
+        }
         const MeshAllocation* alloc = (mIdx >= 0) ? meshMgr_.getMeshAlloc(static_cast<uint32_t>(mIdx)) : nullptr;
         if (!alloc || alloc->indexCount == 0 || alloc->vertexCount == 0) return;
 
-        int32_t matIdx = meshMgr_.findMaterialIndex(mr.materialName);
-        if (matIdx < 0 && mr.materialHandle > 0) matIdx = static_cast<int32_t>(mr.materialHandle - 1);
+        int32_t matIdx = -1;
+        if (mr.materialHandle > 0 && mr.materialHandle <= meshMgr_.materialCount() &&
+            (mr.materialName.empty() || meshMgr_.materialName(mr.materialHandle - 1) == mr.materialName)) {
+            matIdx = static_cast<int32_t>(mr.materialHandle - 1);
+        } else {
+            matIdx = meshMgr_.findMaterialIndex(mr.materialName);
+            if (matIdx >= 0) mr.materialHandle = static_cast<uint32_t>(matIdx + 1);
+        }
         if (matIdx < 0 || static_cast<uint32_t>(matIdx) >= meshMgr_.materialCount()) matIdx = 0;
 
         const bool isWater = (meshMgr_.gpuMaterials()[matIdx].flags & gpu::kMatIsWater) != 0;
@@ -1890,9 +1905,10 @@ void Renderer::renderFrame(
     }
     lastFoliageCount_ = foliageCursor;
 
-    // Gather ECS dynamic lights (up to 512)
-    std::vector<gpu::GpuLight> lights;
-    lights.reserve(64);
+    // Gather ECS dynamic lights (up to 512) reusing persistent vector
+    auto& lights = frameLights_;
+    lights.clear();
+    if (lights.capacity() < 64) lights.reserve(64);
     registry.each<LightComponent>([&](EntityId ent, LightComponent& lc) {
         if (lc.type == LightType::Directional) return;
         if (lights.size() >= gpu::kMaxLights) return;
@@ -2136,7 +2152,7 @@ void Renderer::renderFrame(
     const VkBuffer vb = meshMgr_.vertexBuffer();
     const VkBuffer ib = meshMgr_.indexBuffer();
 
-    // 4. Cascaded Shadow Maps (completely skipped when RT shadows ON and no shadow-casting foliage!)
+    // 4. Cascaded Shadow Maps (skip unused far cascades when RT Shadows handle distant sun shadows)
     const bool runCsm = settings.shadowsEnabled && !(useRt && settings.rtShadows);
     bool hasShadowFoliage = false;
     if (settings.shadowsEnabled && foliageShadowPipe_) {
@@ -2144,6 +2160,7 @@ void Renderer::renderFrame(
             if (fb.castShadows) { hasShadowFoliage = true; break; }
         }
     }
+    const uint32_t maxShadowCascades = runCsm ? gpu::kMaxCascades : (settings.qualityPreset >= 3 ? 3u : 2u);
     if (runCsm || hasShadowFoliage) {
         GpuPassScope scope(ctx_, cmd, fIdx, "CSM Shadows");
         ImageTransition toDepth{};
@@ -2157,7 +2174,7 @@ void Renderer::renderFrame(
         toDepth.layerCount = gpu::kMaxCascades;
         rg::imageBarrier(cmd, toDepth);
 
-        for (uint32_t c = 0; c < gpu::kMaxCascades; ++c) {
+        for (uint32_t c = 0; c < maxShadowCascades; ++c) {
             VkRenderingAttachmentInfo depthAtt{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
             depthAtt.imageView = shadowLayerViews_[c];
             depthAtt.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;

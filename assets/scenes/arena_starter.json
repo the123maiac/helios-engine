@@ -1,0 +1,215 @@
+{
+  "engine": "Helios Engine",
+  "renderSettings": {
+    "autoExposure": true,
+    "bloomIntensity": 0.18,
+    "clusteredLighting": true,
+    "dustEnabled": true,
+    "dynamicRes": false,
+    "exposureBias": 0.0,
+    "fogDensity": 0.0022,
+    "fogEnabled": true,
+    "fogHeightFalloff": 0.14,
+    "foliageEnabled": true,
+    "gtaoStrength": 0.9,
+    "iblEnabled": true,
+    "meshletCulling": true,
+    "qualityPreset": 2,
+    "rayTracingEnabled": true,
+    "renderScale": 0.85,
+    "rtGi": false,
+    "rtReflections": true,
+    "rtShadows": true,
+    "shadowsEnabled": true,
+    "showDebugBounds": false,
+    "skyTint": [1.0, 1.0, 1.0],
+    "ssgiStrength": 0.55,
+    "ssrStrength": 0.75,
+    "sunAzimuth": 225.0,
+    "sunIntensity": 10.5,
+    "taaEnabled": true,
+    "targetFps": 60.0,
+    "timeOfDay": 16.8,
+    "tonemapMode": 0,
+    "upscalerMode": 1,
+    "volumetricIntensity": 0.55,
+    "vsync": false,
+    "waterLevel": -100.0,
+    "windDirectionDeg": 35.0,
+    "windSpeed": 1.0,
+    "wireframe": false
+  },
+  "entities": [
+    {
+      "id": 1,
+      "name": "SunLight",
+      "transform": { "position": [0.0, 22.0, 0.0], "rotationDeg": [-42.0, 35.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+      "light": { "type": 0, "color": [1.0, 0.92, 0.80], "intensity": 10.5, "range": 100.0, "innerConeDeg": 20.0, "outerConeDeg": 35.0, "castShadows": true }
+    },
+    {
+      "id": 2,
+      "name": "ArenaFloor",
+      "transform": { "position": [0.0, -0.25, 0.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [42.0, 0.5, 42.0] },
+      "meshRenderer": { "meshName": "Cube", "materialName": "TravertineFlagstone", "castShadows": false, "visible": true, "albedoTint": [1, 1, 1, 1], "roughnessMul": 1.0, "metallicMul": 1.0, "emissiveMul": 1.0 },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.72, "restitution": 0.05, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.5, 0.5, 0.5], "radius": 0.5, "height": 1.8 }
+    },
+    {
+      "id": 3,
+      "name": "Player",
+      "transform": { "position": [0.0, 1.1, 10.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+      "playerController": { "moveSpeed": 7.5, "sprintMultiplier": 1.55, "jumpSpeed": 8.4, "eyeHeight": 1.62, "radius": 0.35, "height": 1.8 },
+      "camera": { "fovDeg": 68.0, "nearPlane": 0.1, "farPlane": 400.0, "isActive": true }
+    },
+    {
+      "id": 4,
+      "name": "ArenaController",
+      "transform": { "position": [0.0, 0.0, 0.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+      "script": { "scriptPath": "assets/scripts/arena_game.luau", "enabled": true }
+    },
+    {
+      "id": 5,
+      "name": "RemotePlayer",
+      "transform": { "position": [0.0, -50.0, 0.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [0.65, 1.6, 0.65] },
+      "meshRenderer": { "meshName": "Cube", "materialName": "CarPaintCyan", "castShadows": true, "visible": false }
+    },
+    {
+      "id": 6,
+      "name": "Pillar_NW",
+      "transform": { "position": [-12.0, 0.0, -12.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.2, 1.4, 1.2] },
+      "meshRenderer": { "meshName": "FlutedColumn", "materialName": "CarvedMarble", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.7, "restitution": 0.1, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.55, 2.2, 0.55], "radius": 0.5, "height": 4.4 }
+    },
+    {
+      "id": 7,
+      "name": "Pillar_NE",
+      "transform": { "position": [12.0, 0.0, -12.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.2, 1.4, 1.2] },
+      "meshRenderer": { "meshName": "FlutedColumn", "materialName": "CarvedMarble", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.7, "restitution": 0.1, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.55, 2.2, 0.55], "radius": 0.5, "height": 4.4 }
+    },
+    {
+      "id": 8,
+      "name": "Pillar_SW",
+      "transform": { "position": [-12.0, 0.0, 12.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.2, 1.4, 1.2] },
+      "meshRenderer": { "meshName": "FlutedColumn", "materialName": "CarvedMarble", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.7, "restitution": 0.1, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.55, 2.2, 0.55], "radius": 0.5, "height": 4.4 }
+    },
+    {
+      "id": 9,
+      "name": "Pillar_SE",
+      "transform": { "position": [12.0, 0.0, 12.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.2, 1.4, 1.2] },
+      "meshRenderer": { "meshName": "FlutedColumn", "materialName": "CarvedMarble", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.7, "restitution": 0.1, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.55, 2.2, 0.55], "radius": 0.5, "height": 4.4 }
+    },
+    {
+      "id": 10,
+      "name": "Platform_A",
+      "transform": { "position": [-5.5, 1.0, 2.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [4.0, 0.45, 4.0] },
+      "meshRenderer": { "meshName": "Cube", "materialName": "CarvedLimestone", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.72, "restitution": 0.05, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.5, 0.5, 0.5] }
+    },
+    {
+      "id": 11,
+      "name": "Platform_B",
+      "transform": { "position": [0.0, 2.2, -3.5], "rotationDeg": [0.0, 0.0, 0.0], "scale": [4.5, 0.45, 4.5] },
+      "meshRenderer": { "meshName": "Cube", "materialName": "CarvedLimestone", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.72, "restitution": 0.05, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.5, 0.5, 0.5] }
+    },
+    {
+      "id": 12,
+      "name": "Platform_C",
+      "transform": { "position": [6.0, 3.2, -8.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [4.2, 0.45, 4.2] },
+      "meshRenderer": { "meshName": "Cube", "materialName": "CarvedLimestone", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 0, "mass": 1.0, "friction": 0.72, "restitution": 0.05, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.5, 0.5, 0.5] }
+    },
+    {
+      "id": 13,
+      "name": "JumpPad",
+      "transform": { "position": [5.5, 0.12, 5.5], "rotationDeg": [0.0, 0.0, 0.0], "scale": [2.2, 0.24, 2.2] },
+      "meshRenderer": { "meshName": "Cube", "materialName": "LanternEmissive", "castShadows": false, "visible": true },
+      "light": { "type": 1, "color": [1.0, 0.85, 0.35], "intensity": 14.0, "range": 10.0 }
+    },
+    {
+      "id": 14,
+      "name": "CenterAltar",
+      "transform": { "position": [0.0, 0.0, 0.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.15, 1.15, 1.15] },
+      "meshRenderer": { "meshName": "AltarPedestal", "materialName": "CarvedMarble", "castShadows": true, "visible": true }
+    },
+    {
+      "id": 15,
+      "name": "SolarOrb_1",
+      "transform": { "position": [0.0, 1.85, 0.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [0.58, 0.58, 0.58] },
+      "meshRenderer": { "meshName": "SunRelicCore", "materialName": "SunCoreEmissive", "castShadows": false, "visible": true },
+      "light": { "type": 1, "color": [1.0, 0.78, 0.32], "intensity": 20.0, "range": 12.0 }
+    },
+    {
+      "id": 16,
+      "name": "SolarOrb_2",
+      "transform": { "position": [-5.5, 2.2, 2.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [0.52, 0.52, 0.52] },
+      "meshRenderer": { "meshName": "SunRelicCore", "materialName": "SunCoreEmissive", "castShadows": false, "visible": true }
+    },
+    {
+      "id": 17,
+      "name": "SolarOrb_3",
+      "transform": { "position": [0.0, 3.4, -3.5], "rotationDeg": [0.0, 0.0, 0.0], "scale": [0.52, 0.52, 0.52] },
+      "meshRenderer": { "meshName": "SunRelicCore", "materialName": "SunCoreEmissive", "castShadows": false, "visible": true }
+    },
+    {
+      "id": 18,
+      "name": "SolarOrb_4",
+      "transform": { "position": [6.0, 4.4, -8.0], "rotationDeg": [0.0, 0.0, 0.0], "scale": [0.52, 0.52, 0.52] },
+      "meshRenderer": { "meshName": "SunRelicCore", "materialName": "SunCoreEmissive", "castShadows": false, "visible": true }
+    },
+    {
+      "id": 19,
+      "name": "SolarOrb_5",
+      "transform": { "position": [5.5, 2.1, 5.5], "rotationDeg": [0.0, 0.0, 0.0], "scale": [0.52, 0.52, 0.52] },
+      "meshRenderer": { "meshName": "SunRelicCore", "materialName": "SunCoreEmissive", "castShadows": false, "visible": true }
+    },
+    {
+      "id": 20,
+      "name": "PhysicsCrate_1",
+      "transform": { "position": [-4.5, 0.55, -6.5], "rotationDeg": [0.0, 12.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+      "meshRenderer": { "meshName": "WoodenCrate", "materialName": "CedarWood", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 1, "mass": 7.5, "friction": 0.62, "restitution": 0.14, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.5, 0.5, 0.5] }
+    },
+    {
+      "id": 21,
+      "name": "PhysicsCrate_2",
+      "transform": { "position": [-4.5, 1.60, -6.5], "rotationDeg": [0.0, -8.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+      "meshRenderer": { "meshName": "WoodenCrate", "materialName": "CedarWood", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 1, "mass": 6.5, "friction": 0.62, "restitution": 0.14, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.5, 0.5, 0.5] }
+    },
+    {
+      "id": 22,
+      "name": "PhysicsCrate_3",
+      "transform": { "position": [-4.5, 2.65, -6.5], "rotationDeg": [0.0, 5.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+      "meshRenderer": { "meshName": "WoodenCrate", "materialName": "CedarWood", "castShadows": true, "visible": true },
+      "rigidBody": { "type": 1, "mass": 5.5, "friction": 0.62, "restitution": 0.14, "enabled": true },
+      "collider": { "type": 0, "halfExtents": [0.5, 0.5, 0.5] }
+    },
+    {
+      "id": 23,
+      "name": "Brazier_L",
+      "transform": { "position": [-3.8, 0.0, 6.2], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+      "meshRenderer": { "meshName": "BronzeBrazier", "materialName": "AgedBronze", "castShadows": true, "visible": true },
+      "light": { "type": 1, "color": [1.0, 0.65, 0.25], "intensity": 16.0, "range": 12.0 }
+    },
+    {
+      "id": 24,
+      "name": "Brazier_R",
+      "transform": { "position": [3.8, 0.0, 6.2], "rotationDeg": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+      "meshRenderer": { "meshName": "BronzeBrazier", "materialName": "AgedBronze", "castShadows": true, "visible": true },
+      "light": { "type": 1, "color": [1.0, 0.65, 0.25], "intensity": 16.0, "range": 12.0 }
+    }
+  ]
+}

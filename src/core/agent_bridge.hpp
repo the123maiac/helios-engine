@@ -27,6 +27,7 @@ struct AgentCallbacks {
     std::function<void()> loadDemoScene;
     std::function<void()> loadValleyScene;
     std::function<bool(const std::string& path)> loadScene;
+    std::function<bool(const std::string& path, const glm::vec3& pos, float uniformScale)> importGltf;
     std::function<bool(const std::string& path)> saveScene;
     std::function<bool()> undo;
     std::function<bool()> redo;

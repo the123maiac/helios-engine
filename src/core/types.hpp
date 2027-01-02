@@ -793,7 +793,10 @@ struct EditorState {
     bool requestNewEmptyScene = false;
     bool requestResetScene = false;
     bool requestOpenValley = false;
+    bool requestOpenArena = false;
     bool requestOpenVoxel = false;
+    bool requestImportGltf = false;
+    std::string pendingGltfPath{};
     bool voxelWorldActive = false;
     std::string voxelConfigPath{"assets/world/default_open_world.json"};
     uint32_t voxelSeed = 1337u;

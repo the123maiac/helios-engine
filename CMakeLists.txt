@@ -136,7 +136,7 @@ add_executable(helios_engine ${HELIOS_COMMON_SOURCES} ${HELIOS_EDITOR_SOURCES} "
 helios_configure_target(helios_engine)
 target_link_libraries(helios_engine PRIVATE imguizmo_lib)
 if(WIN32)
-    target_link_libraries(helios_engine PRIVATE winhttp)
+    target_link_libraries(helios_engine PRIVATE winhttp comdlg32)
 endif()
 
 # Lightweight Standalone Player Runtime executable (zero Editor dockspace / ImGuizmo)

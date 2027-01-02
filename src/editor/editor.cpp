@@ -18,7 +18,19 @@
 #include <limits>
 #include <string>
 #include <type_traits>
+#include <unordered_set>
 #include <vector>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#endif
 
 namespace helios {
 
@@ -862,12 +874,32 @@ void EditorUI::drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderS
         if (ImGui::MenuItem("Open Temple Courtyard Demo")) {
             editor.requestResetScene = true;
         }
+        if (ImGui::MenuItem("Open Playable Arena Example")) {
+            editor.requestOpenArena = true;
+        }
         if (ImGui::MenuItem("Open Voxel Open World")) {
             editor.requestOpenVoxel = true;
         }
         if (ImGui::MenuItem("Open Scene...")) {
             refreshContentEntries(true);
             openSceneModal_ = true;
+        }
+        if (ImGui::MenuItem("Import glTF / GLB...")) {
+#ifdef _WIN32
+            char pathBuf[512]{};
+            OPENFILENAMEA ofn{};
+            ofn.lStructSize = sizeof(ofn);
+            ofn.lpstrFilter = "glTF / GLB Models (*.glb;*.gltf)\0*.glb;*.gltf\0All Files (*.*)\0*.*\0";
+            ofn.lpstrFile = pathBuf;
+            ofn.nMaxFile = sizeof(pathBuf);
+            ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+            if (GetOpenFileNameA(&ofn)) {
+                editor.pendingGltfPath = pathBuf;
+                editor.requestImportGltf = true;
+            }
+#else
+            editor.statusMessage = "Native file dialog is Windows-only; drag-and-drop .glb/.gltf onto the viewport.";
+#endif
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
@@ -995,6 +1027,41 @@ void EditorUI::drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderS
             ImGui::EndDisabled();
         }
         ImGui::Separator();
+        if (ImGui::MenuItem("Audit Scene")) {
+            size_t visibleRenderers = 0, lights = 0, missingMeshes = 0, missingMats = 0, badScales = 0, dupNames = 0;
+            std::unordered_set<std::string> seenNames;
+            for (EntityId eid : registry.entities()) {
+                if (!registry.isAlive(eid)) continue;
+                const std::string ename = registry.getName(eid);
+                if (!seenNames.insert(ename).second) ++dupNames;
+                if (const auto* tf = registry.tryGet<TransformComponent>(eid)) {
+                    if (tf->scale.x <= 0.0f || tf->scale.y <= 0.0f || tf->scale.z <= 0.0f) {
+                        ++badScales;
+                        HELIOS_WARN("Audit", "Entity '{}' has non-positive scale ({}, {}, {})", ename, tf->scale.x, tf->scale.y, tf->scale.z);
+                    }
+                }
+                if (const auto* mr = registry.tryGet<MeshRendererComponent>(eid)) {
+                    if (mr->visible) ++visibleRenderers;
+                    if (!mr->meshName.empty() && !registry.has<TerrainComponent>(eid) && assets.findMeshIndex(mr->meshName) < 0) {
+                        ++missingMeshes;
+                        HELIOS_ERROR("Audit", "Entity '{}' missing mesh '{}'", ename, mr->meshName);
+                    }
+                    if (!mr->materialName.empty() && assets.findMaterialIndex(mr->materialName) < 0) {
+                        ++missingMats;
+                        HELIOS_ERROR("Audit", "Entity '{}' missing material '{}'", ename, mr->materialName);
+                    }
+                }
+                if (registry.has<LightComponent>(eid)) ++lights;
+            }
+            const size_t totalIssues = missingMeshes + missingMats + badScales;
+            char msg[256];
+            std::snprintf(msg, sizeof(msg),
+                "Scene Audit: %zu ent | %zu visible meshes | %zu lights | %zu missing mesh/mat | %zu bad scale | %zu dup names",
+                registry.entityCount(), visibleRenderers, lights, missingMeshes + missingMats, badScales, dupNames);
+            if (totalIssues > 0) HELIOS_WARN("Audit", "{}", msg);
+            else HELIOS_INFO("Audit", "{}", msg);
+            editor.statusMessage = msg;
+        }
         if (ImGui::MenuItem("Reload Shaders")) editor.requestReloadShaders = true;
         if (ImGui::MenuItem("Reload Scripts")) editor.requestReloadScripts = true;
         ImGui::EndMenu();
@@ -2572,8 +2639,26 @@ void EditorUI::drawContentBrowser(Registry& registry, AssetLibrary& assets, Edit
         ImGui::SameLine();
     }
 
-    ImGui::SetNextItemWidth(std::max(110.0f, ImGui::GetContentRegionAvail().x - 74.0f));
+    ImGui::SetNextItemWidth(std::max(90.0f, ImGui::GetContentRegionAvail().x - 166.0f));
     ImGui::InputTextWithHint("##ContentSearch", "Filter assets...", contentSearch_.data(), contentSearch_.size());
+    ImGui::SameLine();
+    if (ImGui::Button("+ Import GLB")) {
+#ifdef _WIN32
+        char pathBuf[512]{};
+        OPENFILENAMEA ofn{};
+        ofn.lStructSize = sizeof(ofn);
+        ofn.lpstrFilter = "glTF / GLB Models (*.glb;*.gltf)\0*.glb;*.gltf\0All Files (*.*)\0*.*\0";
+        ofn.lpstrFile = pathBuf;
+        ofn.nMaxFile = sizeof(pathBuf);
+        ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (GetOpenFileNameA(&ofn)) {
+            editor.pendingGltfPath = pathBuf;
+            editor.requestImportGltf = true;
+        }
+#else
+        editor.statusMessage = "Drag-and-drop .glb/.gltf onto the viewport.";
+#endif
+    }
     ImGui::SameLine();
     if (ImGui::Button("Refresh")) {
         refreshContentEntries(true);
