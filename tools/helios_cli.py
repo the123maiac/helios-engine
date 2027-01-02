@@ -2619,6 +2619,57 @@ def op_world_architecture(
     return {"ok": True, "path": str(p), "style": style, "createdCount": len(created), "totalEntities": len(entities)}
 
 
+def op_prefab_validate(path_str: str) -> dict[str, Any]:
+    """Offline prefab validation: structure, hierarchy, transforms, script refs."""
+    path = Path(path_str)
+    if not path.is_absolute(): path = (ENGINE_DIR / path).resolve()
+    errors=[]; warnings=[]
+    try: doc=read_json_file(path)
+    except Exception as e: return {"ok":False,"path":str(path),"errors":[str(e)],"warnings":[]}
+    if not isinstance(doc,dict): errors.append("root must be a JSON object"); doc={}
+    if doc.get("type") not in (None,"prefab"): warnings.append(f"type is {doc.get('type')!r}, expected 'prefab'")
+    entities=doc.get("entities")
+    if not isinstance(entities,list) or not entities:
+        errors.append("entities must be a non-empty list"); entities=[]
+    ids={}; names={}
+    for i,e in enumerate(entities):
+        if not isinstance(e,dict): errors.append(f"entities[{i}] must be an object"); continue
+        eid=e.get("id"); name=e.get("name")
+        if not isinstance(eid,int): errors.append(f"entities[{i}] id must be an integer")
+        elif eid in ids: errors.append(f"duplicate entity id {eid}")
+        else: ids[eid]=e
+        if not isinstance(name,str) or not name.strip(): errors.append(f"entities[{i}] name must be non-empty")
+        elif name in names: warnings.append(f"duplicate entity name {name!r}")
+        else: names[name]=e
+        t=e.get("transform") or {}
+        for k in ("position","rotationDeg","scale"):
+            v=t.get(k)
+            if v is not None and (not isinstance(v,list) or len(v)!=3 or any(not isinstance(x,(int,float)) or not math.isfinite(x) for x in v)):
+                errors.append(f"{name or i} transform.{k} must be 3 finite numbers")
+        sc=t.get("scale")
+        if isinstance(sc,list) and any(x==0 for x in sc if isinstance(x,(int,float))): errors.append(f"{name or i} has zero scale")
+        sp=(e.get("script") or {}).get("scriptPath")
+        if sp:
+            cand=Path(sp); cand=cand if cand.is_absolute() else ENGINE_DIR/cand
+            if not cand.exists(): errors.append(f"{name or i} script not found: {sp}")
+    root=doc.get("rootId")
+    if root is not None and root not in ids: errors.append(f"rootId {root} not found in entities")
+    if doc.get("rootName") and doc["rootName"] not in names: warnings.append(f"rootName {doc['rootName']!r} not found")
+    for e in entities:
+        if not isinstance(e,dict): continue
+        parent=e.get("parent")
+        if parent is not None and parent not in ids: errors.append(f"{e.get('name')} parent {parent} not found")
+        # cycle check
+        seen=set(); cur=e
+        while isinstance(cur,dict) and cur.get("parent") is not None:
+            pid=cur["parent"]
+            if pid in seen: errors.append(f"parent cycle involving {e.get('name')}"); break
+            seen.add(pid); cur=ids.get(pid)
+    counts={"entities":len(entities),"lights":sum(1 for e in entities if isinstance(e,dict) and e.get("light")),"meshRenderers":sum(1 for e in entities if isinstance(e,dict) and e.get("meshRenderer")),"scripts":sum(1 for e in entities if isinstance(e,dict) and e.get("script"))}
+    if counts["lights"]>32: warnings.append(f"{counts['lights']} lights in one prefab is expensive to spawn repeatedly")
+    return {"ok":not errors,"path":str(path),"rootId":root,"rootName":doc.get("rootName"),"counts":counts,"errors":errors,"warnings":warnings}
+
+
 def op_prefab_list(directory: str | None = None) -> dict[str, Any]:
     target = Path(directory) if directory else PREFABS_DIR
     if not target.is_absolute():
@@ -3395,6 +3446,9 @@ def build_parser() -> argparse.ArgumentParser:
     ppfl = pf_sub.add_parser("list")
     ppfl.add_argument("--dir", default=None)
 
+    ppfv = pf_sub.add_parser("validate", help="Offline prefab validation (no binary/GPU)")
+    ppfv.add_argument("path")
+
     ppfs = pf_sub.add_parser("save")
     ppfs.add_argument("path")
     ppfs.add_argument("--entity", required=True, help="Entity ID or name")
@@ -3656,6 +3710,8 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         pc = args.prefab_cmd
         if pc == "list":
             return op_prefab_list(args.dir)
+        if pc == "validate":
+            return op_prefab_validate(args.path)
         if pc == "save":
             eref: str | int = int(args.entity) if args.entity.isdigit() else args.entity
             return op_prefab_save(args.path, eref, scene_path=args.scene, live=args.live, ipc_dir=args.ipc_dir)
