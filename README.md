@@ -174,9 +174,49 @@ docs/           agent guide, agent setup, scene schema
 
 See [`ROADMAP.md`](ROADMAP.md) for shipped v3.0 capabilities and planned work across agent tooling, content validation, rendering, scripting, editor workflow, and distribution.
 
-## Performance
+## Performance (Measured on Intel Arc B580, 1920x1080)
 
-Measured on an Intel Arc B580 at 1920x1080 with ray tracing on: roughly 120-230 FPS across the demo scenes (about 1.6-4.5 ms GPU). Details are in `tests/v3_verification_report.md`.
+All runs below were captured with `--validation` enabled on **Intel Arc B580 Graphics** (Windows 11, Release build, **0 Vulkan validation errors**; 1 unrelated host Epic EOSOverlayVkLayer JSON warning unaffected by Helios).
+
+### Scene Benchmarks (Baseline vs PR #7 Optimizations)
+
+| Scene | Mode / RT | Frames | Baseline Avg FPS | PR #7 Avg FPS (Steady) | Baseline GPU ms | PR #7 GPU ms | VRAM MB | Key Pass Notes |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Blank Studio Grid | RT ON | 90 | 144.39 | — | 1.70 | — | 655.5 | 1 draw, 12 tris |
+| Temple Courtyard (`--demo`) | RT ON | 90 | 85.40 | — | 5.60 | — | 658.2 | 669 draws, 90.5k tris |
+| Sunlit Valley (`--valley`) | RT ON | 300 | 121.09 | 112.65 (115.08) | 4.71 | 5.57 | 614.8 | RT Denoise `0.231 -> 0.102 ms` (-55.8%) |
+| Sunlit Valley (`--valley --no-rt`) | RT OFF | 300 | 99.43 | 108.17 (112.59) | 9.31 | 4.98 | 811.3 | CSM `3.595 -> 1.162 ms` (-67.7%) |
+| Voxel Open World (`--voxel`, PR #3) | RT ON | 150 | 103.34 | 79.49 (102.77) | 9.55 | 2.71 | 694.0 | RT Denoise `2.743 -> 0.184 ms` |
+| Sky Sanctuary Parkour | RT ON | 300 | 83.17 | 98.31 (99.97) | 6.56 | 5.84 | 661.9 | CSM `0.405 -> 0.110 ms` (-72.8%), RT Denoise `0.438 -> 0.186 ms` |
+
+### Frontier Open World Quality Tiers (PR #10 — Jolt AWD Vehicle + PBR Buggy GLB, 180f, 1920x1080)
+
+| Quality Tier | Render Res | RT | Avg FPS | GPU ms | CPU ms | VRAM MB | Draw Calls | Validation Errors |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Low (Performance) | 1286x724 | OFF | 114.57 | 4.39 | 2.11 | 793.1 | 555 | 0 |
+| Medium (Balanced) | 1478x832 | ON | 120.82 | 3.52 | 2.23 | 631.7 | 554 | 0 |
+| High (Quality) | 1632x918 | ON | 102.12 | 4.45 | 2.64 | 658.0 | 556 | 0 |
+| Ultra (Ultra RT) | 1920x1080 | ON | 87.99 | 7.76 | 3.27 | 706.2 | 556 | 0 |
+
+### Multiplayer Proof (PR #9 — Dedicated UDP Server + 2 Real `helios_runtime.exe` Clients)
+
+- **3-socket spatial interest culling unit test:** `interestCulled=192`, `avgRtt=5.16 ms` (500 m peer filtered out).
+- **Live 2-client + server (900 frames each):** `peak=2`, `in=135 (5422B)`, `out=410 (17347B)`, `bw=3.79 KB/s`, Client 1 `292.6 FPS` (`ping=1.29 ms`, `avgRepErr=0.250 m`), Client 2 `286.6 FPS` (`ping=1.84 ms`, `avgRepErr=0.288 m`), `0` errors.
+
+### Disk Budget
+
+`7.35 GB / 50.00 GB` (`14.7%` used, `42.65 GB` headroom including VS Build Tools, Windows SDK, Vulkan SDK, CMake, Ninja, source, build, and assets).
+
+## Attribution & Open PRs (Sprint 1 — Awaiting Elijah's Merge Approval)
+
+- **Built by Muse (Merged):** PR #1 (agent CLI/MCP tooling), PR #2 (offline scene validation), PR #3 (open-world voxel core, live in Vulkan RT renderer), PR #4 (upstream merge), PR #5 (offline scene audit + perf budgets).
+- **Built by Muse (Open, Reviewed Merge-Ready):** [PR #6](https://github.com/the123maiac/helios-engine/pull/6) — offline GLB/glTF model validator (`model validate <file.glb>`).
+- **Built by Antigravity / Agy (Open, Unmerged):**
+  - [PR #7](https://github.com/the123maiac/helios-engine/pull/7) — RT denoise, foliage, SSR & CSM optimizations + `--no-rt` & steady-state telemetry
+  - [PR #8](https://github.com/the123maiac/helios-engine/pull/8) — Automatic mesh LODs, GLB auto-collision, RT BLAS/LOD sync & Sanctuary Obelisk GLB (Blender 5.2 substitute for HF TRELLIS.2; `HF_TOKEN` unset)
+  - [PR #9](https://github.com/the123maiac/helios-engine/pull/9) — Dedicated UDP server (`tools/helios_server.py`), spatial interest culling, UDP byte counters & live 2-client proof
+  - [PR #10](https://github.com/the123maiac/helios-engine/pull/10) — `WorldStreamer` floating origin, Jolt `VehicleConstraint`, Outliner multi-select & autosave, `--quality` tiers & Frontier Open World slice (Blender 5.2 `frontier_buggy.glb` substitute for HF TRELLIS.2)
+- **Next / Planned (Sprint 2+):** GPU particles/decals/water foam, skeletal animation state machines/blend trees/IK, NavMesh generation & crowds, terrain/foliage paint brushes, audio streaming buses.
 
 ## License
 
