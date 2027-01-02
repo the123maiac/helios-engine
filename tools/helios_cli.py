@@ -497,30 +497,37 @@ def find_cl(vs_path: Path | None) -> Path | None:
     return None
 
 
-def get_disk_summary() -> dict[str, Any]:
-    vs_path = find_vs_install()
-    win_kits = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Windows Kits" / "10"
-    vk_sdk = find_vulkan_sdk()
-    cmake_root = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "CMake"
-    if not (cmake_root / "bin" / "cmake.exe").exists():
-        cmake_root = None
-
-    ninja_root = None
-    winget = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
-    if winget.exists():
-        hits = list(winget.glob("Ninja-build.Ninja*"))
-        if hits:
-            ninja_root = hits[0]
-
+def get_disk_summary(include_toolchain: bool = True) -> dict[str, Any]:
     engine_bytes = folder_size_bytes(ENGINE_DIR)
     build_bytes = folder_size_bytes(ENGINE_DIR / "build")
     src_bytes = folder_size_bytes(SRC_DIR)
     assets_bytes = folder_size_bytes(ASSETS_DIR)
-    vs_bytes = folder_size_bytes(vs_path)
-    kits_bytes = folder_size_bytes(win_kits if win_kits.exists() else None)
-    vk_bytes = folder_size_bytes(vk_sdk)
-    cmake_bytes = folder_size_bytes(cmake_root)
-    ninja_bytes = folder_size_bytes(ninja_root)
+    if include_toolchain:
+        vs_path = find_vs_install()
+        win_kits = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Windows Kits" / "10"
+        vk_sdk = find_vulkan_sdk()
+        cmake_root = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "CMake"
+        if not (cmake_root / "bin" / "cmake.exe").exists():
+            cmake_root = None
+
+        ninja_root = None
+        winget = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
+        if winget.exists():
+            hits = list(winget.glob("Ninja-build.Ninja*"))
+            if hits:
+                ninja_root = hits[0]
+
+        vs_bytes = folder_size_bytes(vs_path)
+        kits_bytes = folder_size_bytes(win_kits if win_kits.exists() else None)
+        vk_bytes = folder_size_bytes(vk_sdk)
+        cmake_bytes = folder_size_bytes(cmake_root)
+        ninja_bytes = folder_size_bytes(ninja_root)
+    else:
+        vs_bytes = 0
+        kits_bytes = 0
+        vk_bytes = 0
+        cmake_bytes = 0
+        ninja_bytes = 0
 
     toolchain_bytes = vs_bytes + kits_bytes + vk_bytes + cmake_bytes + ninja_bytes
     total_bytes = engine_bytes + toolchain_bytes
@@ -785,7 +792,7 @@ def op_doctor(config: str = "Release", ipc_dir: str | None = None) -> dict[str, 
     vk = find_vulkan_sdk()
     exe = exe_path(config)
     gpu = query_gpu_info()
-    disk = get_disk_summary()
+    disk = get_disk_summary(include_toolchain=True)
     ipc = read_live_state(Path(ipc_dir) if ipc_dir else DEFAULT_IPC_DIR)
 
     glslc = vk / "Bin" / "glslc.exe" if vk else None
@@ -843,7 +850,7 @@ def op_status(config: str = "Release", ipc_dir: str | None = None) -> dict[str, 
     shader_spv = list(spv_dir.rglob("*.spv")) if spv_dir.exists() else []
     scenes = sorted(p.name for p in SCENES_DIR.glob("*.json")) if SCENES_DIR.exists() else []
     scripts = sorted(p.name for p in SCRIPTS_DIR.glob("*.luau")) if SCRIPTS_DIR.exists() else []
-    disk = get_disk_summary()
+    disk = get_disk_summary(include_toolchain=False)
     ipc = read_live_state(Path(ipc_dir) if ipc_dir else DEFAULT_IPC_DIR)
 
     return {

@@ -297,6 +297,10 @@ def test_cli_scene_lint(tmp: Path) -> None:
 
 
 def test_installers(tmp: Path) -> None:
+    if sys.platform != "win32":
+        record("install scripts (Windows-only)", True, f"skipped on {sys.platform}")
+        return
+
     ps = shutil.which("powershell.exe") or shutil.which("pwsh") or shutil.which("powershell")
     if not ps:
         record("install scripts (PowerShell unavailable)", True, "skipped: PowerShell not found")
