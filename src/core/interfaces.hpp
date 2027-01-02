@@ -112,6 +112,10 @@ public:
     virtual void removeChunkCollider(EntityId /*entity*/) {}
     virtual void addStaticBoxCollider(EntityId /*entity*/, const glm::vec3& /*pos*/, const glm::vec3& /*halfExtents*/) {}
     virtual void addDynamicBoxCollider(EntityId /*entity*/, const glm::vec3& /*pos*/, const glm::vec3& /*halfExtents*/, float /*mass*/ = 5.0f) {}
+    virtual void setVehicleInput(EntityId /*entity*/, float /*throttle*/, float /*steer*/, float /*brake*/, float /*handbrake*/) {}
+    virtual float getVehicleSpeed(EntityId /*entity*/) const { return 0.0f; }
+    virtual float getVehicleRpm(EntityId /*entity*/) const { return 0.0f; }
+    virtual void shiftOrigin(const glm::vec3& /*delta*/) {}
 };
 
 // -----------------------------------------------------------------------------
@@ -197,6 +201,11 @@ struct ScriptBridgeCallbacks {
     std::function<bool()> isPlayerGrounded;
     std::function<void(const glm::vec3& gravity)> setGravity;
     std::function<EntityId(const std::string& name, const std::string& meshName, const std::string& matName, const glm::vec3& pos, const glm::vec3& scale, float mass)> spawnDynamicBox;
+    std::function<void(EntityId id, float throttle, float steer, float brake, float handbrake)> setVehicleInput;
+    std::function<float(EntityId id)> getVehicleSpeed;
+    std::function<float(EntityId id)> getVehicleRpm;
+    std::function<glm::vec3()> getWorldOriginOffset;
+    std::function<void(int preset)> setQualityPreset;
 };
 
 class IScriptingSystem {

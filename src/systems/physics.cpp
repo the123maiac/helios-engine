@@ -25,6 +25,9 @@
 #include <Jolt/Physics/Constraints/DistanceConstraint.h>
 #include <Jolt/Physics/Constraints/FixedConstraint.h>
 #include <Jolt/Physics/Constraints/HingeConstraint.h>
+#include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
+#include <Jolt/Physics/Vehicle/VehicleConstraint.h>
+#include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
@@ -299,6 +302,8 @@ struct PhysicsSystem::Impl {
     std::unique_ptr<ContactListenerImpl> contactListener;
     std::unique_ptr<BodyActivationListenerImpl> activationListener;
     std::vector<JPH::Ref<JPH::Constraint>> constraints;
+    std::unordered_map<EntityId, JPH::Ref<JPH::VehicleConstraint>> vehicles;
+    JPH::Ref<JPH::VehicleCollisionTester> vehicleTester;
     JPH::Ref<JPH::CharacterVirtual> character;
     JPH::ShapeRefC characterShape;
 };
@@ -421,6 +426,86 @@ void PhysicsSystem::beginPlay(Registry& registry, const AssetLibrary& assets) {
             bodyRawToEntity_[raw] = entity;
             ++heightFieldCount;
         }
+    });
+
+    // 1b. Jolt Wheeled Vehicles (VehicleConstraint + WheeledVehicleController)
+    uint32_t vehicleCount = 0;
+    impl_->vehicleTester = new JPH::VehicleCollisionTesterRay(Layers::MOVING);
+    registry.each<VehicleComponent>([&](EntityId entity, VehicleComponent& vc) {
+        if (!vc.enabled) return;
+        auto* tf = registry.tryGet<TransformComponent>(entity);
+        if (!tf) return;
+        glm::vec3 worldPos, worldScale;
+        glm::quat worldRot;
+        decomposeWorld(*tf, worldPos, worldRot, worldScale);
+
+        const glm::vec3 he = glm::max(vc.chassisHalfExtents, glm::vec3(0.4f, 0.25f, 0.8f));
+        const float comY = he.y + vc.wheelRadius * 0.6f;
+        JPH::BoxShapeSettings boxS(toJolt(he), 0.05f);
+        auto shapeRes = boxS.Create();
+        if (!shapeRes.IsValid()) return;
+        JPH::RotatedTranslatedShapeSettings comShape(JPH::Vec3(0.0f, comY, 0.0f), JPH::Quat::sIdentity(), shapeRes.Get());
+        auto comRes = comShape.Create();
+        if (!comRes.IsValid()) return;
+
+        JPH::BodyCreationSettings bcs(comRes.Get(), toJolt(worldPos), toJolt(worldRot), JPH::EMotionType::Dynamic, Layers::MOVING);
+        bcs.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+        bcs.mMassPropertiesOverride.mMass = std::max(vc.chassisMass, 250.0f);
+        bcs.mAllowSleeping = false;
+        bcs.mFriction = 0.65f;
+        bcs.mUserData = static_cast<JPH::uint64>(entity);
+
+        JPH::Body* body = bodyInterface.CreateBody(bcs);
+        if (!body) return;
+        bodyInterface.AddBody(body->GetID(), JPH::EActivation::Activate);
+        const uint32_t raw = body->GetID().GetIndexAndSequenceNumber();
+        entityToBodyRaw_[entity] = raw;
+        bodyRawToEntity_[raw] = entity;
+
+        JPH::VehicleConstraintSettings vcs;
+        vcs.mUp = JPH::Vec3(0.0f, 1.0f, 0.0f);
+        vcs.mForward = JPH::Vec3(0.0f, 0.0f, -1.0f);
+        vcs.mMaxPitchRollAngle = JPH::DegreesToRadians(62.0f);
+
+        auto makeWheel = [&](float x, float z, bool front) {
+            auto* w = new JPH::WheelSettingsWV();
+            w->mPosition = JPH::Vec3(x, vc.wheelMountY - comY, z);
+            w->mSuspensionDirection = JPH::Vec3(0.0f, -1.0f, 0.0f);
+            w->mSteeringAxis = JPH::Vec3(0.0f, 1.0f, 0.0f);
+            w->mWheelUp = JPH::Vec3(0.0f, 1.0f, 0.0f);
+            w->mWheelForward = JPH::Vec3(0.0f, 0.0f, -1.0f);
+            w->mRadius = std::max(vc.wheelRadius, 0.2f);
+            w->mWidth = std::max(vc.wheelWidth, 0.15f);
+            w->mSuspensionMinLength = vc.suspensionMinLen;
+            w->mSuspensionMaxLength = std::max(vc.suspensionMaxLen, vc.suspensionMinLen + 0.1f);
+            w->mSuspensionSpring.mFrequency = 1.75f;
+            w->mSuspensionSpring.mDamping = 0.65f;
+            w->mMaxSteerAngle = front ? JPH::DegreesToRadians(vc.maxSteerDeg) : 0.0f;
+            w->mMaxHandBrakeTorque = front ? 0.0f : 4200.0f;
+            return JPH::Ref<JPH::WheelSettings>(w);
+        };
+        vcs.mWheels.push_back(makeWheel(-vc.halfTrack, vc.frontAxleZ, true));
+        vcs.mWheels.push_back(makeWheel( vc.halfTrack, vc.frontAxleZ, true));
+        vcs.mWheels.push_back(makeWheel(-vc.halfTrack, vc.rearAxleZ, false));
+        vcs.mWheels.push_back(makeWheel( vc.halfTrack, vc.rearAxleZ, false));
+
+        auto* ctrl = new JPH::WheeledVehicleControllerSettings();
+        ctrl->mEngine.mMaxTorque = vc.maxEngineTorque;
+        ctrl->mTransmission.mMode = JPH::ETransmissionMode::Auto;
+        JPH::VehicleDifferentialSettings dFront;
+        dFront.mLeftWheel = 0; dFront.mRightWheel = 1; dFront.mEngineTorqueRatio = 0.5f;
+        JPH::VehicleDifferentialSettings dRear;
+        dRear.mLeftWheel = 2; dRear.mRightWheel = 3; dRear.mEngineTorqueRatio = 0.5f;
+        ctrl->mDifferentials.push_back(dFront);
+        ctrl->mDifferentials.push_back(dRear);
+        vcs.mController = ctrl;
+
+        JPH::Ref<JPH::VehicleConstraint> constraint = new JPH::VehicleConstraint(*body, vcs);
+        constraint->SetVehicleCollisionTester(impl_->vehicleTester);
+        impl_->physicsSystem->AddConstraint(constraint);
+        impl_->physicsSystem->AddStepListener(constraint);
+        impl_->vehicles[entity] = constraint;
+        ++vehicleCount;
     });
 
     // 2. Standard RigidBody + Collider entities
@@ -562,8 +647,8 @@ void PhysicsSystem::beginPlay(Registry& registry, const AssetLibrary& assets) {
     coyoteTimer_ = 0.0f;
     jumpBufferTimer_ = 0.0f;
     playerEntity_ = kInvalidEntity;
-    HELIOS_INFO("Physics", "Play started: {} heightfields, {} static, {} dynamic, {} kinematic, {} joints.",
-                heightFieldCount, staticCount, dynamicCount, kinematicCount, jointCount);
+    HELIOS_INFO("Physics", "Play started: {} heightfields, {} vehicles, {} static, {} dynamic, {} kinematic, {} joints.",
+                heightFieldCount, vehicleCount, staticCount, dynamicCount, kinematicCount, jointCount);
 }
 
 void PhysicsSystem::endPlay() {
@@ -575,6 +660,15 @@ void PhysicsSystem::endPlay() {
     playerGrounded_ = false;
     coyoteTimer_ = 0.0f;
     jumpBufferTimer_ = 0.0f;
+
+    for (auto& [ent, vc] : impl_->vehicles) {
+        if (vc) {
+            impl_->physicsSystem->RemoveStepListener(vc);
+            impl_->physicsSystem->RemoveConstraint(vc);
+        }
+    }
+    impl_->vehicles.clear();
+    impl_->vehicleTester = nullptr;
 
     for (auto& c : impl_->constraints) {
         if (c) impl_->physicsSystem->RemoveConstraint(c);
@@ -651,6 +745,19 @@ void PhysicsSystem::step(Registry& registry, float dt) {
             });
         }
 
+        // Push VehicleComponent inputs to Jolt WheeledVehicleController
+        for (auto& [ent, vConstraint] : impl_->vehicles) {
+            auto* vc = registry.tryGet<VehicleComponent>(ent);
+            if (!vc || !vConstraint) continue;
+            auto* ctrl = static_cast<JPH::WheeledVehicleController*>(vConstraint->GetController());
+            if (!ctrl) continue;
+            ctrl->SetDriverInput(vc->throttle, vc->steer, vc->brake, vc->handbrake);
+            if (std::abs(vc->throttle) > 0.01f || std::abs(vc->steer) > 0.01f || vc->brake > 0.01f) {
+                auto itB = entityToBodyRaw_.find(ent);
+                if (itB != entityToBodyRaw_.end()) bodyInterface.ActivateBody(JPH::BodyID(itB->second));
+            }
+        }
+
         impl_->physicsSystem->Update(
             kFixedDt,
             1,
@@ -669,8 +776,9 @@ void PhysicsSystem::step(Registry& registry, float dt) {
             continue;
         }
         auto* rb = registry.tryGet<RigidBodyComponent>(entity);
+        auto* vc = registry.tryGet<VehicleComponent>(entity);
         auto* t = registry.tryGet<TransformComponent>(entity);
-        if (!rb || !t || rb->type != RigidBodyType::Dynamic) continue;
+        if (!t || (!vc && (!rb || rb->type != RigidBodyType::Dynamic))) continue;
 
         const JPH::BodyID id(raw);
         JPH::RVec3 pos;
@@ -680,8 +788,20 @@ void PhysicsSystem::step(Registry& registry, float dt) {
         t->rotation = fromJolt(rot);
         t->dirty = true;
 
-        rb->linearVelocity = fromJolt(bodyInterface.GetLinearVelocity(id));
-        rb->angularVelocity = fromJolt(bodyInterface.GetAngularVelocity(id));
+        const glm::vec3 linVel = fromJolt(bodyInterface.GetLinearVelocity(id));
+        const glm::vec3 angVel = fromJolt(bodyInterface.GetAngularVelocity(id));
+        if (rb) {
+            rb->linearVelocity = linVel;
+            rb->angularVelocity = angVel;
+        }
+        if (vc) {
+            vc->speedKmh = glm::length(linVel) * 3.6f;
+            auto vIt = impl_->vehicles.find(entity);
+            if (vIt != impl_->vehicles.end() && vIt->second) {
+                auto* ctrl = static_cast<JPH::WheeledVehicleController*>(vIt->second->GetController());
+                if (ctrl) vc->engineRpm = ctrl->GetEngine().GetCurrentRPM();
+            }
+        }
     }
     for (EntityId dead : deadEntities) {
         auto it = entityToBodyRaw_.find(dead);
@@ -1100,6 +1220,50 @@ void PhysicsSystem::addDynamicBoxCollider(EntityId entity, const glm::vec3& pos,
         const uint32_t raw = id.GetIndexAndSequenceNumber();
         entityToBodyRaw_[entity] = raw;
         bodyRawToEntity_[raw] = entity;
+    }
+}
+
+void PhysicsSystem::setVehicleInput(EntityId entity, float throttle, float steer, float brake, float handbrake) {
+    auto it = impl_->vehicles.find(entity);
+    if (it == impl_->vehicles.end() || !it->second) return;
+    auto* ctrl = static_cast<JPH::WheeledVehicleController*>(it->second->GetController());
+    if (ctrl) {
+        ctrl->SetDriverInput(std::clamp(throttle, -1.0f, 1.0f),
+                             std::clamp(steer, -1.0f, 1.0f),
+                             std::clamp(brake, 0.0f, 1.0f),
+                             std::clamp(handbrake, 0.0f, 1.0f));
+    }
+    auto bIt = entityToBodyRaw_.find(entity);
+    if (bIt != entityToBodyRaw_.end() && (std::abs(throttle) > 0.01f || std::abs(steer) > 0.01f)) {
+        impl_->physicsSystem->GetBodyInterface().ActivateBody(JPH::BodyID(bIt->second));
+    }
+}
+
+float PhysicsSystem::getVehicleSpeed(EntityId entity) const {
+    auto bIt = entityToBodyRaw_.find(entity);
+    if (bIt == entityToBodyRaw_.end() || !impl_->physicsSystem) return 0.0f;
+    return glm::length(fromJolt(impl_->physicsSystem->GetBodyInterface().GetLinearVelocity(JPH::BodyID(bIt->second)))) * 3.6f;
+}
+
+float PhysicsSystem::getVehicleRpm(EntityId entity) const {
+    auto it = impl_->vehicles.find(entity);
+    if (it == impl_->vehicles.end() || !it->second) return 0.0f;
+    auto* ctrl = static_cast<JPH::WheeledVehicleController*>(it->second->GetController());
+    return ctrl ? ctrl->GetEngine().GetCurrentRPM() : 0.0f;
+}
+
+void PhysicsSystem::shiftOrigin(const glm::vec3& delta) {
+    if (!initialized_ || !inPlay_ || !impl_->physicsSystem) return;
+    JPH::BodyInterface& bi = impl_->physicsSystem->GetBodyInterface();
+    const JPH::RVec3 shift = toJolt(delta);
+    for (const auto& [ent, raw] : entityToBodyRaw_) {
+        const JPH::BodyID bid(raw);
+        if (!bid.IsInvalid()) {
+            bi.SetPosition(bid, bi.GetPosition(bid) - shift, JPH::EActivation::DontActivate);
+        }
+    }
+    if (impl_->character) {
+        impl_->character->SetPosition(impl_->character->GetPosition() - shift);
     }
 }
 

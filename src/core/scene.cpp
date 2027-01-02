@@ -357,6 +357,23 @@ std::string SceneSerializer::serializeToString(
                 {"maxDistance", jc->maxDistance}
             };
         }
+        if (const auto* vc = registry.tryGet<VehicleComponent>(id)) {
+            e["vehicle"] = {
+                {"enabled", vc->enabled},
+                {"chassisMass", vc->chassisMass},
+                {"chassisHalfExtents", vec3ToJson(vc->chassisHalfExtents)},
+                {"wheelRadius", vc->wheelRadius},
+                {"wheelWidth", vc->wheelWidth},
+                {"suspensionMinLen", vc->suspensionMinLen},
+                {"suspensionMaxLen", vc->suspensionMaxLen},
+                {"halfTrack", vc->halfTrack},
+                {"frontAxleZ", vc->frontAxleZ},
+                {"rearAxleZ", vc->rearAxleZ},
+                {"wheelMountY", vc->wheelMountY},
+                {"maxEngineTorque", vc->maxEngineTorque},
+                {"maxSteerDeg", vc->maxSteerDeg}
+            };
+        }
         entitiesJson.push_back(std::move(e));
     }
 
@@ -462,6 +479,23 @@ bool SceneSerializer::deserializeFromString(
                 col.radius = cj.value("radius", 0.5f);
                 col.height = cj.value("height", 1.8f);
                 if (cj.contains("offset")) col.offset = jsonToVec3(cj["offset"]);
+            }
+            if (e.contains("vehicle") && e["vehicle"].is_object()) {
+                const auto& vj = e["vehicle"];
+                auto& vc = registry.add<VehicleComponent>(id);
+                vc.enabled = vj.value("enabled", true);
+                vc.chassisMass = vj.value("chassisMass", vc.chassisMass);
+                if (vj.contains("chassisHalfExtents")) vc.chassisHalfExtents = jsonToVec3(vj["chassisHalfExtents"], vc.chassisHalfExtents);
+                vc.wheelRadius = vj.value("wheelRadius", vc.wheelRadius);
+                vc.wheelWidth = vj.value("wheelWidth", vc.wheelWidth);
+                vc.suspensionMinLen = vj.value("suspensionMinLen", vc.suspensionMinLen);
+                vc.suspensionMaxLen = vj.value("suspensionMaxLen", vc.suspensionMaxLen);
+                vc.halfTrack = vj.value("halfTrack", vc.halfTrack);
+                vc.frontAxleZ = vj.value("frontAxleZ", vc.frontAxleZ);
+                vc.rearAxleZ = vj.value("rearAxleZ", vc.rearAxleZ);
+                vc.wheelMountY = vj.value("wheelMountY", vc.wheelMountY);
+                vc.maxEngineTorque = vj.value("maxEngineTorque", vc.maxEngineTorque);
+                vc.maxSteerDeg = vj.value("maxSteerDeg", vc.maxSteerDeg);
             }
             if (e.contains("audioSource") && e["audioSource"].is_object()) {
                 const auto& aj = e["audioSource"];

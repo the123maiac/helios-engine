@@ -289,6 +289,28 @@ enum class JointType : uint32_t {
     Distance = 2
 };
 
+struct VehicleComponent {
+    bool enabled = true;
+    float chassisMass = 1250.0f;
+    glm::vec3 chassisHalfExtents{1.02f, 0.48f, 2.02f};
+    float wheelRadius = 0.44f;
+    float wheelWidth = 0.34f;
+    float suspensionMinLen = 0.25f;
+    float suspensionMaxLen = 0.55f;
+    float halfTrack = 0.92f;
+    float frontAxleZ = -1.32f; // -Z forward (matches frontier_buggy.glb)
+    float rearAxleZ = 1.32f;
+    float wheelMountY = 0.48f;
+    float maxEngineTorque = 720.0f;
+    float maxSteerDeg = 32.0f;
+    float throttle = 0.0f;     // -1..1
+    float steer = 0.0f;        // -1..1 (+1 = right)
+    float brake = 0.0f;        // 0..1
+    float handbrake = 0.0f;    // 0..1
+    float speedKmh = 0.0f;
+    float engineRpm = 0.0f;
+};
+
 struct JointComponent {
     JointType type = JointType::Hinge;
     EntityId connectedEntity = kInvalidEntity;
@@ -775,6 +797,8 @@ struct EditorState {
     bool isPlaying = false;
     bool isPaused = false;
     EntityId selectedEntity = kInvalidEntity;
+    std::vector<EntityId> selectedEntities{};
+    bool requestRecoverAutosave = false;
     int gizmoMode = 0;                // 0=Select, 1=Translate, 2=Rotate, 3=Scale
     bool gizmoWorld = true;
     bool snapEnabled = false;

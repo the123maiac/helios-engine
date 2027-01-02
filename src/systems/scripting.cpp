@@ -930,6 +930,54 @@ int l_spawnDynamicBox(lua_State* L) {
     return 1;
 }
 
+int l_setVehicleInput(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const EntityId id = static_cast<EntityId>(luaL_checkinteger(L, 1));
+    const float throttle = static_cast<float>(luaL_optnumber(L, 2, 0.0));
+    const float steer = static_cast<float>(luaL_optnumber(L, 3, 0.0));
+    const float brake = static_cast<float>(luaL_optnumber(L, 4, 0.0));
+    const float handbrake = static_cast<float>(luaL_optnumber(L, 5, 0.0));
+    if (ctx && ctx->bridge && ctx->bridge->setVehicleInput) {
+        ctx->bridge->setVehicleInput(id, throttle, steer, brake, handbrake);
+    }
+    return 0;
+}
+
+int l_getVehicleSpeed(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const EntityId id = static_cast<EntityId>(luaL_checkinteger(L, 1));
+    float spd = 0.0f;
+    if (ctx && ctx->bridge && ctx->bridge->getVehicleSpeed) spd = ctx->bridge->getVehicleSpeed(id);
+    lua_pushnumber(L, spd);
+    return 1;
+}
+
+int l_getVehicleRpm(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const EntityId id = static_cast<EntityId>(luaL_checkinteger(L, 1));
+    float rpm = 0.0f;
+    if (ctx && ctx->bridge && ctx->bridge->getVehicleRpm) rpm = ctx->bridge->getVehicleRpm(id);
+    lua_pushnumber(L, rpm);
+    return 1;
+}
+
+int l_getWorldOriginOffset(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    glm::vec3 off(0.0f);
+    if (ctx && ctx->bridge && ctx->bridge->getWorldOriginOffset) off = ctx->bridge->getWorldOriginOffset();
+    lua_pushnumber(L, off.x);
+    lua_pushnumber(L, off.y);
+    lua_pushnumber(L, off.z);
+    return 3;
+}
+
+int l_setQualityPreset(lua_State* L) {
+    auto* ctx = getCtx<LuaCtx>(L);
+    const int p = static_cast<int>(luaL_checkinteger(L, 1));
+    if (ctx && ctx->bridge && ctx->bridge->setQualityPreset) ctx->bridge->setQualityPreset(p);
+    return 0;
+}
+
 const luaL_Reg kEngineLib[] = {
     {"getEntityPos", l_getEntityPos},
     {"setEntityPos", l_setEntityPos},
@@ -993,6 +1041,11 @@ const luaL_Reg kEngineLib[] = {
     {"setGravity", l_setGravity},
     {"overlapSphere", l_overlapSphere},
     {"spawnDynamicBox", l_spawnDynamicBox},
+    {"setVehicleInput", l_setVehicleInput},
+    {"getVehicleSpeed", l_getVehicleSpeed},
+    {"getVehicleRpm", l_getVehicleRpm},
+    {"getWorldOriginOffset", l_getWorldOriginOffset},
+    {"setQualityPreset", l_setQualityPreset},
     {nullptr, nullptr}
 };
 
