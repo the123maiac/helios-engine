@@ -185,6 +185,8 @@ struct ScriptBridgeCallbacks {
         float pingMs = 0.0f;
         uint64_t txPackets = 0;
         uint64_t rxPackets = 0;
+        uint64_t txBytes = 0;
+        uint64_t rxBytes = 0;
     };
     struct NetPeerInfo {
         int id = 0;
