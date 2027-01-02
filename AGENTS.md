@@ -47,6 +47,7 @@ python tools/helios_cli.py script attach assets/scenes/my.json --entity HeroReli
 python tools/helios_cli.py scene validate assets/scenes/my.json   # structural check runs offline (no exe/GPU); engine check added when binary exists
 python tools/helios_cli.py scene lint assets/scenes/my.json
 
+python tools/helios_cli.py scene audit assets/scenes/my.json --pretty   # offline health + perf budgets, no binary/GPU
 python tools/helios_cli.py capture --valley --screenshot tests/out_valley.png --frames 90 --res 1920x1080
 python tools/helios_cli.py playtest --valley --frames 60 --res 1280x720 --screenshot tests/out_playtest.png
 python tools/helios_cli.py export-game --scene assets/scenes/my.json --out-dir dist/MyGame --title "MyGame"
