@@ -56,6 +56,10 @@ public:
     void removeChunkCollider(EntityId entity) override;
     void addStaticBoxCollider(EntityId entity, const glm::vec3& pos, const glm::vec3& halfExtents) override;
     void addDynamicBoxCollider(EntityId entity, const glm::vec3& pos, const glm::vec3& halfExtents, float mass = 5.0f) override;
+    void setVehicleInput(EntityId entity, float throttle, float steer, float brake, float handbrake) override;
+    float getVehicleSpeed(EntityId entity) const override;
+    float getVehicleRpm(EntityId entity) const override;
+    void shiftOrigin(const glm::vec3& delta) override;
 
 private:
     struct PendingContact {

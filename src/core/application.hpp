@@ -6,6 +6,7 @@
 #include "core/types.hpp"
 #include "core/undo.hpp"
 #include "core/window.hpp"
+#include "systems/world_streaming.hpp"
 
 #include <memory>
 #include <string>
@@ -35,6 +36,7 @@ struct LaunchOptions {
     float camPitchDeg = 0.0f;
     bool enableValidation = false;
     bool noRt = false;
+    int qualityPresetOverride = -1; // -1 unset, 0..3 low/medium/high/ultra
     bool headless = false;
 
     // Agent & automation flags
@@ -108,6 +110,8 @@ private:
     std::unique_ptr<IScriptingSystem> scripting_;
     std::unique_ptr<IVoxelWorldRuntime> voxelWorld_;
     std::unique_ptr<IEditorUI> editorUI_;
+    WorldStreamer worldStreamer_{};
+    float autosaveTimer_ = 0.0f;
     AgentBridge agentBridge_{};
     UndoStack undoStack_{};
     CameraShakeState cameraShake_{};

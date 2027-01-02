@@ -464,6 +464,12 @@ LaunchOptions parseLaunchOptions(int argc, char** argv) {
             opt.enableValidation = true;
         } else if (arg == "--no-rt") {
             opt.noRt = true;
+        } else if (arg == "--quality") {
+            const std::string q = toLower(nextVal());
+            if (q == "low" || q == "perf" || q == "performance" || q == "0") opt.qualityPresetOverride = 0;
+            else if (q == "medium" || q == "balanced" || q == "1") opt.qualityPresetOverride = 1;
+            else if (q == "high" || q == "quality" || q == "2") opt.qualityPresetOverride = 2;
+            else if (q == "ultra" || q == "ultrart" || q == "3") opt.qualityPresetOverride = 3;
         } else if (arg == "--headless" || arg == "--offscreen") {
             opt.headless = true;
         } else if (arg == "--json-report") {
@@ -802,9 +808,35 @@ bool Application::init(const LaunchOptions& options) {
         if (physics_) physics_->addDynamicBoxCollider(id, pos, glm::abs(scale) * 0.5f, rb.mass);
         return id;
     };
+    sbc.setVehicleInput = [this](EntityId id, float throttle, float steer, float brake, float handbrake) {
+        if (auto* vc = registry_.tryGet<VehicleComponent>(id)) {
+            vc->throttle = std::clamp(throttle, -1.0f, 1.0f);
+            vc->steer = std::clamp(steer, -1.0f, 1.0f);
+            vc->brake = std::clamp(brake, 0.0f, 1.0f);
+            vc->handbrake = std::clamp(handbrake, 0.0f, 1.0f);
+        }
+        if (physics_) physics_->setVehicleInput(id, throttle, steer, brake, handbrake);
+    };
+    sbc.getVehicleSpeed = [this](EntityId id) {
+        return physics_ ? physics_->getVehicleSpeed(id) : 0.0f;
+    };
+    sbc.getVehicleRpm = [this](EntityId id) {
+        return physics_ ? physics_->getVehicleRpm(id) : 0.0f;
+    };
+    sbc.getWorldOriginOffset = [this]() {
+        const glm::dvec3 o = worldStreamer_.worldOriginOffset();
+        return glm::vec3(static_cast<float>(o.x), static_cast<float>(o.y), static_cast<float>(o.z));
+    };
+    sbc.setQualityPreset = [this](int preset) {
+        applyQualityPreset(settings_, preset);
+    };
     scripting_->setBridgeCallbacks(sbc);
 
     loadDefaultOrRequestedScene();
+
+    if (options_.qualityPresetOverride >= 0) {
+        applyQualityPreset(settings_, options_.qualityPresetOverride);
+    }
 
     if (options_.hasTimeOfDay) {
         settings_.timeOfDay = options_.timeOfDay;
@@ -1713,6 +1745,11 @@ void Application::handleShortcuts() {
         editor_.requestOpenArena = false;
         loadScene(resolveAssetPath("assets/scenes/arena_starter.json"));
     }
+    if (editor_.requestRecoverAutosave) {
+        editor_.requestRecoverAutosave = false;
+        loadScene(".helios/autosave/autosave_scene.json");
+        editor_.statusMessage = "Recovered scene from autosave";
+    }
     if (editor_.requestImportGltf) {
         editor_.requestImportGltf = false;
         const std::string path = resolveAssetPath(editor_.pendingGltfPath);
@@ -2542,6 +2579,34 @@ int Application::run() {
             drawUI = [this]() {
                 editorUI_->draw(registry_, assets_, settings_, editor_, stats_);
             };
+        }
+
+        // Cycle quality tier with F6 during play/runtime mode
+        if ((editor_.isPlaying || editor_.runtimeMode) && window_.wasKeyPressed(GLFW_KEY_F6)) {
+            const int nextPreset = (settings_.qualityPreset + 1) % 4;
+            applyQualityPreset(settings_, nextPreset);
+            static const char* kNames[4] = {"Performance", "Balanced", "Quality", "Ultra RT"};
+            editor_.statusMessage = std::string("Quality: ") + kNames[nextPreset];
+        }
+
+        // Open-world cell streaming + floating origin check
+        glm::vec3 streamFocus = cam.position;
+        worldStreamer_.updateStreaming(registry_, streamFocus);
+        if (worldStreamer_.checkAndRebaseOrigin(registry_, streamFocus, physics_.get())) {
+            const glm::vec3 shift = cam.position - streamFocus;
+            editor_.editorCamPos -= shift;
+            scriptCamPos_ -= shift;
+            cameraTeleported_ = true;
+        }
+
+        // Periodic editor autosave for crash recovery (every 60s when not in play/automated run)
+        if (!editor_.isPlaying && !editor_.runtimeMode && !automatedRun) {
+            autosaveTimer_ += dt;
+            if (autosaveTimer_ >= 60.0f) {
+                autosaveTimer_ = 0.0f;
+                std::filesystem::create_directories(".helios/autosave");
+                SceneSerializer::saveToFile(".helios/autosave/autosave_scene.json", registry_, settings_);
+            }
         }
 
         const auto cpuStart = clock::now();

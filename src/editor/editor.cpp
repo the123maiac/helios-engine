@@ -880,6 +880,9 @@ void EditorUI::drawMainMenuBar(Registry& registry, AssetLibrary& assets, RenderS
         if (ImGui::MenuItem("Open Voxel Open World")) {
             editor.requestOpenVoxel = true;
         }
+        if (std::filesystem::exists(".helios/autosave/autosave_scene.json") && ImGui::MenuItem("Recover Autosave")) {
+            editor.requestRecoverAutosave = true;
+        }
         if (ImGui::MenuItem("Open Scene...")) {
             refreshContentEntries(true);
             openSceneModal_ = true;
@@ -1882,7 +1885,8 @@ void EditorUI::drawOutlinerNode(EntityId entity, Registry& registry, EditorState
     const bool filtering = outlinerSearch_[0] != '\0';
     const auto& children = registry.getChildren(entity);
     const bool hasChildren = !filtering && !children.empty();
-    const bool selected = (editor.selectedEntity == entity);
+    const bool inMulti = std::find(editor.selectedEntities.begin(), editor.selectedEntities.end(), entity) != editor.selectedEntities.end();
+    const bool selected = (editor.selectedEntity == entity) || inMulti;
 
     ImGui::PushID(static_cast<int>(entity));
 
@@ -1953,6 +1957,14 @@ void EditorUI::drawOutlinerNode(EntityId entity, Registry& registry, EditorState
     }
 
     if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen()) {
+        if (ImGui::GetIO().KeyCtrl) {
+            auto it = std::find(editor.selectedEntities.begin(), editor.selectedEntities.end(), entity);
+            if (it != editor.selectedEntities.end()) editor.selectedEntities.erase(it);
+            else editor.selectedEntities.push_back(entity);
+        } else {
+            editor.selectedEntities.clear();
+            editor.selectedEntities.push_back(entity);
+        }
         editor.selectedEntity = entity;
     }
 
