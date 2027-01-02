@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version without leading v (e.g. 3.3.0)'
+        description: 'Release version without leading v (e.g. 3.4.0)'
         required: true
-        default: '3.3.0'
+        default: '3.4.0'
 
 permissions:
   contents: write
@@ -153,6 +153,7 @@ jobs:
           mkdir -p packages/npm/vendor/tools packages/npm/vendor/docs
           cp tools/helios_cli.py packages/npm/vendor/tools/helios_cli.py
           cp tools/helios_mcp.py packages/npm/vendor/tools/helios_mcp.py
+          cp tools/helios_relay.py packages/npm/vendor/tools/helios_relay.py
           cp docs/scene.schema.json packages/npm/vendor/docs/scene.schema.json
           VER="$VER" node -e "
             const fs = require('fs');
@@ -173,7 +174,7 @@ jobs:
           set -e
           echo "$OUTPUT"
           if [ $STATUS -ne 0 ]; then
-            if echo "$OUTPUT" | grep -qi "cannot publish over the previously published versions"; then
+            if echo "$OUTPUT" | grep -qiE "cannot publish over (the previously published versions|existing version)|E409"; then
               echo "Version already published; skipping."
               exit 0
             fi

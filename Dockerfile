@@ -8,6 +8,9 @@ WORKDIR /helios
 
 COPY tools/ /helios/tools/
 COPY docs/scene.schema.json /helios/docs/scene.schema.json
+COPY docs/BEGINNERS_GUIDE.md /helios/docs/BEGINNERS_GUIDE.md
+COPY docs/LUAU_API.md /helios/docs/LUAU_API.md
+COPY docs/MULTIPLAYER_GUIDE.md /helios/docs/MULTIPLAYER_GUIDE.md
 COPY assets/scenes/ /helios/assets/scenes/
 COPY assets/prefabs/ /helios/assets/prefabs/
 COPY assets/scripts/ /helios/assets/scripts/

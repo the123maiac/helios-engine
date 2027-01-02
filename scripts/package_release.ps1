@@ -7,7 +7,7 @@
     .\scripts\package_release.ps1 -Version 3.3.0 -OutDir dist\release
 #>
 param(
-    [string]$Version = '3.3.0',
+    [string]$Version = '3.4.0',
     [string]$OutDir = '',
     [switch]$UsePrebuilt
 )
@@ -105,6 +105,9 @@ try {
         'tools',
         'docs\scene.schema.json',
         'docs\AGENT_SETUP.md',
+        'docs\BEGINNERS_GUIDE.md',
+        'docs\LUAU_API.md',
+        'docs\MULTIPLAYER_GUIDE.md',
         'scripts\install_agents.ps1',
         'assets\scenes',
         'assets\prefabs',
@@ -150,6 +153,9 @@ Requirements:
         'docs\scene.schema.json',
         'docs\AGENT_GUIDE.md',
         'docs\AGENT_SETUP.md',
+        'docs\BEGINNERS_GUIDE.md',
+        'docs\LUAU_API.md',
+        'docs\MULTIPLAYER_GUIDE.md',
         'AGENTS.md',
         'CLAUDE.md',
         'GEMINI.md',
