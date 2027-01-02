@@ -34,6 +34,7 @@ struct LaunchOptions {
     float camYawDeg = 0.0f;
     float camPitchDeg = 0.0f;
     bool enableValidation = false;
+    bool noRt = false;
     bool headless = false;
 
     // Agent & automation flags
