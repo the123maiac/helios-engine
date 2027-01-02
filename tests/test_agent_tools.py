@@ -673,6 +673,15 @@ def test_cli_scene_audit(tmp: Path) -> None:
     ok = p.returncode != 0 and isinstance(d, dict) and d.get("ok") is False and "duplicate id" in errs and "zero scale" in errs and bool(d.get("budgetBreaches"))
     record("cli scene audit catches dup/zero-scale/budget", ok, f"rc={p.returncode} errors={errs[:120]}")
 
+def test_cli_prefab_validate(tmp: Path) -> None:
+    p, d = run_cli("prefab", "validate", "assets/prefabs/brazier.prefab.json")
+    record("cli prefab validate shipped brazier", p.returncode == 0 and isinstance(d, dict) and d.get("ok") is True and d.get("counts", {}).get("entities") == 3, f"rc={p.returncode} d={d}")
+    bad = tmp / "bad.prefab.json"
+    bad.write_text(json.dumps({"type":"prefab","rootId":99,"entities":[{"id":1,"name":"A","parent":2,"transform":{"scale":[0,1,1]},"script":{"scriptPath":"assets/scripts/nope.luau"}},{"id":2,"name":"B","parent":1},{"id":1,"name":"C"}]}), encoding="utf-8")
+    p, d = run_cli("prefab", "validate", str(bad))
+    errs = " | ".join((d or {}).get("errors", [])) if isinstance(d, dict) else ""
+    record("cli prefab validate catches root/dup/cycle/scale/script", p.returncode != 0 and all(k in errs for k in ("rootId", "duplicate entity id", "cycle", "zero scale", "script not found")), errs[:200])
+
 
 def test_cli_model_validate(tmp: Path) -> None:
     doc={"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3}]}],
@@ -694,6 +703,7 @@ def main() -> int:
         test_cli_scene_workflow(tmp / "scene")
         test_cli_scene_lint(tmp / "scene")
         test_cli_scene_audit(tmp / "scene")
+        test_cli_prefab_validate(tmp / "scene")
         test_cli_model_validate(tmp / "scene")
         test_cli_script_content_and_attach(tmp / "scripts")
         test_installers(tmp)

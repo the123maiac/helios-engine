@@ -40,6 +40,7 @@ python tools/helios_cli.py world terrain --scene assets/scenes/my.json --style v
 python tools/helios_cli.py world foliage --scene assets/scenes/my.json --mesh GrassTuft --material FoliageGrass --density 1.0 --radius 45
 python tools/helios_cli.py world architecture --scene assets/scenes/my.json --style lantern_alley --count 6
 python tools/helios_cli.py prefab list
+python tools/helios_cli.py prefab validate assets/prefabs/brazier.prefab.json   # offline structure/hierarchy/script check
 python tools/helios_cli.py prefab spawn assets/prefabs/lantern_post.prefab.json --scene assets/scenes/my.json --pos 3,0,-4
 python tools/helios_cli.py script create assets/scripts/my_script.luau --template spin
 python tools/helios_cli.py script create assets/scripts/custom.luau --content "function onStart(e) end"
