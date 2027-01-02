@@ -10,6 +10,9 @@ checkbox is a concrete deliverable. Nothing here is a promise of a date.
 > reverb/occlusion, sandboxed Luau scripting, Dear ImGui editor, standalone
 > `helios_runtime.exe` exporter, and zero-dependency Python CLI/MCP agent tools.
 
+See [`docs/BIG_3D_ROADMAP.md`](docs/BIG_3D_ROADMAP.md) for the realistic
+Unity/Unreal comparison: win on AI-made big 3D games, not everywhere.
+
 ## Guiding Principles
 
 - **Vendor-neutral Vulkan 1.3** - never require `VK_NV_*` or `VK_AMD_*`
